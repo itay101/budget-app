@@ -38,6 +38,14 @@ describe("guard-bash", () => {
     "vercel --prod",
     "npx vercel promote https://x.vercel.app",
     "cat <<'EOF' > notes.txt\nhello\nEOF\ngit push --force origin x",
+    "npm run verify",
+    "npm test",
+    "npm run test",
+    "npm run test:e2e",
+    "npx jest src/lib/money.test.ts",
+    "jest --watch",
+    "npx playwright test e2e/budget.spec.ts",
+    "playwright test",
   ])("denies %j", (command) => {
     expect(decide(command)).toBe("deny");
   });
@@ -49,6 +57,8 @@ describe("guard-bash", () => {
     "git checkout -- src/lib/money.ts",
     "npm run db:e2e:reset",
     "npm run prisma:migrate",
+    "npm run lint",
+    "npm run typecheck",
     'git commit -m "block prisma migrate reset and git push --force"',
     "git commit -F - <<'EOF'\nfeat: deny prisma migrate reset and vercel --prod\nEOF",
   ])("allows %j", (command) => {
