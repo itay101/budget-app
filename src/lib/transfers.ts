@@ -10,6 +10,10 @@
 /** UI / payee-picker label prefix. The account name follows after ": ". */
 export const TRANSFER_PAYEE_PREFIX = "Transfer: ";
 
+/** Shown when On budget is locked after an account has transactions (ADR 0007). */
+export const ON_BUDGET_LOCKED_MESSAGE =
+  "On budget can't be changed once an account has transactions. Close this account and open a new one.";
+
 /**
  * How far apart (calendar days) an unlinked opposite-amount row in the
  * other account may be from the transfer's date and still be offered as a

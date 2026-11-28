@@ -824,14 +824,10 @@ function TransactionRow({
 
   async function handleDelete() {
     setMenuOpen(false);
-    const transferNote = transaction.transferTransactionId
-      ? " This also deletes the matching transfer in the other account."
-      : "";
-    if (
-      !window.confirm(
-        `Delete this transaction? This can't be undone.${transferNote}`,
-      )
-    ) {
+    const message = transaction.transferOtherAccountName
+      ? `Delete this transfer? The matching transaction in ${transaction.transferOtherAccountName} will be deleted too. This can't be undone.`
+      : "Delete this transaction? This can't be undone.";
+    if (!window.confirm(message)) {
       return;
     }
     try {
