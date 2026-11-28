@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/Icon";
+import { CategoryOptgroups } from "@/components/CategoryOptions";
 // The canonical definition lives in @/lib/transactionFilters since it's
 // also used to build the server-side `where` clause (#24).
 import { UNCATEGORIZED } from "@/lib/transactionFilters";
@@ -45,15 +46,7 @@ export function CategoryFilter({
       >
         <option value="">All categories</option>
         <option value={UNCATEGORIZED}>Uncategorized</option>
-        {categoryGroups.map((group) => (
-          <optgroup key={group.id} label={group.name}>
-            {group.categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
+        <CategoryOptgroups groups={categoryGroups} />
       </select>
       <Icon
         name="expand_more"
