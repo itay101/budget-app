@@ -543,6 +543,27 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
     expect(result.totals.overspending).toBe(0);
   });
 
+  it("shows uncategorized card spending as credit overspending on the Uncategorized row", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockUncategorizedCount.mockResolvedValue(1);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(-25_000), accountId: "visa", accountType: "CREDIT_CARD" },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.uncategorized).toEqual({
+      activity: -25_000,
+      available: -25_000,
+      count: 1,
+      cashOverspending: 0,
+      creditOverspending: 25_000,
+    });
+    // Nothing covers it, so it stays card debt and never reaches Ready to Assign.
+    expect(result.readyToAssign.overspent).toBe(0);
+    expect(result.totals.overspending).toBe(0);
+  });
+
   it("lowers Payment Category activity by an on-budget transfer into the card", async () => {
     mockFindMany.mockResolvedValue(groups as never);
     mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 100_000 }] as never);
