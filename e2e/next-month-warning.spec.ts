@@ -60,6 +60,30 @@ async function pillCents(page: Page): Promise<number> {
   return cents(amount);
 }
 
+/**
+ * Assigns the excess to Rent/Mortgage so $50 is left to assign, giving
+ * next month = $50 − $200 = −$150. Each test calls it, so a retry that
+ * reruns only one test still starts from $50.
+ */
+async function leaveFiftyToAssign(page: Page) {
+  await page.goto(`/budget?month=${utcMonthKey(0)}`);
+  const leaveCents = 5_000;
+  const before = await pillCents(page);
+  if (before === leaveCents) return;
+  const month = currentMonth();
+  const rentNow =
+    (await prisma.categoryMonth.findUnique({ where: { categoryId_month: { categoryId: rentId, month } } }))
+      ?.budgeted ?? 0;
+  const budgeted = rentNow + (before - leaveCents) * 10;
+  await prisma.categoryMonth.upsert({
+    where: { categoryId_month: { categoryId: rentId, month } },
+    create: { categoryId: rentId, month, budgeted },
+    update: { budgeted },
+  });
+  await page.reload();
+  await expect.poll(() => pillCents(page)).toBe(leaveCents);
+}
+
 test.describe("Next-Month Warning", () => {
   test.beforeAll(async () => {
     const budget = await prisma.budget.findFirstOrThrow({
@@ -157,23 +181,7 @@ test.describe("Next-Month Warning", () => {
   test("shows a red dot on the pill and the callout with the overspent category", async ({
     page,
   }) => {
-    await page.goto(`/budget?month=${utcMonthKey(0)}`);
-
-    // Leave $50 Ready to Assign so next month = $50 − $200 = −$150.
-    const leaveCents = 5_000;
-    const before = await pillCents(page);
-    expect(before).toBeGreaterThanOrEqual(leaveCents);
-    if (before > leaveCents) {
-      const assignMilli = (before - leaveCents) * 10;
-      const month = currentMonth();
-      await prisma.categoryMonth.upsert({
-        where: { categoryId_month: { categoryId: rentId, month } },
-        create: { categoryId: rentId, month, budgeted: rentAssignedBefore + assignMilli },
-        update: { budgeted: rentAssignedBefore + assignMilli },
-      });
-      await page.reload();
-      await expect.poll(() => pillCents(page)).toBe(leaveCents);
-    }
+    await leaveFiftyToAssign(page);
 
     const trigger = pill(page);
     await expect(trigger).toHaveAttribute("title", "Next month will start negative");
@@ -189,11 +197,10 @@ test.describe("Next-Month Warning", () => {
     await expect(callout.getByRole("button", { name: /Utilities/ })).toBeVisible();
   });
 
-  // Runs after the test above (one worker, in order), which leaves $50 to assign.
   test("covering the overspend from another category clears it, and Escape keeps the drawer open", async ({
     page,
   }) => {
-    await page.goto(`/budget?month=${utcMonthKey(0)}`);
+    await leaveFiftyToAssign(page);
     const trigger = pill(page);
     await expect(trigger).toHaveAttribute("title", "Next month will start negative");
     await trigger.click();
