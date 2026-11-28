@@ -240,8 +240,11 @@ model Transaction {
   // ADR 0007: a Transfer is two rows that each point at the other. Null
   // for ordinary transactions. Unique so a row is the twin of at most one
   // other row; payeeId stays null and the UI labels the row from the link.
+  // DEFERRABLE INITIALLY DEFERRED is set in the migration SQL (Prisma
+  // schema can't express it). onDelete: NoAction matches that FK — the
+  // AFTER DELETE trigger removes the counterpart (ADR 0007 / #233).
   transferTransactionId String?      @unique
-  transferTransaction   Transaction? @relation("TransferPair", fields: [transferTransactionId], references: [id], onDelete: SetNull)
+  transferTransaction   Transaction? @relation("TransferPair", fields: [transferTransactionId], references: [id], onDelete: NoAction)
   transferCounterpart   Transaction? @relation("TransferPair")
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
