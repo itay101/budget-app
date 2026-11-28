@@ -1,18 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
 import { AutoAssignMenu, AutoAssignToasts, type AutoAssignDone } from "@/components/AutoAssignMenu";
+import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
 import { useAutoAssign } from "@/components/ReadyToAssignContext";
+import { monthDateRange, parseBudgetMonth } from "@/lib/budgetMonth";
 import { formatMilliunits, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
 import {
   READY_TO_ASSIGN,
+  type NextMonthWarning,
   type ReadyToAssignBreakdown,
   type ReadyToAssignState,
 } from "@/lib/readyToAssign";
+import { FILTER_PARAMS, UNCATEGORIZED } from "@/lib/transactionFilters";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -87,19 +92,22 @@ function BreakdownLine({
  * (ADR 0009). An earlier month shows its own figure, so it has no
  * "Assigned in future months" line.
  *
- * Below the Breakdown, Assign money moves money from Ready to Assign into
- * a category (#217, #136). The Month summary (#181) and the next-month
- * warning (#183) aren't part of this yet.
+ * Below the Breakdown, the Next-Month Warning (#226) callout appears when
+ * next month would start negative; Assign money moves money from Ready to
+ * Assign into a category (#217, #136). The Month summary (#181) isn't
+ * part of this yet.
  */
 export function ReadyToAssignPill({
   breakdown,
   currency,
   month,
   monthName,
+  nextMonthName,
   previousMonthName,
   isPast,
   categoryOptions,
   transferAvailable,
+  nextMonthWarning: warning,
 }: {
   breakdown: ReadyToAssignBreakdown;
   currency: string;
@@ -110,10 +118,14 @@ export function ReadyToAssignPill({
   transferAvailable: (formData: FormData) => Promise<void>;
   /** The viewed month, e.g. "November 2026". */
   monthName: string;
+  /** The month after it, e.g. "December 2026" — for the warning title. */
+  nextMonthName: string;
   /** The month before it, e.g. "October 2026". */
   previousMonthName: string;
   /** Whether the viewed month is before the current one. */
   isPast: boolean;
+  /** Next-Month Warning (#226), or null when hidden. */
+  nextMonthWarning: NextMonthWarning | null;
 }) {
   const [open, setOpen] = useState(false);
   const [lastRun, setLastRun] = useState<AutoAssignDone | null>(null);
@@ -137,134 +149,43 @@ export function ReadyToAssignPill({
     };
   }, [open]);
 
+  function close() {
+    setOpen(false);
+  }
+
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className={`flex items-center gap-1 rounded-full px-3 py-1 text-body font-semibold ${style.fill}`}
-      >
-        <Icon name={style.icon} />
-        <span className="tabular-nums">
-          <Amount milliunits={breakdown.total} currency={currency} />
-        </span>
-        <span className="hidden font-normal md:inline">{style.label}</span>
-      </button>
+      <ReadyToAssignTrigger
+        triggerRef={triggerRef}
+        open={open}
+        onOpen={() => setOpen(true)}
+        style={style}
+        total={breakdown.total}
+        currency={currency}
+        warn={warning !== null}
+      />
 
       {open &&
         createPortal(
-          <div className="fixed inset-0 z-50">
-            <div
-              className="absolute inset-0 bg-neutral-800/30"
-              aria-hidden="true"
-              onClick={() => setOpen(false)}
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="ready-to-assign-title"
-              className="absolute inset-x-0 bottom-0 max-h-sheet overflow-y-auto rounded-t-lg border border-neutral-200 bg-neutral-0 p-300 shadow-lg md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:rounded-l-lg"
-            >
-              <div className="mb-200 flex items-center justify-between">
-                <h2 id="ready-to-assign-title" className="text-h3 text-neutral-800">
-                  {monthName}
-                </h2>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100"
-                >
-                  <Icon name="close" label="Close" />
-                </button>
-              </div>
-
-              <div className={`rounded-lg p-200 ${style.fill}`}>
-                <div className="flex items-center gap-1 text-small font-medium">
-                  <Icon name={style.icon} />
-                  {style.label}
-                </div>
-                <div className="text-display tabular-nums">
-                  <Amount milliunits={breakdown.total} currency={currency} />
-                </div>
-                <p className="text-small">{style.hint}</p>
-              </div>
-
-              <h3 className="mb-1 mt-300 text-small font-medium uppercase tracking-wide text-neutral-600">
-                Breakdown
-              </h3>
-              <dl>
-                <BreakdownLine
-                  label={`Left over from ${previousMonthName}`}
-                  sign="+"
-                  amount={breakdown.leftOver}
-                  currency={currency}
-                />
-                <BreakdownLine
-                  label={`Inflow: Ready to Assign in ${monthName}`}
-                  sign="+"
-                  amount={breakdown.inflow}
-                  currency={currency}
-                />
-                <BreakdownLine
-                  label={`Cash overspending in ${previousMonthName}`}
-                  sign="−"
-                  amount={breakdown.overspent}
-                  currency={currency}
-                />
-                <BreakdownLine
-                  label={`Assigned in ${monthName}`}
-                  sign="−"
-                  amount={breakdown.assigned}
-                  currency={currency}
-                />
-                {!isPast && (
-                  <BreakdownLine
-                    label="Assigned in future months"
-                    sign="−"
-                    amount={breakdown.assignedFuture}
-                    currency={currency}
-                  />
-                )}
-                <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
-                  <dt className="text-body font-semibold text-neutral-800">Ready to Assign</dt>
-                  <dd
-                    className={`whitespace-nowrap rounded-sm px-1 text-body font-semibold tabular-nums ${style.fill}`}
-                  >
-                    =<Amount milliunits={breakdown.total} currency={currency} />
-                  </dd>
-                </div>
-              </dl>
-
-              {autoAssign && (
-                <div className="mt-300">
-                  <AutoAssignMenu
-                    categories={autoAssign.categories}
-                    limit={autoAssign.limit}
-                    month={month}
-                    currency={currency}
-                    autoAssign={autoAssign.run}
-                    onDone={(done) => {
-                      setOpen(false);
-                      setLastRun(done);
-                    }}
-                  />
-                </div>
-              )}
-
-              <AssignMoneyForm
-                total={breakdown.total}
-                currency={currency}
-                month={month}
-                groups={categoryOptions}
-                transferAvailable={transferAvailable}
-                onDone={() => setOpen(false)}
-              />
-            </div>
-          </div>,
+          <ReadyToAssignDrawer
+            closeRef={closeRef}
+            onClose={close}
+            style={style}
+            breakdown={breakdown}
+            currency={currency}
+            month={month}
+            monthName={monthName}
+            nextMonthName={nextMonthName}
+            previousMonthName={previousMonthName}
+            isPast={isPast}
+            categoryOptions={categoryOptions}
+            transferAvailable={transferAvailable}
+            warning={warning}
+            onAutoAssignDone={(done) => {
+              close();
+              setLastRun(done);
+            }}
+          />,
           document.body,
         )}
 
@@ -277,6 +198,157 @@ export function ReadyToAssignPill({
         />
       )}
     </>
+  );
+}
+
+/** Drawer shell: figure, Breakdown, optional Next-Month Warning, Assign money. */
+function ReadyToAssignDrawer({
+  closeRef,
+  onClose,
+  style,
+  breakdown,
+  currency,
+  month,
+  monthName,
+  nextMonthName,
+  previousMonthName,
+  isPast,
+  categoryOptions,
+  transferAvailable,
+  warning,
+  onAutoAssignDone,
+}: {
+  closeRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
+  style: (typeof READY_TO_ASSIGN_STYLE)[ReadyToAssignState];
+  breakdown: ReadyToAssignBreakdown;
+  currency: string;
+  month: string;
+  monthName: string;
+  nextMonthName: string;
+  previousMonthName: string;
+  isPast: boolean;
+  categoryOptions: GroupOption[];
+  transferAvailable: (formData: FormData) => Promise<void>;
+  warning: NextMonthWarning | null;
+  onAutoAssignDone: (done: AutoAssignDone) => void;
+}) {
+  const autoAssign = useAutoAssign();
+  return (
+    <div className="fixed inset-0 z-50">
+      <div className="absolute inset-0 bg-neutral-800/30" aria-hidden="true" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ready-to-assign-title"
+        className="absolute inset-x-0 bottom-0 max-h-sheet overflow-y-auto rounded-t-lg border border-neutral-200 bg-neutral-0 p-300 shadow-lg md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:rounded-l-lg"
+      >
+        <div className="mb-200 flex items-center justify-between">
+          <h2 id="ready-to-assign-title" className="text-h3 text-neutral-800">
+            {monthName}
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100"
+          >
+            <Icon name="close" label="Close" />
+          </button>
+        </div>
+
+        <div className={`rounded-lg p-200 ${style.fill}`}>
+          <div className="flex items-center gap-1 text-small font-medium">
+            <Icon name={style.icon} />
+            {style.label}
+          </div>
+          <div className="text-display tabular-nums">
+            <Amount milliunits={breakdown.total} currency={currency} />
+          </div>
+          <p className="text-small">{style.hint}</p>
+        </div>
+
+        <h3 className="mb-1 mt-300 text-small font-medium uppercase tracking-wide text-neutral-600">
+          Breakdown
+        </h3>
+        <dl>
+          <BreakdownLine
+            label={`Left over from ${previousMonthName}`}
+            sign="+"
+            amount={breakdown.leftOver}
+            currency={currency}
+          />
+          <BreakdownLine
+            label={`Inflow: Ready to Assign in ${monthName}`}
+            sign="+"
+            amount={breakdown.inflow}
+            currency={currency}
+          />
+          <BreakdownLine
+            label={`Cash overspending in ${previousMonthName}`}
+            sign="−"
+            amount={breakdown.overspent}
+            currency={currency}
+          />
+          <BreakdownLine
+            label={`Assigned in ${monthName}`}
+            sign="−"
+            amount={breakdown.assigned}
+            currency={currency}
+          />
+          {!isPast && (
+            <BreakdownLine
+              label="Assigned in future months"
+              sign="−"
+              amount={breakdown.assignedFuture}
+              currency={currency}
+            />
+          )}
+          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
+            <dt className="text-body font-semibold text-neutral-800">Ready to Assign</dt>
+            <dd
+              className={`whitespace-nowrap rounded-sm px-1 text-body font-semibold tabular-nums ${style.fill}`}
+            >
+              =<Amount milliunits={breakdown.total} currency={currency} />
+            </dd>
+          </div>
+        </dl>
+
+        {warning && (
+          <NextMonthWarningCallout
+            warning={warning}
+            currency={currency}
+            month={month}
+            monthName={monthName}
+            nextMonthName={nextMonthName}
+            categoryOptions={categoryOptions}
+            transferAvailable={transferAvailable}
+          />
+        )}
+
+        {autoAssign && (
+          <div className="mt-300">
+            <AutoAssignMenu
+              categories={autoAssign.categories}
+              limit={autoAssign.limit}
+              month={month}
+              currency={currency}
+              autoAssign={autoAssign.run}
+              onDone={onAutoAssignDone}
+            />
+          </div>
+        )}
+
+        <AssignMoneyForm
+          total={breakdown.total}
+          currency={currency}
+          month={month}
+          groups={categoryOptions}
+          transferAvailable={transferAvailable}
+          onDone={onClose}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -430,6 +502,140 @@ function AssignButton({ pending, disabled }: { pending: boolean; disabled: boole
       >
         {pending ? "Assigning…" : "Assign"}
       </button>
+    </div>
+  );
+}
+
+/** Toolbar pill button, with an optional Next-Month Warning red dot (#226). */
+function ReadyToAssignTrigger({
+  triggerRef,
+  open,
+  onOpen,
+  style,
+  total,
+  currency,
+  warn,
+}: {
+  triggerRef: Ref<HTMLButtonElement>;
+  open: boolean;
+  onOpen: () => void;
+  style: (typeof READY_TO_ASSIGN_STYLE)[ReadyToAssignState];
+  total: number;
+  currency: string;
+  warn: boolean;
+}) {
+  return (
+    <button
+      ref={triggerRef}
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={
+        warn
+          ? `${style.label}: ${formatMilliunits(total, currency)}. Next month will start negative`
+          : undefined
+      }
+      title={warn ? "Next month will start negative" : undefined}
+      className={`relative flex items-center gap-1 rounded-full px-3 py-1 text-body font-semibold ${style.fill}`}
+    >
+      <Icon name={style.icon} />
+      <span className="tabular-nums">
+        <Amount milliunits={total} currency={currency} />
+      </span>
+      <span className="hidden font-normal md:inline">{style.label}</span>
+      {warn ? (
+        <span
+          aria-hidden="true"
+          className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-danger ring-2 ring-neutral-0"
+        />
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * Red callout under the Breakdown when next month would start negative
+ * (#226 / #183). Category links open Move Money (Into); Uncategorized
+ * links to its transactions for the month.
+ */
+function NextMonthWarningCallout({
+  warning,
+  currency,
+  month,
+  monthName,
+  nextMonthName,
+  categoryOptions,
+  transferAvailable,
+}: {
+  warning: NextMonthWarning;
+  currency: string;
+  month: string;
+  monthName: string;
+  nextMonthName: string;
+  categoryOptions: GroupOption[];
+  transferAvailable: (formData: FormData) => Promise<void>;
+}) {
+  const { from, to } = monthDateRange(parseBudgetMonth(month)!);
+  const uncategorizedHref = `/accounts/all?${new URLSearchParams({
+    [FILTER_PARAMS.category]: UNCATEGORIZED,
+    [FILTER_PARAMS.dateFrom]: from,
+    [FILTER_PARAMS.dateTo]: to,
+  }).toString()}`;
+
+  return (
+    <div
+      role="status"
+      aria-label="Next-month Ready to Assign warning"
+      className="mt-300 rounded-lg bg-target-overspent-bg p-200 text-target-overspent-fg"
+    >
+      <p className="text-body font-semibold">
+        {nextMonthName} will start at{" "}
+        <Amount milliunits={warning.nextMonthReadyToAssign} currency={currency} />
+      </p>
+      <p className="mt-1 text-small">
+        <Amount milliunits={warning.cashOverspending} currency={currency} /> of cash overspending
+        in {monthName} comes out of {nextMonthName}&apos;s Ready to Assign. Move money from other
+        categories to cover it.
+      </p>
+      <ul className="mt-2 space-y-1 text-small">
+        {warning.categories.map((category) => {
+          const amount = (
+            <span className="tabular-nums">
+              <Amount milliunits={-category.overspending} currency={currency} />
+            </span>
+          );
+          if (category.id === null) {
+            return (
+              <li key="uncategorized">
+                <Link href={uncategorizedHref} className="font-medium underline-offset-2 hover:underline">
+                  Uncategorized {amount}
+                </Link>
+              </li>
+            );
+          }
+          const available =
+            categoryOptions.flatMap((g) => g.categories).find((c) => c.id === category.id)?.available ??
+            -category.overspending;
+          return (
+            <li key={category.id}>
+              <MoveMoneyPopover
+                categoryId={category.id}
+                categoryName={category.name}
+                month={month}
+                currency={currency}
+                available={available}
+                groups={categoryOptions}
+                transferAvailable={transferAvailable}
+                defaultDirection="in"
+              >
+                <bdi>{category.name}</bdi> {amount}
+              </MoveMoneyPopover>
+            </li>
+          );
+        })}
+        {warning.moreCount > 0 && <li>+{warning.moreCount} more</li>}
+      </ul>
     </div>
   );
 }

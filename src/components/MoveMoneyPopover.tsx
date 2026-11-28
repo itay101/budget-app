@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatMilliunits } from "@/lib/money";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
@@ -25,6 +25,9 @@ type Direction = "out" | "in";
  * viewed month's figure, is always the first option, so the button is
  * always enabled. Nothing stops either side going negative; see the
  * `transferAvailable` action.
+ *
+ * Pass `children` for a custom trigger (the Next-Month Warning callout's
+ * category links, #226); the Available amount is the default.
  */
 export function MoveMoneyPopover({
   categoryId,
@@ -34,6 +37,8 @@ export function MoveMoneyPopover({
   available,
   groups,
   transferAvailable,
+  children,
+  defaultDirection = "out",
 }: {
   categoryId: string;
   categoryName: string;
@@ -42,14 +47,17 @@ export function MoveMoneyPopover({
   available: number;
   groups: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
+  children?: ReactNode;
+  /** Prefill "Into" when covering overspending from the warning (#226). */
+  defaultDirection?: Direction;
 }) {
   const [pending, startTransition] = useTransition();
   const readyToAssign = useReadyToAssign();
-  const [direction, setDirection] = useState<Direction>("out");
+  const [direction, setDirection] = useState<Direction>(defaultDirection);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the popover's w-64
     align: "right",
-    onDismiss: () => setDirection("out"),
+    onDismiss: () => setDirection(defaultDirection),
   });
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -63,7 +71,7 @@ export function MoveMoneyPopover({
     startTransition(async () => {
       await transferAvailable(formData);
       setOpen(false);
-      setDirection("out");
+      setDirection(defaultDirection);
     });
   }
 
@@ -76,12 +84,9 @@ export function MoveMoneyPopover({
         type="button"
         onClick={() => setOpen((o) => !o)}
         title="Move money"
-        className={
-          "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " +
-          (available < 0 ? "text-danger" : "text-success")
-        }
+        className={moveMoneyTriggerClass(Boolean(children), available)}
       >
-        {formatMilliunits(available, currency)}
+        {children ?? formatMilliunits(available, currency)}
       </button>
 
       {open &&
@@ -162,7 +167,7 @@ export function MoveMoneyPopover({
                   type="button"
                   onClick={() => {
                     setOpen(false);
-                    setDirection("out");
+                    setDirection(defaultDirection);
                   }}
                   className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
                 >
@@ -181,5 +186,16 @@ export function MoveMoneyPopover({
           document.body,
         )}
     </>
+  );
+}
+
+/** Available-cell trigger vs the warning callout's text-link trigger (#226). */
+function moveMoneyTriggerClass(asLink: boolean, available: number): string {
+  if (asLink) {
+    return "text-left font-medium text-target-overspent-fg underline-offset-2 hover:underline";
+  }
+  return (
+    "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " +
+    (available < 0 ? "text-danger" : "text-success")
   );
 }
