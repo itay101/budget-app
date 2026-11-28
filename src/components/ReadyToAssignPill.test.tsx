@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
 import type { NextMonthWarning, ReadyToAssignBreakdown } from "@/lib/readyToAssign";
+import type { MonthSummary } from "@/lib/monthSummary";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -43,12 +44,25 @@ const categoryOptions = [
     ],
   },
 ];
+const emptySummary: MonthSummary = {
+  carriedOver: 0,
+  assigned: 0,
+  activity: 0,
+  available: 0,
+  cashOverspending: 0,
+  creditOverspending: 0,
+  underfunded: 0,
+  costToBeMe: 0,
+  nextMonthCostToBeMe: null,
+};
+
 const transferAvailable = jest.fn((_formData: FormData) => Promise.resolve());
 
 function render(
   value: ReadyToAssignBreakdown,
   isPast = false,
   warning: NextMonthWarning | null = null,
+  summary: MonthSummary = emptySummary,
 ) {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -66,6 +80,7 @@ function render(
         categoryOptions={categoryOptions}
         transferAvailable={transferAvailable}
         nextMonthWarning={warning}
+        summary={summary}
       />,
     ),
   );

@@ -85,6 +85,7 @@ export default async function BudgetPage({
     autoAssignCategories,
     autoAssignLimit,
     uncategorized,
+    monthSummary,
   } = await getBudgetMonthRows(budget.id, month, current);
 
   const filter = parseQuickFilter(params.filter);
@@ -121,6 +122,7 @@ export default async function BudgetPage({
               previousMonthName={monthLabel(addMonths(month, -1))}
               isPast={month.getTime() < current.getTime()}
               nextMonthWarning={nextMonthWarning}
+              summary={monthSummary}
             />
           </div>
         </div>
