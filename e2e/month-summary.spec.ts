@@ -27,8 +27,10 @@ function cents(text: string): number {
   return negative ? -value : value;
 }
 
+/** The toolbar's Ready to Assign pill. Matched by its popup and amount, not
+ * its name: on phones the label is hidden, so the name is just the amount. */
 function pill(page: Page): Locator {
-  return page.getByRole("button", { name: /Ready to Assign|All Money Assigned|You assigned more than you have/ });
+  return page.locator('button[aria-haspopup="dialog"]').filter({ hasText: /\$/ });
 }
 
 async function openSummary(page: Page, offset: number): Promise<{ drawer: Locator; section: Locator }> {
