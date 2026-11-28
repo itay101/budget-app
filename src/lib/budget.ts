@@ -534,12 +534,14 @@ const UNCATEGORIZED = "__uncategorized__";
 
 /**
  * What Ready to Assign needs beyond the categories' own monthly totals
- * (ADR 0008, ADR 0009), in two queries:
+ * (ADR 0008, ADR 0009, ADR 0010), in two queries:
  *
  * - on-budget transactions before `nextMonth`, by month: the
  *   Inflow: Ready to Assign ones are income, and the uncategorized ones are
  *   the Uncategorized row's activity, which can overspend like any
- *   category. Off-budget accounts never count;
+ *   category. Off-budget accounts never count. An on↔on Transfer with no
+ *   category (ADR 0007) is neither income nor uncategorized. A negative
+ *   card Starting Balance stays outside the budget (ADR 0010);
  * - the total assigned in any month from `nextMonth` on.
  *
  * Dates are bound as timestamp literals for the reason loadMonthlyTotals
