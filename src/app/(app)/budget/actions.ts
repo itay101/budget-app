@@ -19,6 +19,12 @@ import { numberToMilliunits } from "@/lib/money";
 import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
 import { assertNotSystem } from "@/lib/systemCategories";
 import { PAYMENT_CATEGORY_MOVE, PAYMENT_CATEGORY_RENAME, PAYMENT_CATEGORY_UNHIDE } from "@/lib/paymentCategories";
+import {
+  deleteCategoryInTx,
+  PAYMENT_CATEGORY_DELETE,
+  previewDeleteCategory,
+  type DeleteCategoryPreview,
+} from "@/lib/deleteCategory";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 
@@ -266,6 +272,55 @@ export async function deleteCategoryGroup(formData: FormData) {
   );
 
   revalidatePath("/budget");
+}
+
+/**
+ * Confirm-dialog numbers for deleting a category (ADR 0012): transaction
+ * count and how much assigned money would return to Ready to Assign.
+ */
+export async function getDeleteCategoryPreview(
+  categoryId: string,
+): Promise<DeleteCategoryPreview> {
+  if (!categoryId) {
+    throw new Error("categoryId is required");
+  }
+  const { systemKind, paymentForAccountId } = await requireCategoryAccess(categoryId);
+  assertNotSystem(systemKind);
+  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_DELETE);
+  return previewDeleteCategory(prisma, categoryId);
+}
+
+/**
+ * Hard-deletes a category (ADR 0012). With transactions, `replacementCategoryId`
+ * is required and receives every transaction plus the deleted category's
+ * assignments. With none, assignments return to Ready to Assign. Inflow:
+ * Ready to Assign and Payment Categories are refused.
+ */
+export async function deleteCategory(formData: FormData) {
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const replacementRaw = String(formData.get("replacementCategoryId") ?? "").trim();
+  const replacementCategoryId = replacementRaw || null;
+
+  if (!categoryId) {
+    throw new Error("categoryId is required");
+  }
+  const { user, budgetId, systemKind, paymentForAccountId } =
+    await requireCategoryAccess(categoryId);
+  assertNotSystem(systemKind);
+  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_DELETE);
+
+  await prisma.$transaction((tx) =>
+    deleteCategoryInTx(tx, {
+      budgetId,
+      actorId: user.id,
+      categoryId,
+      replacementCategoryId,
+    }),
+  );
+
+  revalidatePath("/budget");
+  revalidatePath("/accounts");
+  revalidatePath("/transactions");
 }
 
 // Drag-and-drop reorder/move: a category can be dragged to a new position
