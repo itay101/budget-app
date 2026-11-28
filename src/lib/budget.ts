@@ -561,7 +561,9 @@ async function loadMonthlyTotals(budgetId: string, categoryIds: string[], nextMo
  *   the Uncategorized row's activity, which can overspend like any
  *   category. Off-budget accounts never count. An on↔on Transfer with no
  *   category (ADR 0007) is neither income nor uncategorized. A negative
- *   card Starting Balance stays outside the budget (ADR 0010);
+ *   card Starting Balance stays outside the budget (ADR 0010); a
+ *   positive one left uncategorized counts as a cash Uncategorized
+ *   inflow, never as a card refund out of its Payment Category;
  * - the total assigned in any month from `nextMonth` on.
  *
  * Dates are bound as timestamp literals for the reason loadMonthlyTotals
@@ -575,8 +577,10 @@ async function loadReadyToAssignTotals(budgetId: string, categoryIds: string[], 
       SELECT CASE WHEN t."categoryId" IS NULL THEN 'uncategorized' ELSE 'income' END AS "kind",
              to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
              SUM(t."amount")::bigint AS "amount",
-             CASE WHEN t."categoryId" IS NULL THEN a."type"::text ELSE '' END AS "accountType",
-             CASE WHEN t."categoryId" IS NULL THEN t."accountId" ELSE '' END AS "accountId"
+             CASE WHEN t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'
+                  THEN a."type"::text ELSE '' END AS "accountType",
+             CASE WHEN t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'
+                  THEN t."accountId" ELSE '' END AS "accountId"
       FROM "Transaction" t
       JOIN "Account" a ON a.id = t."accountId"
       LEFT JOIN "Category" c ON c.id = t."categoryId"
@@ -587,6 +591,7 @@ async function loadReadyToAssignTotals(budgetId: string, categoryIds: string[], 
           t."categoryId" IS NULL
           AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
           AND p."name" = 'Starting Balance'
+          AND t."amount" < 0
         )
         AND (
           (t."categoryId" IS NULL AND t."transferTransactionId" IS NULL)

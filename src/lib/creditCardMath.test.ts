@@ -36,6 +36,7 @@ describe("isExcludedCardStartingBalance", () => {
         categoryId: null,
         accountType: "CREDIT_CARD",
         payeeName: "Starting Balance",
+        amount: -50_000,
       }),
     ).toBe(true);
     expect(
@@ -43,6 +44,7 @@ describe("isExcludedCardStartingBalance", () => {
         categoryId: null,
         accountType: "LINE_OF_CREDIT",
         payeeName: "Starting Balance",
+        amount: -50_000,
       }),
     ).toBe(true);
   });
@@ -53,6 +55,7 @@ describe("isExcludedCardStartingBalance", () => {
         categoryId: "rta",
         accountType: "CREDIT_CARD",
         payeeName: "Starting Balance",
+        amount: -50_000,
       }),
     ).toBe(false);
     expect(
@@ -60,10 +63,11 @@ describe("isExcludedCardStartingBalance", () => {
         categoryId: null,
         accountType: "CHECKING",
         payeeName: "Starting Balance",
+        amount: -50_000,
       }),
     ).toBe(false);
     expect(
-      isExcludedCardStartingBalance({ categoryId: null, accountType: "CREDIT_CARD", payeeName: "Cafe" }),
+      isExcludedCardStartingBalance({ categoryId: null, accountType: "CREDIT_CARD", payeeName: "Cafe", amount: -50_000 }),
     ).toBe(false);
   });
 });

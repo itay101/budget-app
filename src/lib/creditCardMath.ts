@@ -23,16 +23,23 @@ export function minorUnitMilliunits(currency: string): number {
 
 /**
  * A negative Starting Balance on a card has no category and stays outside
- * the budget (ADR 0010). A positive one is Inflow: Ready to Assign, so it
- * has a category and is not excluded here. The uncategorized query copies
- * this rule.
+ * the budget (ADR 0010). A positive one is normally Inflow: Ready to
+ * Assign. One left uncategorized (an older card) is kept: it counts as an
+ * Uncategorized inflow until someone categorizes it, rather than vanishing.
+ * The Ready to Assign query in budget.ts copies this rule.
  */
 export function isExcludedCardStartingBalance(row: {
   categoryId: string | null;
   accountType: string;
   payeeName: string | null;
+  amount: number;
 }): boolean {
-  return row.categoryId == null && isDebtAccountType(row.accountType) && row.payeeName === STARTING_BALANCE_PAYEE;
+  return (
+    row.categoryId == null &&
+    isDebtAccountType(row.accountType) &&
+    row.payeeName === STARTING_BALANCE_PAYEE &&
+    row.amount < 0
+  );
 }
 
 export interface SplitPart {
