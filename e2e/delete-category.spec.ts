@@ -1,11 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { E2E_DATABASE_URL } from "../playwright.config";
+import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
 
 /**
  * Hard-delete a category (ADR 0012, #241): with no transactions, assigned
  * money returns to Ready to Assign; with transactions, a replacement is
- * required. Uses unique category names on the seeded budget so other
- * specs keep their fixtures.
+ * required. Uses unique category names on the seeded budget; afterEach
+ * removes any leftovers so later specs aren't poisoned.
  */
+
+const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+const CATEGORY_NAMES = ["E2E Delete RTA Return", "E2E Delete Merge Source"] as const;
 
 function utcMonthKey() {
   const now = new Date();
@@ -20,8 +26,6 @@ function rowContaining(page: Page, name: string) {
 }
 
 async function addCategory(page: Page, groupLabel: string, name: string) {
-  // The Everyday Expenses group's Add is the second exact "Add" after the
-  // table-header Add category group — find the group header instead.
   const groupHeader = page
     .locator("main")
     .getByText(groupLabel, { exact: true })
@@ -32,18 +36,66 @@ async function addCategory(page: Page, groupLabel: string, name: string) {
   await expect(rowContaining(page, name)).toBeVisible();
 }
 
+/**
+ * Delete lives in the inline rename row (ADR 0012). After opening rename,
+ * the category name is an input — don't re-query the row by visible text.
+ */
 async function openDeleteDialog(page: Page, name: string) {
   const row = rowContaining(page, name);
   await row.getByTitle("Rename or hide category").click();
-  await row.getByTitle("Delete category").click();
+  const renameForm = page.locator("form").filter({
+    has: page.getByLabel("Category name"),
+  });
+  await expect(renameForm.getByLabel("Category name")).toHaveValue(name);
+  await renameForm.getByTitle("Delete category").click();
   const dialog = page.getByRole("dialog", { name: new RegExp(`Delete ${name}`) });
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
+async function removeLeftoverCategories() {
+  const budget = await prisma.budget.findFirst({
+    where: { name: "My Budget", ownerId: E2E_TEST_USER_ID, deleted: false },
+    select: { id: true },
+  });
+  if (!budget) return;
+  const leftovers = await prisma.category.findMany({
+    where: {
+      name: { in: [...CATEGORY_NAMES] },
+      categoryGroup: { budgetId: budget.id },
+    },
+    select: { id: true },
+  });
+  if (leftovers.length === 0) return;
+  const ids = leftovers.map((c) => c.id);
+  // Drop the cafe purchase this spec adds, not just uncategorize it —
+  // leftover activity would skew next-month-warning / smoke totals.
+  await prisma.transaction.deleteMany({
+    where: {
+      OR: [{ categoryId: { in: ids } }, { payee: { name: "E2E Delete Cafe" } }],
+    },
+  });
+  await prisma.payee.deleteMany({
+    where: { budgetId: budget.id, name: "E2E Delete Cafe" },
+  });
+  await prisma.categoryMonth.deleteMany({ where: { categoryId: { in: ids } } });
+  await prisma.categoryTarget.deleteMany({ where: { categoryId: { in: ids } } });
+  await prisma.categoryTargetSnooze.deleteMany({ where: { categoryId: { in: ids } } });
+  await prisma.category.deleteMany({ where: { id: { in: ids } } });
+}
+
 test.describe("delete category", () => {
+  test.afterEach(async () => {
+    await removeLeftoverCategories();
+  });
+
+  test.afterAll(async () => {
+    await removeLeftoverCategories();
+    await prisma.$disconnect();
+  });
+
   test("assignments with no transactions return to Ready to Assign", async ({ page }) => {
-    const name = "E2E Delete RTA Return";
+    const name = CATEGORY_NAMES[0];
     await page.goto(`/budget?month=${utcMonthKey()}`);
     await addCategory(page, "Immediate Obligations", name);
 
@@ -61,7 +113,7 @@ test.describe("delete category", () => {
   });
 
   test("transactions require a replacement category", async ({ page }) => {
-    const name = "E2E Delete Merge Source";
+    const name = CATEGORY_NAMES[1];
     await page.goto(`/budget?month=${utcMonthKey()}`);
     await addCategory(page, "Immediate Obligations", name);
 
