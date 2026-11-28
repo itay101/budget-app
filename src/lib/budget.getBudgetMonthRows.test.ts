@@ -741,6 +741,22 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     });
   });
 
+  it("counts next month's income in the warning without changing this month's Ready to Assign (#226)", async () => {
+    mockFindMany.mockResolvedValue(groupWith({ id: "food", hidden: false }) as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "food", month, budgeted: 50_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([{ categoryId: "food", month: "2026-03", amount: BigInt(-250_000) }] as never);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "income", month: "2026-03", amount: BigInt(100_000) },
+      { kind: "income", month: "2026-04", amount: BigInt(30_000) },
+    ]);
+
+    const { readyToAssign, nextMonthWarning: warning } = await getBudgetMonthRows("budget-1", month, current);
+
+    // $50 − $200 overspent + $30 income dated next month = −$120.
+    expect(readyToAssign).toMatchObject({ inflow: 100_000, total: 50_000 });
+    expect(warning?.nextMonthReadyToAssign).toBe(-120_000);
+  });
+
   it("hides the Next-Month Warning in a past month even when next would be negative", async () => {
     const past = new Date(Date.UTC(2026, 1, 1)); // Feb
     mockFindMany.mockResolvedValue(groupWith({ id: "food", hidden: false }) as never);

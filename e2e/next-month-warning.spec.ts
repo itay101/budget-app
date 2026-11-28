@@ -46,6 +46,8 @@ let utilitiesId: string;
 let utilitiesAssignedBefore: number;
 let rentId: string;
 let rentAssignedBefore: number;
+/** A category holding exactly $200, the source for covering Utilities. */
+let coverId: string;
 
 function pill(page: Page) {
   return page.getByRole("button", {
@@ -73,6 +75,16 @@ test.describe("Next-Month Warning", () => {
     utilitiesId = utilities.id;
     rentId = rent.id;
     const month = currentMonth();
+    // The first test sets Ready to Assign to $50 whatever this assigns.
+    const cover = await prisma.category.create({
+      data: {
+        name: "E2E Warning Cover",
+        categoryGroupId: utilities.categoryGroupId,
+        sortOrder: 9_999,
+        months: { create: { month, budgeted: 200_000 } },
+      },
+    });
+    coverId = cover.id;
     utilitiesAssignedBefore =
       (
         await prisma.categoryMonth.findUnique({
@@ -137,6 +149,8 @@ test.describe("Next-Month Warning", () => {
       create: { categoryId: rentId, month, budgeted: rentAssignedBefore },
       update: { budgeted: rentAssignedBefore },
     });
+    await prisma.categoryMonth.deleteMany({ where: { categoryId: coverId } });
+    await prisma.category.delete({ where: { id: coverId } });
     await prisma.$disconnect();
   });
 
@@ -173,6 +187,35 @@ test.describe("Next-Month Warning", () => {
     await expect(callout).toContainText(`${monthName(1)} will start at -$150.00`);
     await expect(callout).toContainText("Move money from other categories to cover it");
     await expect(callout.getByRole("button", { name: /Utilities/ })).toBeVisible();
+  });
+
+  // Runs after the test above (one worker, in order), which leaves $50 to assign.
+  test("covering the overspend from another category clears it, and Escape keeps the drawer open", async ({
+    page,
+  }) => {
+    await page.goto(`/budget?month=${utcMonthKey(0)}`);
+    const trigger = pill(page);
+    await expect(trigger).toHaveAttribute("title", "Next month will start negative");
+    await trigger.click();
+    const drawer = page.getByRole("dialog", { name: monthName(0) });
+    const callout = drawer.getByRole("status", { name: "Next-month Ready to Assign warning" });
+
+    // Escape closes the Move Money popover opened from the callout, not the drawer.
+    await callout.getByRole("button", { name: /Utilities/ }).click();
+    const popover = page.getByRole("dialog", { name: "Move money for Utilities" });
+    await expect(popover.getByRole("radio", { name: /^Into/ })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+
+    // Moving $200 in from another category clears the warning.
+    await callout.getByRole("button", { name: /Utilities/ }).click();
+    await popover.getByLabel("Amount").fill("200");
+    await popover.getByLabel("From").selectOption(coverId);
+    await popover.getByRole("button", { name: "Move" }).click();
+
+    await expect(callout).toHaveCount(0);
+    await expect(trigger).not.toHaveAttribute("title", "Next month will start negative");
   });
 
   test("does not show the warning in a past month", async ({ page }) => {

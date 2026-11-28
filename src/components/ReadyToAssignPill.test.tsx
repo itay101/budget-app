@@ -129,6 +129,20 @@ describe("ReadyToAssignPill", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("stays open when Escape comes from a popover opened over it (#226)", () => {
+    openDrawer(render(breakdown({})));
+    // Move Money's popover portals to document.body and closes itself on Escape.
+    const popover = document.createElement("div");
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", "Move money for Utilities");
+    const input = document.createElement("input");
+    popover.appendChild(input);
+    document.body.appendChild(popover);
+    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector('[aria-labelledby="ready-to-assign-title"]')).not.toBeNull();
+    popover.remove();
+  });
+
   it("shows a red dot on the pill and a callout in the drawer for the Next-Month Warning", () => {
     const warning: NextMonthWarning = {
       nextMonthReadyToAssign: -150_000,
