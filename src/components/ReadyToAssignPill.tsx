@@ -8,8 +8,8 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
 import { AutoAssignMenu, AutoAssignToasts, type AutoAssignDone } from "@/components/AutoAssignMenu";
 import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
+import { activityTransactionsHref } from "@/components/ActivityLink";
 import { useAutoAssign } from "@/components/ReadyToAssignContext";
-import { monthDateRange, parseBudgetMonth } from "@/lib/budgetMonth";
 import { formatMilliunits, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
 import {
   READY_TO_ASSIGN,
@@ -17,7 +17,7 @@ import {
   type ReadyToAssignBreakdown,
   type ReadyToAssignState,
 } from "@/lib/readyToAssign";
-import { FILTER_PARAMS, UNCATEGORIZED } from "@/lib/transactionFilters";
+import { UNCATEGORIZED } from "@/lib/transactionFilters";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -576,12 +576,7 @@ function NextMonthWarningCallout({
   categoryOptions: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
 }) {
-  const { from, to } = monthDateRange(parseBudgetMonth(month)!);
-  const uncategorizedHref = `/accounts/all?${new URLSearchParams({
-    [FILTER_PARAMS.category]: UNCATEGORIZED,
-    [FILTER_PARAMS.dateFrom]: from,
-    [FILTER_PARAMS.dateTo]: to,
-  }).toString()}`;
+  const uncategorizedHref = activityTransactionsHref(UNCATEGORIZED, month);
 
   return (
     <div
