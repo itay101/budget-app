@@ -38,12 +38,17 @@ async function openMonthSummary(page: Page, offset = 0) {
   await pill(page).click();
   const drawer = page.getByRole("dialog", { name: monthName(offset) });
   await expect(drawer).toBeVisible();
-  const summary = drawer.getByRole("region", { name: "Month summary" });
-  // Phones start collapsed; ensure the section is open for the assertions.
-  const details = drawer.locator("details").filter({ has: page.getByText("Month summary", { exact: true }) });
+
+  // The summary control includes an icon ligature, so match with hasText
+  // (not exact). Expand when phones start the section collapsed.
+  const summaryToggle = drawer.locator("summary").filter({ hasText: "Month summary" });
+  await expect(summaryToggle).toBeVisible();
+  const details = drawer.locator("details").filter({ has: summaryToggle });
   if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await details.locator("summary").click();
+    await summaryToggle.click();
   }
+
+  const summary = drawer.getByRole("region", { name: "Month summary" });
   await expect(summary).toBeVisible();
   return { drawer, summary };
 }
@@ -97,16 +102,20 @@ test.describe("Month summary in the Ready to Assign drawer (#227)", () => {
     await editor.getByRole("button", { name: "Save target" }).click();
     await expect(editor).toHaveCount(0);
 
-    // Banner's "still needed" is planTotals.needed; Underfunded also adds cash overspending.
-    const banner = page.getByText(/still needed across/);
+    // Banner amounts are in <strong> via formatMilliunitsLtr (not <bdi>).
+    const banner = page.getByRole("status").filter({ hasText: /still needed across/ });
     await expect(banner).toBeVisible();
-    const needed = milliunits((await banner.locator("bdi").first().textContent()) ?? "");
+    const needed = milliunits((await banner.locator("strong").first().textContent()) ?? "");
     expect(needed).toBeGreaterThanOrEqual(90_000);
 
     const { summary } = await openMonthSummary(page, 0);
     const underfunded = milliunits((await lineAmount(summary, /^Underfunded/).textContent()) ?? "");
     const costToBeMe = milliunits(
-      (await summary.locator("div").filter({ hasText: /^Cost to Be Me(?! in)/ }).locator("bdi").textContent()) ?? "",
+      (await summary
+        .locator("div")
+        .filter({ has: page.getByText("Cost to Be Me", { exact: true }) })
+        .locator("bdi")
+        .textContent()) ?? "",
     );
     expect(underfunded).toBeGreaterThanOrEqual(needed);
     expect(costToBeMe).toBeGreaterThanOrEqual(90_000);
