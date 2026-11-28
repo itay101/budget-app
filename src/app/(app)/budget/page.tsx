@@ -84,6 +84,7 @@ export default async function BudgetPage({
     autoAssignCategories,
     autoAssignLimit,
     uncategorized,
+    monthSummary,
   } = await getBudgetMonthRows(budget.id, month, current);
 
   const filter = parseQuickFilter(params.filter);
@@ -111,12 +112,14 @@ export default async function BudgetPage({
           <div className="ms-auto">
             <ReadyToAssignPill
               breakdown={readyToAssign}
+              monthSummary={monthSummary}
               currency={budget.currency}
               month={monthKey}
               categoryOptions={categoryOptions}
               transferAvailable={transferAvailable}
               monthName={monthLabel(month)}
               previousMonthName={monthLabel(addMonths(month, -1))}
+              nextMonthName={monthLabel(addMonths(month, 1))}
               isPast={month.getTime() < current.getTime()}
             />
           </div>

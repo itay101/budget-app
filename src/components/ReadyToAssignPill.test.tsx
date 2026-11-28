@@ -7,6 +7,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
+import type { MonthSummary } from "@/lib/monthSummary";
 import type { ReadyToAssignBreakdown } from "@/lib/readyToAssign";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -14,6 +15,21 @@ import type { ReadyToAssignBreakdown } from "@/lib/readyToAssign";
 
 let container: HTMLDivElement;
 let root: Root;
+
+beforeAll(() => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: (query: string) => ({
+      matches: query.includes("min-width: 768px"),
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }),
+  });
+});
 
 afterEach(() => {
   act(() => root.unmount());
@@ -33,6 +49,21 @@ function breakdown(overrides: Partial<ReadyToAssignBreakdown>): ReadyToAssignBre
   };
 }
 
+function summary(overrides: Partial<MonthSummary> = {}): MonthSummary {
+  return {
+    carriedOver: 0,
+    assigned: 0,
+    activity: 0,
+    available: 0,
+    cashOverspending: 0,
+    creditOverspending: 0,
+    underfunded: 0,
+    costToBeMe: 0,
+    nextMonthCostToBeMe: null,
+    ...overrides,
+  };
+}
+
 const categoryOptions = [
   {
     id: "g-1",
@@ -45,7 +76,11 @@ const categoryOptions = [
 ];
 const transferAvailable = jest.fn((_formData: FormData) => Promise.resolve());
 
-function render(value: ReadyToAssignBreakdown, isPast = false) {
+function render(
+  value: ReadyToAssignBreakdown,
+  isPast = false,
+  monthSummary: MonthSummary = summary(),
+) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -53,10 +88,12 @@ function render(value: ReadyToAssignBreakdown, isPast = false) {
     root.render(
       <ReadyToAssignPill
         breakdown={value}
+        monthSummary={monthSummary}
         currency="USD"
         month="2026-11"
         monthName="November 2026"
         previousMonthName="October 2026"
+        nextMonthName="December 2026"
         isPast={isPast}
         categoryOptions={categoryOptions}
         transferAvailable={transferAvailable}
@@ -121,6 +158,53 @@ describe("ReadyToAssignPill", () => {
     openDrawer(render(breakdown({})));
     act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("shows the Month summary lines below the Breakdown, hiding $0 overspending", () => {
+    const drawer = openDrawer(
+      render(
+        breakdown({ total: 15_000, state: "positive" }),
+        false,
+        summary({
+          carriedOver: 100_000,
+          assigned: 50_000,
+          activity: -20_000,
+          available: 130_000,
+          cashOverspending: 5_000,
+          creditOverspending: 0,
+          underfunded: 25_000,
+          costToBeMe: 80_000,
+          nextMonthCostToBeMe: 120_000,
+        }),
+      ),
+    );
+
+    const section = drawer.querySelector('[aria-label="Month summary"]') as HTMLElement;
+    expect(drawer.querySelector("details")?.open).toBe(true);
+    expect([...section.querySelectorAll(":scope > div")].map((row) => row.textContent)).toEqual([
+      "Carried over from October 2026$100.00",
+      "Assigned$50.00",
+      "Activity-$20.00",
+      "Available=$130.00",
+      "Cash overspending$5.00",
+      "Underfunded$25.00",
+      "Cost to Be Me$80.00",
+      "Cost to Be Me in December 2026$120.00",
+    ]);
+    expect(section.textContent).not.toContain("Credit Overspending");
+  });
+
+  it("hides next month's Cost to Be Me when it is not higher", () => {
+    const drawer = openDrawer(
+      render(
+        breakdown({}),
+        false,
+        summary({ costToBeMe: 80_000, nextMonthCostToBeMe: null, creditOverspending: 15_000 }),
+      ),
+    );
+    const section = drawer.querySelector('[aria-label="Month summary"]') as HTMLElement;
+    expect(section.textContent).toContain("Credit Overspending$15.00");
+    expect(section.textContent).not.toContain("Cost to Be Me in December");
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -8,6 +8,7 @@ import { AvailableOptions } from "@/components/AvailableOptions";
 import { AutoAssignMenu, AutoAssignToasts, type AutoAssignDone } from "@/components/AutoAssignMenu";
 import { useAutoAssign } from "@/components/ReadyToAssignContext";
 import { formatMilliunits, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
+import type { MonthSummary } from "@/lib/monthSummary";
 import {
   READY_TO_ASSIGN,
   type ReadyToAssignBreakdown,
@@ -79,6 +80,19 @@ function BreakdownLine({
   );
 }
 
+/** Desktop (`md` and up): Month summary starts expanded; phones start collapsed (#227). */
+function useDesktopOpen(): boolean {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const media = window.matchMedia("(min-width: 768px)");
+      media.addEventListener("change", onStoreChange);
+      return () => media.removeEventListener("change", onStoreChange);
+    },
+    () => window.matchMedia("(min-width: 768px)").matches,
+    () => true,
+  );
+}
+
 /**
  * The Ready to Assign pill in the budget page's sticky month toolbar, and
  * the drawer it opens (#121, design from #136): a right-hand panel from
@@ -87,21 +101,24 @@ function BreakdownLine({
  * (ADR 0009). An earlier month shows its own figure, so it has no
  * "Assigned in future months" line.
  *
- * Below the Breakdown, Assign money moves money from Ready to Assign into
- * a category (#217, #136). The Month summary (#181) and the next-month
- * warning (#183) aren't part of this yet.
+ * Below the Breakdown, the Month summary totals every budget row (#227,
+ * #181). Assign money moves money from Ready to Assign into a category
+ * (#217, #136). The next-month warning (#183) isn't part of this yet.
  */
 export function ReadyToAssignPill({
   breakdown,
+  monthSummary,
   currency,
   month,
   monthName,
   previousMonthName,
+  nextMonthName,
   isPast,
   categoryOptions,
   transferAvailable,
 }: {
   breakdown: ReadyToAssignBreakdown;
+  monthSummary: MonthSummary;
   currency: string;
   /** The viewed Budget Month, `YYYY-MM`. */
   month: string;
@@ -112,6 +129,8 @@ export function ReadyToAssignPill({
   monthName: string;
   /** The month before it, e.g. "October 2026". */
   previousMonthName: string;
+  /** The month after it, e.g. "December 2026". */
+  nextMonthName: string;
   /** Whether the viewed month is before the current one. */
   isPast: boolean;
 }) {
@@ -239,6 +258,13 @@ export function ReadyToAssignPill({
                 </div>
               </dl>
 
+              <MonthSummarySection
+                summary={monthSummary}
+                currency={currency}
+                previousMonthName={previousMonthName}
+                nextMonthName={nextMonthName}
+              />
+
               {autoAssign && (
                 <div className="mt-300">
                   <AutoAssignMenu
@@ -277,6 +303,127 @@ export function ReadyToAssignPill({
         />
       )}
     </>
+  );
+}
+
+/**
+ * Collapsible Month summary below the Breakdown (#227): Carried Over +
+ * Assigned + Activity = Available, then overspending (hidden at $0) and
+ * the target lines. Expanded from `md` up; collapsed in the phone sheet.
+ */
+function MonthSummarySection({
+  summary,
+  currency,
+  previousMonthName,
+  nextMonthName,
+}: {
+  summary: MonthSummary;
+  currency: string;
+  previousMonthName: string;
+  nextMonthName: string;
+}) {
+  // Remount when the breakpoint flips so the starting open state matches
+  // desktop vs phone without fighting a toggle on the same viewport.
+  const desktopOpen = useDesktopOpen();
+
+  return (
+    <MonthSummaryDetails
+      key={desktopOpen ? "desktop" : "phone"}
+      startOpen={desktopOpen}
+      summary={summary}
+      currency={currency}
+      previousMonthName={previousMonthName}
+      nextMonthName={nextMonthName}
+    />
+  );
+}
+
+function MonthSummaryDetails({
+  startOpen,
+  summary,
+  currency,
+  previousMonthName,
+  nextMonthName,
+}: {
+  startOpen: boolean;
+  summary: MonthSummary;
+  currency: string;
+  previousMonthName: string;
+  nextMonthName: string;
+}) {
+  const [open, setOpen] = useState(startOpen);
+
+  return (
+    <details
+      className="mt-300"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-1 text-small font-medium uppercase tracking-wide text-neutral-600">
+        <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90" />
+        Month summary
+      </summary>
+      {/* Not a <dl>: the drawer's only description list is the Breakdown
+          (existing e2e selects `dl > div`). */}
+      <div className="mt-1" role="region" aria-label="Month summary">
+        <SummaryLine label={`Carried over from ${previousMonthName}`} amount={summary.carriedOver} currency={currency} />
+        <SummaryLine label="Assigned" amount={summary.assigned} currency={currency} />
+        <SummaryLine label="Activity" amount={summary.activity} currency={currency} />
+        <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
+          <span className="text-body font-semibold text-neutral-800">Available</span>
+          <span className="whitespace-nowrap text-body font-semibold tabular-nums text-neutral-800">
+            =<Amount milliunits={summary.available} currency={currency} />
+          </span>
+        </div>
+        {summary.cashOverspending > 0 && (
+          <SummaryLine
+            label="Cash overspending"
+            amount={summary.cashOverspending}
+            currency={currency}
+            amountClass="text-danger"
+          />
+        )}
+        {summary.creditOverspending > 0 && (
+          <SummaryLine
+            label="Credit Overspending"
+            amount={summary.creditOverspending}
+            currency={currency}
+            amountClass="text-warning"
+          />
+        )}
+        <SummaryLine label="Underfunded" amount={summary.underfunded} currency={currency} />
+        <SummaryLine label="Cost to Be Me" amount={summary.costToBeMe} currency={currency} />
+        {summary.nextMonthCostToBeMe != null && (
+          <SummaryLine
+            label={`Cost to Be Me in ${nextMonthName}`}
+            amount={summary.nextMonthCostToBeMe}
+            currency={currency}
+          />
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** A Month summary amount row. Negative values keep a true minus sign. */
+function SummaryLine({
+  label,
+  amount,
+  currency,
+  amountClass = "text-neutral-800",
+}: {
+  label: string;
+  amount: number;
+  currency: string;
+  amountClass?: string;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1">
+      <span className="text-body text-neutral-600">{label}</span>
+      <span className={`whitespace-nowrap text-body tabular-nums ${amountClass}`}>
+        <Amount milliunits={amount} currency={currency} />
+      </span>
+    </div>
   );
 }
 
