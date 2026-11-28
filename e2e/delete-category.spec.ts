@@ -102,7 +102,8 @@ test.describe("Delete Category", () => {
     const before = await pillCents(page);
 
     const dialog = await openDeleteDialog(page, EMPTY);
-    await expect(dialog).toContainText("$25.00 from 1 month returns to Ready to Assign");
+    // The amount sits in a left-to-right isolate (formatMilliunitsLtr).
+    await expect(dialog).toContainText(/\$25\.00[\u2066-\u2069]* from 1 month returns to Ready to Assign/);
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Delete category" }).click();
 

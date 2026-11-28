@@ -59,7 +59,8 @@ describe("DeleteCategoryDialog (ADR 0012)", () => {
   it("without transactions, says what returns to Ready to Assign and shows no picker", async () => {
     render({ transactionCount: 0, assignedTotal: 120_000, monthCount: 3 });
 
-    expect(dialog().textContent).toContain("$120.00 from 3 months returns to Ready to Assign");
+    // The amount sits in a left-to-right isolate (formatMilliunitsLtr).
+    expect(dialog().textContent).toContain("\u2066$120.00\u2069 from 3 months returns to Ready to Assign");
     expect(select()).toBeNull();
 
     await act(async () => submit().click());
