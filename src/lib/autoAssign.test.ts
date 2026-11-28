@@ -207,6 +207,36 @@ describe("proposedAssigned: the other seven options (#147)", () => {
   });
 });
 
+describe("proposedAssigned: Payment Categories (ADR 0010)", () => {
+  // Card purchases already funded the payments, so the Spent options would fund the card twice.
+  const visa = () =>
+    category({
+      id: "pay-visa",
+      payment: true,
+      assigned: 10_000,
+      available: 25_000,
+      history: history([10_000, 20_000], [0, 40_000]),
+    });
+
+  it("Spent Last Month and Average Spent leave a Payment Category alone", () => {
+    expect(proposedAssigned("spent-last-month", visa())).toBeNull();
+    expect(proposedAssigned("average-spent", visa())).toBeNull();
+  });
+
+  it("every other option still includes it", () => {
+    expect(proposedAssigned("assigned-last-month", visa())).toBe(20_000);
+    expect(proposedAssigned("average-assigned", visa())).toBe(15_000);
+    expect(proposedAssigned("reset-available", visa())).toBe(-15_000);
+    expect(proposedAssigned("reset-assigned", visa())).toBe(0);
+  });
+
+  it("Spent runs skip the Payment Category but still fund the spending categories", () => {
+    const food = category({ id: "food", history: history([0, 0], [0, 30_000]) });
+    const plan = planRun("spent-last-month", [food, visa()], 100_000);
+    expect(plan.rows.map((row) => row.categoryId)).toEqual(["food"]);
+  });
+});
+
 describe("planRun with decreases", () => {
   it("applies decreases first, so they fund increases in the same run", () => {
     const plan = planRun(

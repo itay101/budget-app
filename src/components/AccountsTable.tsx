@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatMilliunits } from "@/lib/money";
-import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
+import { ACCOUNT_TYPE_LOCKED_MESSAGE, ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
 import { useServerAction } from "@/components/useServerAction";
 import { ON_BUDGET_LOCKED_MESSAGE } from "@/lib/transfers";
 
@@ -73,7 +73,64 @@ export function AccountsTable({
   );
 }
 
-// fallow-ignore-next-line complexity
+function AccountTypeSelect({
+  type,
+  locked,
+  onChange,
+}: {
+  type: string;
+  locked: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="col-span-2 md:col-span-1">
+      <label className="mb-1 block text-small text-neutral-600 md:hidden">Type</label>
+      <select
+        value={type}
+        disabled={locked}
+        title={locked ? ACCOUNT_TYPE_LOCKED_MESSAGE : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={inputClass}
+      >
+        {ACCOUNT_TYPE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function OnBudgetCheckbox({
+  checked,
+  locked,
+  onChange,
+}: {
+  checked: boolean;
+  locked: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 md:justify-center">
+      <input
+        type="checkbox"
+        aria-label="On budget"
+        defaultChecked={checked}
+        disabled={locked}
+        title={locked ? ON_BUDGET_LOCKED_MESSAGE : undefined}
+        aria-describedby={locked ? "on-budget-lock-note" : undefined}
+        onChange={(event) => onChange(String(event.target.checked))}
+        className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+      />
+      <span className="text-small text-neutral-600 md:hidden">
+        On budget
+        {locked ? " (locked)" : ""}
+      </span>
+    </div>
+  );
+}
+
 function AccountRow({
   account,
   currency,
@@ -86,6 +143,7 @@ function AccountRow({
   const [name, setName] = useState(account.name);
   const [type, setType] = useState(account.type);
   const { run, error } = useServerAction(updateAccount);
+  const locked = Boolean(account.onBudgetLocked);
 
   function commit(field: string, value: string) {
     run({ accountId: account.id, [field]: value }).catch(() => {
@@ -110,46 +168,22 @@ function AccountRow({
         className={`col-span-2 md:col-span-1 ${inputClass}`}
       />
 
-      <div className="col-span-2 md:col-span-1">
-        <label className="mb-1 block text-small text-neutral-600 md:hidden">
-          Type
-        </label>
-        <select
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value);
-            commit("type", e.target.value);
-          }}
-          className={inputClass}
-        >
-          {ACCOUNT_TYPE_OPTIONS.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex items-center gap-2 md:justify-center">
-        <input
-          type="checkbox"
-          aria-label="On budget"
-          defaultChecked={account.onBudget}
-          disabled={account.onBudgetLocked}
-          title={
-            account.onBudgetLocked ? ON_BUDGET_LOCKED_MESSAGE : undefined
-          }
-          aria-describedby={
-            account.onBudgetLocked ? "on-budget-lock-note" : undefined
-          }
-          onChange={(e) => commit("onBudget", String(e.target.checked))}
-          className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-        />
-        <span className="text-small text-neutral-600 md:hidden">
-          On budget
-          {account.onBudgetLocked ? " (locked)" : ""}
-        </span>
-      </div>
+      <AccountTypeSelect
+        type={type}
+        locked={locked}
+        onChange={(value) => {
+          if (locked) return;
+          setType(value);
+          commit("type", value);
+        }}
+      />
+      <OnBudgetCheckbox
+        checked={account.onBudget}
+        locked={locked}
+        onChange={(value) => {
+          if (!locked) commit("onBudget", value);
+        }}
+      />
 
       <div className="flex items-center gap-2 md:justify-center">
         <input

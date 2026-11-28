@@ -14,6 +14,15 @@ type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
 type Direction = "out" | "in";
 
+/** Cash overspending stays red. Credit overspending, with no cash shortfall, is amber. */
+function availableClassName(available: number, cashOverspending: number | undefined, creditOverspending: number): string {
+  if (available >= 0) return "text-success";
+  const cash = cashOverspending ?? -available;
+  if (cash > 0) return "text-danger";
+  if (creditOverspending > 0) return "text-warning";
+  return "text-danger";
+}
+
 /**
  * The "Available" figure for a category, rendered as a button that opens a
  * small popover (YNAB-style) for Move Money: click the amount, enter how
@@ -35,6 +44,8 @@ export function MoveMoneyPopover({
   month,
   currency,
   available,
+  cashOverspending,
+  creditOverspending = 0,
   groups,
   transferAvailable,
   children,
@@ -45,6 +56,10 @@ export function MoveMoneyPopover({
   month: string;
   currency: string;
   available: number;
+  /** Cash shortfall. When omitted, a negative Available is treated as cash. */
+  cashOverspending?: number;
+  /** Uncovered card spending. Shown amber unless there is also a cash shortfall. */
+  creditOverspending?: number;
   groups: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
   children?: ReactNode;
@@ -76,6 +91,7 @@ export function MoveMoneyPopover({
   }
 
   const selectLabel = direction === "out" ? "To" : "From";
+  const availableClass = availableClassName(available, cashOverspending, creditOverspending);
 
   return (
     <>
@@ -84,7 +100,7 @@ export function MoveMoneyPopover({
         type="button"
         onClick={() => setOpen((o) => !o)}
         title="Move money"
-        className={moveMoneyTriggerClass(Boolean(children), available)}
+        className={moveMoneyTriggerClass(Boolean(children), availableClass)}
       >
         {children ?? formatMilliunits(available, currency)}
       </button>
@@ -190,12 +206,11 @@ export function MoveMoneyPopover({
 }
 
 /** Available-cell trigger vs the warning callout's text-link trigger (#226). */
-function moveMoneyTriggerClass(asLink: boolean, available: number): string {
+/** The amount button in a row, or a link-styled trigger (the warning's
+ * category names, #226). `availableClass` is the row's cash/credit colour. */
+function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string {
   if (asLink) {
     return "text-left font-medium text-target-overspent-fg underline-offset-2 hover:underline";
   }
-  return (
-    "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " +
-    (available < 0 ? "text-danger" : "text-success")
-  );
+  return "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " + availableClass;
 }

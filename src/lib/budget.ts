@@ -31,14 +31,25 @@ import {
   type ReadyToAssignBreakdown,
 } from "@/lib/readyToAssign";
 import {
+  deriveCreditCardMonths,
+  foldActivityRows,
+  minorUnitMilliunits,
+  type ActivityRow,
+  type CategoryMonthFigures,
+} from "@/lib/creditCardMath";
+import {
   addMonths,
   currentBudgetMonth,
   formatBudgetMonth,
   isInRange,
+  monthDateRange,
   navigableRange,
   parseBudgetMonth,
   type BudgetMonthRange,
 } from "@/lib/budgetMonth";
+import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters";
+import { allAccountsTransactionWhere } from "@/lib/transactionsView";
+import { showUncategorizedRow } from "@/lib/uncategorizedRow";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -354,10 +365,33 @@ export type BudgetCategoryRow = CategoryRow &
     /** Hidden categories show in their own section, or marked under a
      * quick filter other than All (#171). */
     hidden: boolean;
-    /** Cash overspending to cover this month: how far Available is below
-     * 0, else 0. The plan's total is `totals.overspending`. */
+    /** A Payment Category (ADR 0010). Its name follows the account, and
+     * its activity is derived rather than summed from transactions. */
+    payment: boolean;
+    /** Cash overspending to cover this month: how far the cash left this
+     * month is below 0. Credit overspending is not included. The plan's
+     * total is `totals.overspending`. */
     overspending: number;
+    /** Card spending this category didn't cover. It never lowers Ready to Assign. */
+    creditOverspending: number;
   };
+
+/** The pinned Uncategorized row for one Budget Month, or absent when
+ * showUncategorizedRow says it stays hidden. Budgeted is always 0 and
+ * isn't stored here. */
+export interface UncategorizedRow {
+  /** This month's on-budget uncategorized activity, milliunits. */
+  activity: number;
+  /** Rolled-over Available, milliunits (ADR 0009). */
+  available: number;
+  /** Transactions the viewed month's uncategorized list shows. */
+  count: number;
+  /** How far the cash left this month is below 0 (red). */
+  cashOverspending: number;
+  /** Uncategorized card spending nothing covered (amber, ADR 0010). It
+   * never lowers Ready to Assign. */
+  creditOverspending: number;
+}
 
 export type BudgetMonthRows = {
   groups: {
@@ -367,6 +401,8 @@ export type BudgetMonthRows = {
      * ones, which are filtered out of `categories` for display but still
      * count (see CategoryGroupSection's own `isEmpty` doc comment). */
     isEmpty: boolean;
+    /** The Credit Card Payments group can't be renamed, added to, or deleted. */
+    locked: boolean;
     categories: BudgetCategoryRow[];
   }[];
   categoryOptions: CategoryOption[];
@@ -383,6 +419,9 @@ export type BudgetMonthRows = {
   /** The most an Auto-Assign run may add: Ready to Assign, or in an earlier
    * month the lowest figure from it through the current month (#163). */
   autoAssignLimit: number;
+  /** Pinned at the top of the budget table. Null when the month has no
+   * uncategorized transactions and Available is zero (#225). */
+  uncategorized: UncategorizedRow | null;
 };
 
 /** Works out a row's Target state from its stored target rows, whether this month is snoozed, and its
@@ -393,6 +432,7 @@ function targetStateFor(
   snoozed: boolean,
   assignedByMonth: Map<string, number> | undefined,
   month: Date,
+  overspend: { cash: number; credit: number },
 ): CategoryTargetState {
   const effective = effectiveTarget(rows, month);
   const target = effective && pickTarget(effective);
@@ -403,8 +443,38 @@ function targetStateFor(
     history: historyFor(rows),
     need,
     snoozed,
-    status: targetStatus(target, need, { ...funding, available: row.available }),
+    status: targetStatus(target, need, {
+      ...funding,
+      available: row.available,
+      cashOverspending: overspend.cash,
+      creditOverspending: overspend.credit,
+    }),
   };
+}
+
+function displayedActivity(
+  category: { paymentForAccountId: string | null; transactions: { amount: number }[] },
+  derived: CategoryMonthFigures | undefined,
+): number {
+  if (category.paymentForAccountId != null) return derived?.activity ?? 0;
+  return category.transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+}
+
+function overspendFor(derived: CategoryMonthFigures | undefined, available: number): { cash: number; credit: number } {
+  return {
+    cash: derived?.cashOverspend ?? Math.max(0, -available),
+    credit: derived?.creditOverspend ?? 0,
+  };
+}
+
+function cashOverspendTotals(derived: Map<string, Map<string, CategoryMonthFigures>>): MonthlyTotals {
+  const totals: MonthlyTotals = new Map();
+  for (const [categoryId, months] of derived) {
+    for (const [key, figures] of months) {
+      if (figures.cashOverspend !== 0) addToMonthlyTotals(totals, categoryId, key, figures.cashOverspend);
+    }
+  }
+  return totals;
 }
 
 function addToMonthlyTotals(totals: MonthlyTotals, categoryId: string, monthKey: string, amount: number) {
@@ -415,32 +485,55 @@ function addToMonthlyTotals(totals: MonthlyTotals, categoryId: string, monthKey:
 
 /**
  * Every month's assigned and activity totals before `nextMonth`, per
- * category. Activity is grouped by month in SQL (#135): Prisma's groupBy
- * can't group by a truncated date. Transaction dates are UTC wall-clock
+ * category. Activity is grouped by category, account and month in SQL
+ * (#135): Prisma's groupBy can't group by a truncated date. Transaction
+ * dates are UTC wall-clock
  * times in a timestamp without time zone, so date_trunc gives the UTC
  * Budget Month. The upper bound is bound as a timestamp literal too: a JS
  * Date parameter arrives as timestamptz, and comparing it to the column
  * would depend on the database session's time zone.
  */
-async function loadMonthlyTotals(categoryIds: string[], nextMonth: Date) {
+async function loadMonthlyTotals(budgetId: string, categoryIds: string[], nextMonth: Date) {
   const assignedByMonth: MonthlyTotals = new Map();
-  const activityByMonth: MonthlyTotals = new Map();
-  if (categoryIds.length === 0) return { assignedByMonth, activityByMonth };
+  const activityRows: ActivityRow[] = [];
+  const cardTransfers: Map<string, Map<string, number>> = new Map();
+  if (categoryIds.length === 0) return { assignedByMonth, activityRows, cardTransfers };
 
-  const [assignments, activity] = await Promise.all([
+  const bound = `${formatBudgetMonth(nextMonth)}-01`;
+  const [assignments, activity, transfers] = await Promise.all([
     prisma.categoryMonth.findMany({
       where: { categoryId: { in: categoryIds }, month: { lt: nextMonth }, budgeted: { not: 0 } },
       select: { categoryId: true, month: true, budgeted: true },
     }),
-    prisma.$queryRaw<{ categoryId: string; month: string; amount: bigint }[]>`
-      SELECT t."categoryId",
+    // Per category, account, and month (#135, ADR 0010). The account's type
+    // says which of that activity is card spending.
+    prisma.$queryRaw<{ categoryId: string; accountId: string; accountType: string; month: string; amount: bigint }[]>`
+      SELECT t."categoryId" AS "categoryId",
+             t."accountId" AS "accountId",
+             a."type"::text AS "accountType",
              to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
              SUM(t."amount")::bigint AS "amount"
       FROM "Transaction" t
       JOIN "Account" a ON a.id = t."accountId"
       WHERE t."categoryId" IN (${Prisma.join(categoryIds)})
         AND a."onBudget" = true
-        AND t."date" < ${`${formatBudgetMonth(nextMonth)}-01`}::timestamp
+        AND t."date" < ${bound}::timestamp
+      GROUP BY 1, 2, 3, 4
+    `,
+    // The card side of an on-budget transfer: a payment in, or a cash advance out.
+    prisma.$queryRaw<{ accountId: string; month: string; amount: bigint }[]>`
+      SELECT t."accountId" AS "accountId",
+             to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
+             SUM(t."amount")::bigint AS "amount"
+      FROM "Transaction" t
+      JOIN "Account" a ON a.id = t."accountId"
+      JOIN "Transaction" other ON other.id = t."transferTransactionId"
+      JOIN "Account" otherAccount ON otherAccount.id = other."accountId"
+      WHERE a."budgetId" = ${budgetId}
+        AND a."onBudget" = true
+        AND otherAccount."onBudget" = true
+        AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+        AND t."date" < ${bound}::timestamp
       GROUP BY 1, 2
     `,
   ]);
@@ -449,25 +542,35 @@ async function loadMonthlyTotals(categoryIds: string[], nextMonth: Date) {
     addToMonthlyTotals(assignedByMonth, row.categoryId, formatBudgetMonth(row.month), row.budgeted);
   }
   for (const row of activity) {
-    addToMonthlyTotals(activityByMonth, row.categoryId, row.month, Number(row.amount));
+    activityRows.push({
+      categoryId: row.categoryId,
+      accountId: row.accountId,
+      accountType: row.accountType,
+      month: row.month,
+      amount: Number(row.amount),
+    });
   }
-  return { assignedByMonth, activityByMonth };
+  for (const row of transfers) {
+    addToMonthlyTotals(cardTransfers, row.accountId, row.month, Number(row.amount));
+  }
+  return { assignedByMonth, activityRows, cardTransfers };
 }
-
-/** The key Uncategorized activity goes under in the Ready to Assign math.
- * Not a category id, so it can never collide with one. */
-const UNCATEGORIZED = "__uncategorized__";
 
 /**
  * What Ready to Assign needs beyond the categories' own monthly totals
- * (ADR 0008, ADR 0009), in two queries:
+ * (ADR 0008, ADR 0009, ADR 0010), in two queries:
  *
  * - on-budget transactions before `incomeUntil`, by month: the
  *   Inflow: Ready to Assign ones are income, and the uncategorized ones are
  *   the Uncategorized row's activity, which can overspend like any
- *   category. Off-budget accounts never count. For the current month and
- *   later, `incomeUntil` is one month past `nextMonth` so the Next-Month
- *   Warning (#226) can read next month's income from the same query;
+ *   category. Off-budget accounts never count. An on↔on Transfer with no
+ *   category (ADR 0007) is neither income nor uncategorized. A negative
+ *   card Starting Balance stays outside the budget (ADR 0010); a
+ *   positive one left uncategorized counts as a cash Uncategorized
+ *   inflow, never as a card refund out of its Payment Category. For the
+ *   current month and later, `incomeUntil` is one month past `nextMonth`
+ *   so the Next-Month Warning (#226) can read next month's income from
+ *   the same query;
  * - the total assigned in any month from `nextMonth` on.
  *
  * Dates are bound as timestamp literals for the reason loadMonthlyTotals
@@ -480,21 +583,34 @@ async function loadReadyToAssignTotals(
   incomeUntil: Date = nextMonth,
 ) {
   const [onBudget, later] = await Promise.all([
-    prisma.$queryRaw<{ kind: "income" | "uncategorized"; month: string; amount: bigint }[]>`
+    prisma.$queryRaw<
+      { kind: "income" | "uncategorized"; month: string; amount: bigint; accountType: string; accountId: string }[]
+    >`
       SELECT CASE WHEN t."categoryId" IS NULL THEN 'uncategorized' ELSE 'income' END AS "kind",
              to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
-             SUM(t."amount")::bigint AS "amount"
+             SUM(t."amount")::bigint AS "amount",
+             CASE WHEN t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'
+                  THEN a."type"::text ELSE '' END AS "accountType",
+             CASE WHEN t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'
+                  THEN t."accountId" ELSE '' END AS "accountId"
       FROM "Transaction" t
       JOIN "Account" a ON a.id = t."accountId"
       LEFT JOIN "Category" c ON c.id = t."categoryId"
+      LEFT JOIN "Payee" p ON p.id = t."payeeId"
       WHERE a."budgetId" = ${budgetId}
         AND a."onBudget" = true
-        AND (t."categoryId" IS NULL OR c."systemKind" = 'READY_TO_ASSIGN')
-        -- On↔on Transfers have null categoryId but must not count as
-        -- Uncategorized activity (ADR 0007 / #223).
-        AND t."transferTransactionId" IS NULL
+        AND NOT (
+          t."categoryId" IS NULL
+          AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+          AND p."name" = 'Starting Balance'
+          AND t."amount" < 0
+        )
+        AND (
+          (t."categoryId" IS NULL AND t."transferTransactionId" IS NULL)
+          OR c."systemKind" = 'READY_TO_ASSIGN'
+        )
         AND t."date" < ${`${formatBudgetMonth(incomeUntil)}-01`}::timestamp
-      GROUP BY 1, 2
+      GROUP BY 1, 2, 4, 5
     `,
     categoryIds.length === 0
       ? null
@@ -505,11 +621,46 @@ async function loadReadyToAssignTotals(
   ]);
 
   const incomeByMonth = new Map<string, number>();
-  const uncategorizedByMonth = new Map<string, number>();
+  const uncategorizedRows: ActivityRow[] = [];
   for (const row of onBudget) {
-    (row.kind === "income" ? incomeByMonth : uncategorizedByMonth).set(row.month, Number(row.amount));
+    if (row.kind === "income") {
+      incomeByMonth.set(row.month, (incomeByMonth.get(row.month) ?? 0) + Number(row.amount));
+    } else {
+      uncategorizedRows.push({
+        categoryId: UNCATEGORIZED,
+        month: row.month,
+        amount: Number(row.amount),
+        accountId: row.accountId || null,
+        accountType: row.accountType || null,
+      });
+    }
   }
-  return { incomeByMonth, uncategorizedByMonth, assignedAfter: later?._sum.budgeted ?? 0 };
+  return { incomeByMonth, uncategorizedRows, assignedAfter: later?._sum.budgeted ?? 0 };
+}
+
+/**
+ * How many transactions the viewed month's uncategorized list shows.
+ * Same where as accounts/all (every account, starting-balance rows left
+ * out), plus the `__uncategorized__` filter and the month's dates, so
+ * "N need a category" matches that list (#225). Activity and Available
+ * stay the on-budget totals from loadReadyToAssignTotals; an off-budget
+ * row can change the count without changing those figures.
+ */
+async function countUncategorizedInMonth(budgetId: string, month: Date): Promise<number> {
+  const { from, to } = monthDateRange(month);
+  return prisma.transaction.count({
+    where: {
+      ...allAccountsTransactionWhere(budgetId),
+      ...transactionFiltersWhere({
+        dateFrom: from,
+        dateTo: to,
+        preset: null,
+        category: UNCATEGORIZED,
+        direction: "all",
+        q: "",
+      }),
+    },
+  });
 }
 
 /**
@@ -529,9 +680,14 @@ export async function getBudgetMonthRows(
 
   // The system Inflow group isn't a section of the budget page (ADR
   // 0008): Inflow: Ready to Assign can't be assigned to, and its money is
-  // the Ready to Assign figure instead of a row.
-  const groups = await prisma.categoryGroup.findMany({
-    where: { budgetId, systemKind: null },
+  // the Ready to Assign figure instead of a row. Credit Card Payments is
+  // (ADR 0010), pinned last, just above the synthetic Hidden section.
+  const [loadedGroups, budget] = await Promise.all([
+    prisma.categoryGroup.findMany({
+    where: {
+      budgetId,
+      OR: [{ systemKind: null }, { systemKind: "CREDIT_CARD_PAYMENTS" }],
+    },
     orderBy: { sortOrder: "asc" },
     include: {
       categories: {
@@ -551,9 +707,23 @@ export async function getBudgetMonthRows(
         },
       },
     },
-  });
+  }),
+    prisma.budget.findUniqueOrThrow({ where: { id: budgetId }, select: { currency: true } }),
+  ]);
+  const groups = [
+    ...loadedGroups.filter((group) => group.systemKind !== "CREDIT_CARD_PAYMENTS"),
+    ...loadedGroups.filter((group) => group.systemKind === "CREDIT_CARD_PAYMENTS"),
+  ];
 
   const categoryIds = groups.flatMap((g) => g.categories.map((c) => c.id));
+  const paymentCategoryByCard = new Map(
+    groups.flatMap((group) =>
+      group.categories.flatMap((category) =>
+        category.paymentForAccountId ? [[category.paymentForAccountId, category.id] as const] : [],
+      ),
+    ),
+  );
+  const paymentCategoryIds = new Set(paymentCategoryByCard.values());
 
   // Available rolls over month by month (ADR 0009, see balanceFor), so it
   // needs every earlier month's assigned and activity per category. An
@@ -566,36 +736,63 @@ export async function getBudgetMonthRows(
   // Current/future months also load next month's income for the Next-Month
   // Warning (#226) — same query, wider bound; no extra round trip.
   const incomeUntil = isPast ? totalsBound : startOfNextMonth(nextMonth);
-  const [{ assignedByMonth, activityByMonth }, readyToAssignTotals] = await Promise.all([
-    loadMonthlyTotals(categoryIds, totalsBound),
+  const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount] = await Promise.all([
+    loadMonthlyTotals(budgetId, categoryIds, totalsBound),
     loadReadyToAssignTotals(budgetId, categoryIds, totalsBound, incomeUntil),
+    countUncategorizedInMonth(budgetId, month),
   ]);
+  // The wider income bound also returns next month's uncategorized rows.
+  // Only income needs next month; activity stays within totalsBound.
+  const boundKey = formatBudgetMonth(totalsBound);
+  const uncategorizedRows = readyToAssignTotals.uncategorizedRows.filter((row) => row.month < boundKey);
+  const folded = foldActivityRows([...activityRows, ...uncategorizedRows], paymentCategoryIds);
+  const activityByMonth = folded.totals;
+  const derived = deriveCreditCardMonths({
+    spendingCategoryIds: [...categoryIds.filter((id) => !paymentCategoryIds.has(id)), UNCATEGORIZED],
+    paymentCategoryByCard,
+    assignedByCategory: assignedByMonth,
+    cash: folded.cash,
+    cards: folded.cards,
+    cardTransfers,
+    through: formatBudgetMonth(addMonths(totalsBound, -1)),
+    minorUnit: minorUnitMilliunits(budget.currency),
+  });
+  for (const categoryId of paymentCategoryIds) {
+    for (const [key, figures] of derived.get(categoryId) ?? []) {
+      if (figures.activity !== 0) addToMonthlyTotals(activityByMonth, categoryId, key, figures.activity);
+    }
+  }
+  const cashOverspentByMonth = cashOverspendTotals(derived);
+  const monthKey = formatBudgetMonth(month);
 
   function categoryRow(category: (typeof groups)[number]["categories"][number]): BudgetCategoryRow {
+    const derivedMonth = derived.get(category.id)?.get(monthKey);
     const row = rowFor(
       {
         id: category.id,
         name: category.name,
         budgeted: category.months[0]?.budgeted ?? 0,
-        activity: category.transactions.reduce((sum, t) => sum + t.amount, 0),
+        activity: displayedActivity(category, derivedMonth),
       },
       assignedByMonth,
       activityByMonth,
       month,
     );
-    const snoozed = category.targetSnoozes.length > 0;
+    const overspend = overspendFor(derivedMonth, row.available);
     return {
       ...row,
       hidden: category.hidden,
-      ...targetStateFor(row, category.targets, snoozed, assignedByMonth.get(category.id), month),
-      overspending: Math.max(0, -row.available),
+      payment: category.paymentForAccountId != null,
+      ...targetStateFor(row, category.targets, category.targetSnoozes.length > 0, assignedByMonth.get(category.id), month, overspend),
+      overspending: overspend.cash,
+      creditOverspending: overspend.credit,
     };
   }
 
   // Slimmed-down category list (just id/name/available) for the "move
   // money to…" popover on each Available cell. Includes hidden categories
   // too — they still have money in them, and still need somewhere to move
-  // it to/from.
+  // it to/from. Uncategorized is not a Move Money option (#134, #225).
   const categoryOptions = groups.map((group) => ({
     id: group.id,
     name: group.name,
@@ -622,12 +819,14 @@ export async function getBudgetMonthRows(
     id: group.id,
     name: group.name,
     isEmpty: group.categories.length === 0,
+    locked: group.systemKind === "CREDIT_CARD_PAYMENTS",
     categories: group.categories.filter((c) => !c.hidden).map(categoryRow),
   }));
   const visibleRows = visibleGroups.flatMap((group) => group.categories);
 
   // Auto-Assign's inputs (#219): every ordinary category, hidden ones in
-  // their real group, in display order.
+  // their real group, in display order. Uncategorized is never a target
+  // (#147, #225).
   const rowsById = new Map([...visibleRows, ...hiddenCategories].map((row) => [row.id, row]));
   const autoAssignCategories: AutoAssignCategory[] = groups.flatMap((group, groupIndex) =>
     group.categories.map((category, categoryIndex) => {
@@ -644,9 +843,32 @@ export async function getBudgetMonthRows(
         due: nextDue(row.target, month),
         overfunded: overfundedBy(row.target, row.need, { carriedIn: row.carriedIn, assigned: row.budgeted }, month),
         history: autoAssignHistory(assignedByMonth.get(row.id), activityByMonth.get(row.id), month),
+        payment: row.payment,
       };
     }),
   );
+
+  // The Uncategorized row's Available uses the same activity map Ready to
+  // Assign does (on-budget, categoryId null, cash and card rows folded
+  // together), under the sentinel key, with nothing assigned.
+  // `UNCATEGORIZED` is not a category id.
+  const uncategorizedActivity = activityByMonth.get(UNCATEGORIZED) ?? new Map<string, number>();
+  const uncategorizedAvailable = balanceFor(
+    UNCATEGORIZED,
+    new Map(),
+    new Map([[UNCATEGORIZED, uncategorizedActivity]]),
+    month,
+  ).available;
+  const uncategorizedOverspend = overspendFor(derived.get(UNCATEGORIZED)?.get(monthKey), uncategorizedAvailable);
+  const uncategorized: UncategorizedRow | null = showUncategorizedRow(uncategorizedCount, uncategorizedAvailable)
+    ? {
+        activity: uncategorizedActivity.get(monthKey) ?? 0,
+        available: uncategorizedAvailable,
+        count: uncategorizedCount,
+        cashOverspending: uncategorizedOverspend.cash,
+        creditOverspending: uncategorizedOverspend.credit,
+      }
+    : null;
 
   // Every ordinary category counts, hidden ones included (ADR 0009).
   const readyToAssignIn = (m: Date) =>
@@ -656,7 +878,8 @@ export async function getBudgetMonthRows(
       incomeByMonth: readyToAssignTotals.incomeByMonth,
       assignedByMonth,
       assignedAfter: readyToAssignTotals.assignedAfter,
-      activityByMonth: new Map([...activityByMonth, [UNCATEGORIZED, readyToAssignTotals.uncategorizedByMonth]]),
+      activityByMonth,
+      cashOverspentByMonth,
     });
   const readyToAssign = readyToAssignIn(month);
   // Adding money in an earlier month lowers it and every month after it, so
@@ -666,17 +889,12 @@ export async function getBudgetMonthRows(
     autoAssignLimit = Math.min(autoAssignLimit, readyToAssignIn(m).total);
   }
 
-  // Cash overspending this month, including Uncategorized (ADR 0009 / #226).
-  // Credit Overspending isn't modeled yet (#224); when it is, only the cash
-  // part counts here.
+  // Cash overspending this month, including hidden categories, Payment
+  // Categories and Uncategorized (ADR 0009 / #226). Each row's
+  // `overspending` is already cash only, so Credit Overspending never
+  // counts (ADR 0010).
   const allRows = [...visibleRows, ...hiddenCategories];
-  const uncategorizedAvailable = balanceFor(
-    UNCATEGORIZED,
-    new Map(),
-    new Map([[UNCATEGORIZED, readyToAssignTotals.uncategorizedByMonth]]),
-    month,
-  ).available;
-  const uncategorizedOverspending = Math.max(0, -uncategorizedAvailable);
+  const uncategorizedOverspending = uncategorizedOverspend.cash;
   const cashOverspending =
     allRows.reduce((sum, row) => sum + row.overspending, 0) + uncategorizedOverspending;
   const nextMonthKey = formatBudgetMonth(nextMonth);
@@ -699,10 +917,21 @@ export async function getBudgetMonthRows(
     groups: visibleGroups,
     categoryOptions,
     hiddenCategories,
-    totals: planTotals(allRows),
+    // Uncategorized has no Target and its Budgeted is 0, so this only adds
+    // its cash overspending to the plan-wide total (#225), never its
+    // Credit Overspending (ADR 0010). A hidden row's Available is 0, which
+    // adds nothing.
+    totals: planTotals([
+      ...visibleRows,
+      ...hiddenCategories,
+      ...(uncategorized
+        ? [{ target: null, need: null, available: uncategorized.available, overspending: uncategorized.cashOverspending }]
+        : []),
+    ]),
     autoAssignCategories,
     autoAssignLimit,
     readyToAssign,
+    uncategorized,
     nextMonthWarning: warning,
   };
 }
