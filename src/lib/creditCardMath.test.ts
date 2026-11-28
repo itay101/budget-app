@@ -85,6 +85,41 @@ describe("splitLargestRemainder", () => {
     expect(shares.reduce((sum, share) => sum + share.amount, 0)).toBe(100_000);
   });
 
+  it("gives a sub-cent residue to the earliest card even when another card has the larger remainder", () => {
+    // 100_005 milliunits is 10_000 cents plus 5. The cents split 1:2 is
+    // 3_333.33 / 6_666.67, so the spare cent goes to b; the residue stays with a.
+    expect(
+      splitLargestRemainder(
+        100_005,
+        [
+          { id: "a", weight: 1 },
+          { id: "b", weight: 2 },
+        ],
+        USD,
+      ),
+    ).toEqual([
+      { id: "a", amount: 33_335 },
+      { id: "b", amount: 66_670 },
+    ]);
+  });
+
+  it("stays exact when units × weight is past 2^53", () => {
+    // $10M covering $3,333,333.333 and $6,666,666.667 of card spending.
+    const shares = splitLargestRemainder(
+      10_000_000_000,
+      [
+        { id: "a", weight: 3_333_333_333 },
+        { id: "b", weight: 6_666_666_667 },
+      ],
+      USD,
+    );
+    expect(shares).toEqual([
+      { id: "a", amount: 3_333_333_330 },
+      { id: "b", amount: 6_666_666_670 },
+    ]);
+    expect(shares.reduce((sum, share) => sum + share.amount, 0)).toBe(10_000_000_000);
+  });
+
   it("gives a tied remainder to the earliest card, and keeps a sub-cent residue there too", () => {
     expect(
       splitLargestRemainder(
