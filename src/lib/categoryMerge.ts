@@ -8,6 +8,11 @@
 export const DELETE_CATEGORY_NEEDS_REPLACEMENT =
   "This category has transactions. Pick a category to move them to.";
 
+/** deleteCategory's refusal when a transaction was added to the category
+ * while it was being deleted; nothing is changed. */
+export const DELETE_CATEGORY_CHANGED =
+  "A transaction was added to this category while it was being deleted. Try again.";
+
 export interface CategoryMonthAmount {
   id: string;
   /** A Budget Month: the UTC first of the month. */

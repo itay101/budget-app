@@ -25,7 +25,7 @@ import {
   PAYMENT_CATEGORY_RENAME,
   PAYMENT_CATEGORY_UNHIDE,
 } from "@/lib/paymentCategories";
-import { DELETE_CATEGORY_NEEDS_REPLACEMENT, planCategoryMerge } from "@/lib/categoryMerge";
+import { DELETE_CATEGORY_CHANGED, DELETE_CATEGORY_NEEDS_REPLACEMENT, planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 
@@ -295,7 +295,12 @@ export async function deleteCategory(formData: FormData) {
 
     const monthEntries = [];
     if (mergeInto) {
-      await tx.transaction.updateMany({ where: { categoryId }, data: { categoryId: mergeInto } });
+      // Only the listed rows, so every re-pointed transaction has its audit
+      // entry; one added meanwhile is caught by the recount below.
+      await tx.transaction.updateMany({
+        where: { id: { in: transactions.map(({ id }) => id) } },
+        data: { categoryId: mergeInto },
+      });
       await recordAuditEntries(
         tx,
         transactions.map(({ id }) => ({
@@ -377,6 +382,13 @@ export async function deleteCategory(formData: FormData) {
         changes: diffFields({ categoryId, month }, {}),
       })),
     ]);
+
+    // Delete only once no transaction points here (ADR 0012): the default
+    // SetNull would otherwise make one added meanwhile Uncategorized.
+    // Throwing rolls back everything above.
+    if ((await tx.transaction.count({ where: { categoryId } })) > 0) {
+      throw new Error(DELETE_CATEGORY_CHANGED);
+    }
 
     // Targets, snoozes and any CategoryMonth rows still pointing here
     // cascade with the category.
