@@ -28,6 +28,14 @@ describe("uncategorizedAvailableClass", () => {
   });
 });
 
+describe("uncategorizedAvailableClass with the cash/credit split (ADR 0010)", () => {
+  it("is amber for credit overspending alone and red once any of it is cash", () => {
+    expect(uncategorizedAvailableClass(-25_000, 0, 25_000)).toBe("text-warning");
+    expect(uncategorizedAvailableClass(-25_000, 5_000, 20_000)).toBe("text-danger");
+    expect(uncategorizedAvailableClass(30_000, 0, 0)).toBe("text-neutral-600");
+  });
+});
+
 describe("uncategorizedNudge", () => {
   it("uses the spec's plural, and 'needs' for a single transaction", () => {
     expect(uncategorizedNudge(0)).toBe("0 need a category");

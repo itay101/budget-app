@@ -60,7 +60,7 @@ export function UncategorizedSection({
         </div>
         <div className="sm:col-span-1 sm:text-right">
           <div className="text-small text-neutral-600 sm:hidden">Available</div>
-          <span className={`font-medium ${uncategorizedAvailableClass(row.available)}`}>
+          <span className={`font-medium ${uncategorizedAvailableClass(row.available, row.cashOverspending, row.creditOverspending)}`}>
             {formatMilliunits(row.available, currency)}
           </span>
         </div>

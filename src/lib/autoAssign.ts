@@ -66,6 +66,9 @@ export interface AutoAssignCategory {
   /** How far its Target is overfunded (targets.ts overfundedBy), else 0. */
   overfunded: number;
   history: AutoAssignHistory;
+  /** A Payment Category (ADR 0010). Its outflows are card payments, which
+   * card purchases already funded, so the Spent options leave it alone. */
+  payment?: boolean;
 }
 
 /**
@@ -125,6 +128,9 @@ export interface AutoAssignRow {
  *   Underfunded total (ADR 0011).
  * - Last Month and the Averages *replace* Assigned, so a second run changes
  *   nothing. A category with no history before this month is left alone.
+ * - Spent Last Month and Average Spent leave Payment Categories alone: a
+ *   Payment Category's outflows are card payments, already funded by the
+ *   card purchases, so assigning them again would fund the card twice.
  * - Reduce Overfunding takes back the excess over the Target, never more
  *   than this month's Assigned.
  * - Reset Available brings Available to $0 either way; Reset Assigned
@@ -139,9 +145,10 @@ export function proposedAssigned(option: AutoAssignOption, category: AutoAssignC
 const RULES: Record<AutoAssignOption, (c: AutoAssignCategory) => number | null> = {
   underfunded: (c) => c.assigned + Math.max(0, -c.available) + c.needed,
   "assigned-last-month": ({ history }) => (history.firstActive === null ? null : history.assigned[11]),
-  "spent-last-month": ({ history }) => (history.firstActive === null ? null : history.spent[11]),
+  "spent-last-month": ({ history, payment }) =>
+    payment || history.firstActive === null ? null : history.spent[11],
   "average-assigned": ({ history }) => averageFrom(history.assigned, history.firstAssigned),
-  "average-spent": ({ history }) => averageFrom(history.spent, history.firstActive),
+  "average-spent": ({ history, payment }) => (payment ? null : averageFrom(history.spent, history.firstActive)),
   "reduce-overfunding": (c) => c.assigned - Math.min(c.overfunded, Math.max(0, c.assigned)),
   "reset-available": (c) => c.assigned - c.available,
   "reset-assigned": () => 0,

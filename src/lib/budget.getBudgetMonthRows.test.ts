@@ -5,6 +5,7 @@ import { UNCATEGORIZED } from "@/lib/transactionFilters";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    budget: { findUniqueOrThrow: jest.fn() },
     categoryGroup: {
       findMany: jest.fn(),
     },
@@ -37,17 +38,23 @@ const nextMonth = new Date(Date.UTC(2026, 3, 1)); // Apr 1, 2026 UTC
 // today's date.
 const current = month;
 
+const mockCardTransfers = jest.fn();
+
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(prisma.budget.findUniqueOrThrow).mockResolvedValue({ currency: "USD" } as never);
   mockAssignments.mockResolvedValue([]);
   mockAssignedLater.mockResolvedValue({ _sum: { budgeted: null } } as never);
   mockActivityByMonth.mockResolvedValue([]);
   mockReadyToAssignRows.mockResolvedValue([]);
+  mockCardTransfers.mockResolvedValue([]);
   mockUncategorizedCount.mockResolvedValue(0);
-  jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) =>
-    sql.join("").includes('"kind"')
-      ? mockReadyToAssignRows(sql, ...values)
-      : mockActivityByMonth(sql, ...values)) as never);
+  jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) => {
+    const text = sql.join("");
+    if (text.includes('"kind"')) return mockReadyToAssignRows(sql, ...values);
+    if (text.includes("otherAccount")) return mockCardTransfers(sql, ...values);
+    return mockActivityByMonth(sql, ...values);
+  }) as never);
 });
 
 describe("getBudgetMonthRows", () => {
@@ -58,7 +65,10 @@ describe("getBudgetMonthRows", () => {
 
     expect(mockFindMany).toHaveBeenCalledWith({
       // The system Inflow group is never a section of the page (ADR 0008).
-      where: { budgetId: "budget-1", systemKind: null },
+      where: {
+        budgetId: "budget-1",
+        OR: [{ systemKind: null }, { systemKind: "CREDIT_CARD_PAYMENTS" }],
+      },
       orderBy: { sortOrder: "asc" },
       include: {
         categories: {
@@ -99,7 +109,8 @@ describe("getBudgetMonthRows", () => {
     expect(sql.join("?")).toContain("date_trunc('month', t.\"date\")");
     // Off-budget accounts never count (ADR 0008).
     expect(sql.join("?")).toContain('a."onBudget" = true');
-    expect(sql.join("?")).toContain("GROUP BY 1, 2");
+    expect(sql.join("?")).toContain('a."type"');
+    expect(sql.join("?")).toContain("GROUP BY 1, 2, 3, 4");
     // A plain timestamp literal, so the session time zone can't move the bound.
     expect(values).toContainEqual("2026-04-01");
     expect(sql.join("?")).toContain("?::timestamp");
@@ -138,6 +149,7 @@ describe("getBudgetMonthRows", () => {
         id: "group-1",
         name: "Everyday Expenses",
         isEmpty: false,
+        locked: false,
         categories: [
           {
             id: "cat-1",
@@ -147,12 +159,14 @@ describe("getBudgetMonthRows", () => {
             carriedIn: 8000,
             available: 11000, // 8000 carried in + 5000 - 2000
             hidden: false,
+            payment: false,
             target: null,
             history: [],
             need: null,
             snoozed: false,
             status: "none",
             overspending: 0,
+            creditOverspending: 0,
           },
         ],
       },
@@ -167,7 +181,7 @@ describe("getBudgetMonthRows", () => {
     const result = await getBudgetMonthRows("budget-1", month, current);
 
     expect(result.groups).toEqual([
-      { id: "group-1", name: "Empty Group", isEmpty: true, categories: [] },
+      { id: "group-1", name: "Empty Group", isEmpty: true, locked: false, categories: [] },
     ]);
   });
 
@@ -191,7 +205,7 @@ describe("getBudgetMonthRows", () => {
     const result = await getBudgetMonthRows("budget-1", month, current);
 
     expect(result.groups).toEqual([
-      { id: "group-1", name: "Mixed", isEmpty: false, categories: [] },
+      { id: "group-1", name: "Mixed", isEmpty: false, locked: false, categories: [] },
     ]);
   });
 
@@ -453,6 +467,138 @@ describe("getBudgetMonthRows", () => {
   });
 });
 
+describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
+  const groups = [
+    {
+      id: "group-1",
+      name: "Everyday Expenses",
+      systemKind: null,
+      categories: [
+        {
+          id: "groceries",
+          name: "Groceries",
+          hidden: false,
+          paymentForAccountId: null,
+          months: [{ budgeted: 40_000 }],
+          transactions: [{ amount: -100_000 }],
+          targets: [],
+          targetSnoozes: [],
+        },
+      ],
+    },
+    {
+      id: "cc",
+      name: "Credit Card Payments",
+      systemKind: "CREDIT_CARD_PAYMENTS",
+      categories: [
+        {
+          id: "pay-visa",
+          name: "Visa",
+          hidden: false,
+          paymentForAccountId: "visa",
+          months: [],
+          transactions: [],
+          targets: [],
+          targetSnoozes: [],
+        },
+      ],
+    },
+  ];
+
+  it("funds the Payment Category for covered card spending and keeps credit overspending out of Ready to Assign", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 40_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([
+      {
+        categoryId: "groceries",
+        accountId: "visa",
+        accountType: "CREDIT_CARD",
+        month: "2026-03",
+        amount: BigInt(-100_000),
+      },
+    ]);
+    mockReadyToAssignRows.mockResolvedValue([{ kind: "income", month: "2026-03", amount: BigInt(200_000), accountType: "" }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.groups.map((group) => group.id)).toEqual(["group-1", "cc"]);
+    expect(result.groups[1].locked).toBe(true);
+    expect(result.groups[0].categories[0]).toMatchObject({
+      available: -60_000,
+      overspending: 0,
+      creditOverspending: 60_000,
+      status: "credit_overspent",
+      payment: false,
+    });
+    expect(result.groups[1].categories[0]).toMatchObject({
+      name: "Visa",
+      payment: true,
+      activity: 40_000,
+      available: 40_000,
+      overspending: 0,
+      creditOverspending: 0,
+    });
+    // Income 200 − assigned 40. The uncovered 60 is credit overspending, not cash.
+    expect(result.readyToAssign).toMatchObject({ overspent: 0, total: 160_000 });
+    expect(result.totals.overspending).toBe(0);
+  });
+
+  it("shows uncategorized card spending as credit overspending on the Uncategorized row", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockUncategorizedCount.mockResolvedValue(1);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(-25_000), accountId: "visa", accountType: "CREDIT_CARD" },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.uncategorized).toEqual({
+      activity: -25_000,
+      available: -25_000,
+      count: 1,
+      cashOverspending: 0,
+      creditOverspending: 25_000,
+    });
+    // Nothing covers it, so it stays card debt and never reaches Ready to Assign.
+    expect(result.readyToAssign.overspent).toBe(0);
+    expect(result.totals.overspending).toBe(0);
+  });
+
+  it("shows a positive uncategorized card Starting Balance on the Uncategorized row, not as income", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockReadyToAssignRows.mockResolvedValue([
+      // The query reports a card Starting Balance without its card, so it folds as cash.
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(50_000), accountId: "", accountType: "" },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.uncategorized).toMatchObject({ available: 50_000, cashOverspending: 0, creditOverspending: 0 });
+    expect(result.readyToAssign).toMatchObject({ inflow: 0 });
+    expect(result.groups[1].categories[0]).toMatchObject({ activity: 0, available: 0 });
+  });
+
+  it("lowers Payment Category activity by an on-budget transfer into the card", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 100_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([
+      {
+        categoryId: "groceries",
+        accountId: "visa",
+        accountType: "CREDIT_CARD",
+        month: "2026-03",
+        amount: BigInt(-100_000),
+      },
+    ]);
+    mockCardTransfers.mockResolvedValue([{ accountId: "visa", month: "2026-03", amount: BigInt(100_000) }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.groups[0].categories[0]).toMatchObject({ available: 0, creditOverspending: 0, overspending: 0 });
+    expect(result.groups[1].categories[0]).toMatchObject({ activity: 0, available: 0 });
+  });
+});
+
 describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
   const groupWith = (...categories: { id: string; hidden: boolean }[]) => [
     {
@@ -478,8 +624,15 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     const text = sql.join("?");
     expect(text).toContain('a."budgetId" = ?');
     expect(text).toContain('a."onBudget" = true');
-    expect(text).toContain(`t."categoryId" IS NULL OR c."systemKind" = 'READY_TO_ASSIGN'`);
-    expect(text).toContain('t."transferTransactionId" IS NULL');
+    // On↔on Transfers and negative card Starting Balances stay out (ADR 0007 / ADR 0010).
+    // The tagged template keeps newlines, so assert the clauses separately.
+    expect(text).toContain('t."categoryId" IS NULL AND t."transferTransactionId" IS NULL');
+    expect(text).toContain(`c."systemKind" = 'READY_TO_ASSIGN'`);
+    expect(text).toContain(`p."name" = 'Starting Balance'`);
+    // Only a negative card Starting Balance stays out (ADR 0010).
+    expect(text).toContain(`p."name" = 'Starting Balance'\n          AND t."amount" < 0`);
+    // …and a kept one is reported without its card, so it never reads as a refund.
+    expect(text).toContain(`t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'`);
     expect(values).toEqual(["budget-1", "2026-04-01"]);
     expect(mockAssignedLater).toHaveBeenCalledWith({
       where: { categoryId: { in: ["rent"] }, month: { gte: nextMonth } },
@@ -623,7 +776,7 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: 0, available: 0, count: 2 });
+    expect(result.uncategorized).toEqual({ activity: 0, available: 0, count: 2, cashOverspending: 0, creditOverspending: 0 });
   });
 
   it("carries a positive Available into a later month and does not treat it as income", async () => {
@@ -634,7 +787,7 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: 0, available: 30_000, count: 0 });
+    expect(result.uncategorized).toEqual({ activity: 0, available: 30_000, count: 0, cashOverspending: 0, creditOverspending: 0 });
     expect(result.readyToAssign).toMatchObject({ inflow: 0, total: 0 });
     expect(result.totals.overspending).toBe(0);
   });
@@ -648,7 +801,13 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: -4_000, available: -4_000, count: 1 });
+    expect(result.uncategorized).toEqual({
+      activity: -4_000,
+      available: -4_000,
+      count: 1,
+      cashOverspending: 4_000,
+      creditOverspending: 0,
+    });
     expect(result.totals.overspending).toBe(4_000);
     // Overspending comes out of next month's Ready to Assign, not this one.
     expect(result.readyToAssign.overspent).toBe(0);

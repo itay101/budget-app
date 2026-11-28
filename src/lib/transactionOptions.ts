@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
  * same by-name lookup on the client; `findOrCreatePayee` already treats a
  * budget's payee names as unique in practice (see its own comment), so
  * grouping by name here doesn't lose anything grouping by payeeId would
- * have kept.
+ * have kept. Payment Categories are never offered as a default (ADR 0010).
  */
 async function getPayeeLastCategories(
   budgetId: string,
@@ -22,7 +22,9 @@ async function getPayeeLastCategories(
     FROM "Transaction" t
     JOIN "Payee" p ON p.id = t."payeeId"
     JOIN "Account" a ON a.id = t."accountId"
+    JOIN "Category" c ON c.id = t."categoryId"
     WHERE a."budgetId" = ${budgetId} AND t."categoryId" IS NOT NULL
+      AND c."paymentForAccountId" IS NULL
     ORDER BY p.name, t.date DESC, t."createdAt" DESC
   `;
 
@@ -35,7 +37,8 @@ async function getPayeeLastCategories(
  * table — shared by the single-account page and the all-accounts page so
  * they stay in sync. Also includes payeeLastCategory (#88), the same
  * per-payee default-category lookup, so the table can auto-fill a row's
- * category as soon as its payee is set.
+ * category as soon as its payee is set. Payment Categories are omitted
+ * from the picker (ADR 0010): no transaction can be categorized to one.
  */
 export async function getTransactionEditOptions(budgetId: string) {
   const [categoryGroups, payees, payeeLastCategory, transferAccounts] =
@@ -46,7 +49,7 @@ export async function getTransactionEditOptions(budgetId: string) {
         include: {
           categories: {
             orderBy: { sortOrder: "asc" },
-            select: { id: true, name: true },
+            select: { id: true, name: true, paymentForAccountId: true },
           },
         },
       }),
@@ -65,11 +68,15 @@ export async function getTransactionEditOptions(budgetId: string) {
     ]);
 
   return {
-    categoryGroups: categoryGroups.map((group) => ({
-      id: group.id,
-      name: group.name,
-      categories: group.categories,
-    })),
+    categoryGroups: categoryGroups
+      .filter((group) => group.systemKind !== "CREDIT_CARD_PAYMENTS")
+      .map((group) => ({
+        id: group.id,
+        name: group.name,
+        categories: group.categories
+          .filter((category) => category.paymentForAccountId == null)
+          .map(({ id, name }) => ({ id, name })),
+      })),
     payeeNames: payees.map((p) => p.name),
     payeeLastCategory,
     transferAccounts,

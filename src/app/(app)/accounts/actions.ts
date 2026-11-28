@@ -20,6 +20,7 @@ import {
 import { numberToMilliunits } from "@/lib/money";
 import {
   ACCOUNT_TYPES,
+  accountTypeChangeError,
   isDebtAccountType,
   type AccountType,
 } from "@/lib/accountTypes";
@@ -33,7 +34,12 @@ import {
 import { applyTransactionEdit } from "./applyTransactionEdit";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
-import { parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
+import {
+  ensurePaymentCategory,
+  startingBalanceCategoryId,
+  syncPaymentCategory,
+} from "@/lib/paymentCategories";
+import { ON_BUDGET_LOCKED_MESSAGE, parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -81,7 +87,9 @@ export async function createAccount(
   const balance = numberToMilliunits(Number(balanceInput) || 0);
   const budget = await getCurrentBudget();
   const user = await getCurrentUser();
-  const onBudget = !isDebtAccountType(type);
+  // Cards and lines of credit default to on-budget (ADR 0010). Every other
+  // type already did.
+  const onBudget = true;
 
   const accountId = await prisma.$transaction(async (tx) => {
     const account = await auditedCreate({
@@ -107,11 +115,13 @@ export async function createAccount(
       STARTING_BALANCE_PAYEE,
       user.id,
     );
-    // An on-budget cash account's Starting Balance is Ready to Assign
-    // income (ADR 0008). `onBudget` is false exactly for credit and loan
-    // accounts, whose Starting Balance follows the credit-card rules
-    // instead (ADR 0010), so it stays uncategorized until those exist.
-    const categoryId = onBudget ? await readyToAssignCategoryId(tx, budget.id) : null;
+    // An on-budget Starting Balance is Ready to Assign income (ADR 0008),
+    // except a negative card balance, which stays uncategorized and outside
+    // the budget (ADR 0010).
+    const categoryId =
+      isDebtAccountType(type) && balance < 0
+        ? null
+        : startingBalanceCategoryId(type, balance, await readyToAssignCategoryId(tx, budget.id));
 
     await auditedCreate({
       tx,
@@ -140,6 +150,14 @@ export async function createAccount(
         memo: "Starting balance",
       }),
     });
+
+    if (isDebtAccountType(type)) {
+      await ensurePaymentCategory(tx, {
+        budgetId: budget.id,
+        actorId: user.id,
+        account: { id: account.id, name, closed: false },
+      });
+    }
 
     return account.id;
   });
@@ -877,29 +895,35 @@ export async function updateAccount(formData: FormData) {
     select: { name: true, type: true, onBudget: true, closed: true },
   });
 
-  // ADR 0007: onBudget locks once the Account has any transaction (a
-  // Starting Balance counts). Close it and open a new one instead.
-  if (data.onBudget !== undefined && data.onBudget !== before.onBudget) {
+  // ADR 0007 / ADR 0010: onBudget and type lock once the Account has any
+  // transaction (a Starting Balance counts). Close it and open a new one.
+  const locksOnBudget = data.onBudget !== undefined && data.onBudget !== before.onBudget;
+  const locksType = data.type !== undefined && data.type !== before.type;
+  if (locksOnBudget || locksType) {
     const txnCount = await prisma.transaction.count({ where: { accountId } });
-    if (txnCount > 0) {
-      throw new Error(
-        "On budget can't be changed after an account has transactions. Close this account and open a new one instead.",
-      );
+    if (locksOnBudget && txnCount > 0) {
+      throw new Error(ON_BUDGET_LOCKED_MESSAGE);
+    }
+    if (data.type !== undefined) {
+      const typeLocked = accountTypeChangeError(txnCount > 0, data.type, before.type);
+      if (typeLocked) throw new Error(typeLocked);
     }
   }
+  const after = { ...before, ...data };
 
-  await prisma.$transaction((tx) =>
-    auditedUpdate({
+  await prisma.$transaction(async (tx) => {
+    await auditedUpdate({
       tx,
       budgetId,
       entityType: "ACCOUNT",
       entityId: accountId,
       actorId: user.id,
       before,
-      after: { ...before, ...data },
+      after,
       apply: () => tx.account.update({ where: { id: accountId }, data }),
-    }),
-  );
+    });
+    await syncPaymentCategory(tx, { budgetId, actorId: user.id, accountId, before, after });
+  });
 
   revalidateAccountPaths(accountId);
 }
