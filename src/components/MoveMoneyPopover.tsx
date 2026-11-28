@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { formatMilliunits } from "@/lib/money";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
@@ -34,6 +34,9 @@ function availableClassName(available: number, cashOverspending: number | undefi
  * viewed month's figure, is always the first option, so the button is
  * always enabled. Nothing stops either side going negative; see the
  * `transferAvailable` action.
+ *
+ * Pass `children` for a custom trigger (the Next-Month Warning callout's
+ * category links, #226); the Available amount is the default.
  */
 export function MoveMoneyPopover({
   categoryId,
@@ -45,6 +48,8 @@ export function MoveMoneyPopover({
   creditOverspending = 0,
   groups,
   transferAvailable,
+  children,
+  defaultDirection = "out",
 }: {
   categoryId: string;
   categoryName: string;
@@ -57,32 +62,33 @@ export function MoveMoneyPopover({
   creditOverspending?: number;
   groups: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
+  children?: ReactNode;
+  /** Prefill "Into" when covering overspending from the warning (#226). */
+  defaultDirection?: Direction;
 }) {
   const [pending, startTransition] = useTransition();
-  const readyToAssign = useReadyToAssign();
-  const [direction, setDirection] = useState<Direction>("out");
+  const [direction, setDirection] = useState<Direction>(defaultDirection);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the popover's w-64
     align: "right",
-    onDismiss: () => setDirection("out"),
+    onDismiss: () => setDirection(defaultDirection),
   });
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     // The select picks the other side; the switch decides which side it is.
-    const other = String(formData.get("other") ?? "");
+    const sides = moveMoneySides(direction, categoryId, String(formData.get("other") ?? ""));
     formData.delete("other");
-    formData.set("fromCategoryId", direction === "out" ? categoryId : other);
-    formData.set("toCategoryId", direction === "out" ? other : categoryId);
+    formData.set("fromCategoryId", sides.from);
+    formData.set("toCategoryId", sides.to);
     startTransition(async () => {
       await transferAvailable(formData);
       setOpen(false);
-      setDirection("out");
+      setDirection(defaultDirection);
     });
   }
 
-  const selectLabel = direction === "out" ? "To" : "From";
   const availableClass = availableClassName(available, cashOverspending, creditOverspending);
 
   return (
@@ -92,12 +98,9 @@ export function MoveMoneyPopover({
         type="button"
         onClick={() => setOpen((o) => !o)}
         title="Move money"
-        className={
-          "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " +
-          availableClass
-        }
+        className={moveMoneyTriggerClass(Boolean(children), availableClass)}
       >
-        {formatMilliunits(available, currency)}
+        {children ?? formatMilliunits(available, currency)}
       </button>
 
       {open &&
@@ -110,92 +113,155 @@ export function MoveMoneyPopover({
             style={{ position: "fixed", top: position.top, left: position.left }}
             className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-left shadow-lg"
           >
-            <div
-              role="radiogroup"
-              aria-label="Direction"
-              className="mb-2 grid grid-cols-2 gap-1 rounded-sm bg-neutral-100 p-0.5 text-small"
-            >
-              {(["out", "in"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={direction === value}
-                  onClick={() => setDirection(value)}
-                  className={
-                    "truncate rounded-sm px-2 py-1 font-medium " +
-                    (direction === value
-                      ? "bg-neutral-0 text-neutral-800 shadow-sm"
-                      : "text-neutral-600 hover:text-neutral-800")
-                  }
-                >
-                  {value === "out" ? "Out of" : "Into"} <bdi>{categoryName}</bdi>
-                </button>
-              ))}
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-2">
-              <input type="hidden" name="month" value={month} />
-              <div>
-                <label
-                  className="block text-small text-neutral-600"
-                  htmlFor={`amount-${categoryId}`}
-                >
-                  Amount
-                </label>
-                <MoneyInput
-                  id={`amount-${categoryId}`}
-                  name="amount"
-                  currency={currency}
-                  min="0.01"
-                  required
-                  autoFocus
-                  className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-                />
-              </div>
-              <div>
-                <label
-                  className="block text-small text-neutral-600"
-                  htmlFor={`other-${categoryId}`}
-                >
-                  {selectLabel}
-                </label>
-                <select
-                  id={`other-${categoryId}`}
-                  name="other"
-                  required
-                  className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-                >
-                  {readyToAssign !== null && (
-                    <option value={READY_TO_ASSIGN}>
-                      Ready to Assign: {formatMilliunits(readyToAssign, currency)}
-                    </option>
-                  )}
-                  <AvailableOptions groups={groups} currency={currency} exclude={categoryId} />
-                </select>
-              </div>
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    setDirection("out");
-                  }}
-                  className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={pending}
-                  className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
-                >
-                  {pending ? "Moving…" : "Move"}
-                </button>
-              </div>
-            </form>
+            <DirectionSwitch direction={direction} categoryName={categoryName} onChange={setDirection} />
+            <MoveMoneyForm
+              categoryId={categoryId}
+              month={month}
+              currency={currency}
+              groups={groups}
+              selectLabel={direction === "out" ? "To" : "From"}
+              pending={pending}
+              onSubmit={handleSubmit}
+              onCancel={() => {
+                setOpen(false);
+                setDirection(defaultDirection);
+              }}
+            />
           </div>,
           document.body,
         )}
     </>
+  );
+}
+
+/** The amount button in a row, or a link-styled trigger (the warning's
+ * category names, #226). `availableClass` is the row's cash/credit colour. */
+function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string {
+  if (asLink) {
+    return "text-left font-medium text-target-overspent-fg underline-offset-2 hover:underline";
+  }
+  return "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " + availableClass;
+}
+
+/** "Out of" moves from this category to `other`; "Into" the reverse. */
+function moveMoneySides(direction: Direction, categoryId: string, other: string): { from: string; to: string } {
+  return direction === "out" ? { from: categoryId, to: other } : { from: other, to: categoryId };
+}
+
+/** The Out of / Into switch at the top of the popover (#217). */
+function DirectionSwitch({
+  direction,
+  categoryName,
+  onChange,
+}: {
+  direction: Direction;
+  categoryName: string;
+  onChange: (direction: Direction) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Direction"
+      className="mb-2 grid grid-cols-2 gap-1 rounded-sm bg-neutral-100 p-0.5 text-small"
+    >
+      {(["out", "in"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={direction === value}
+          onClick={() => onChange(value)}
+          className={
+            "truncate rounded-sm px-2 py-1 font-medium " +
+            (direction === value ? "bg-neutral-0 text-neutral-800 shadow-sm" : "text-neutral-600 hover:text-neutral-800")
+          }
+        >
+          {value === "out" ? "Out of" : "Into"} <bdi>{categoryName}</bdi>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The popover's amount, other side and buttons. Ready to Assign, the
+ * viewed month's figure, is always the first option. */
+function MoveMoneyForm({
+  categoryId,
+  month,
+  currency,
+  groups,
+  selectLabel,
+  pending,
+  onSubmit,
+  onCancel,
+}: {
+  categoryId: string;
+  month: string;
+  currency: string;
+  groups: GroupOption[];
+  selectLabel: string;
+  pending: boolean;
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  const readyToAssign = useReadyToAssign();
+  return (
+    <form onSubmit={onSubmit} className="space-y-2">
+      <input type="hidden" name="month" value={month} />
+      <div>
+        <label
+          className="block text-small text-neutral-600"
+          htmlFor={`amount-${categoryId}`}
+        >
+          Amount
+        </label>
+        <MoneyInput
+          id={`amount-${categoryId}`}
+          name="amount"
+          currency={currency}
+          min="0.01"
+          required
+          autoFocus
+          className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        />
+      </div>
+      <div>
+        <label
+          className="block text-small text-neutral-600"
+          htmlFor={`other-${categoryId}`}
+        >
+          {selectLabel}
+        </label>
+        <select
+          id={`other-${categoryId}`}
+          name="other"
+          required
+          className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        >
+          {readyToAssign !== null && (
+            <option value={READY_TO_ASSIGN}>
+              Ready to Assign: {formatMilliunits(readyToAssign, currency)}
+            </option>
+          )}
+          <AvailableOptions groups={groups} currency={currency} exclude={categoryId} />
+        </select>
+      </div>
+      <div className="flex justify-end gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+        >
+          {pending ? "Moving…" : "Move"}
+        </button>
+      </div>
+    </form>
   );
 }
