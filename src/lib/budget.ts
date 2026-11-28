@@ -824,6 +824,7 @@ export async function getBudgetMonthRows(
         due: nextDue(row.target, month),
         overfunded: overfundedBy(row.target, row.need, { carriedIn: row.carriedIn, assigned: row.budgeted }, month),
         history: autoAssignHistory(assignedByMonth.get(row.id), activityByMonth.get(row.id), month),
+        payment: row.payment,
       };
     }),
   );
