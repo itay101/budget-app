@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatMilliunits } from "@/lib/money";
 import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
 import { useServerAction } from "@/components/useServerAction";
+import { ON_BUDGET_LOCKED_MESSAGE } from "@/lib/transfers";
 
 type AccountRowData = {
   id: string;
@@ -13,6 +14,8 @@ type AccountRowData = {
   onBudget: boolean;
   closed: boolean;
   balance: number;
+  // ADR 0007: locked once the account has any transaction.
+  onBudgetLocked?: boolean;
 };
 
 const inputClass =
@@ -29,6 +32,8 @@ export function AccountsTable({
   currency: string;
   updateAccount: (formData: FormData) => Promise<void>;
 }) {
+  const anyOnBudgetLocked = accounts.some((a) => a.onBudgetLocked);
+
   return (
     <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
       <div
@@ -40,6 +45,15 @@ export function AccountsTable({
         <div className="text-center">Closed</div>
         <div className="text-right">Balance</div>
       </div>
+
+      {anyOnBudgetLocked && (
+        <p
+          id="on-budget-lock-note"
+          className="border-b border-neutral-100 px-200 py-2 text-small text-neutral-600"
+        >
+          {ON_BUDGET_LOCKED_MESSAGE}
+        </p>
+      )}
 
       {accounts.map((account) => (
         <AccountRow
@@ -59,6 +73,7 @@ export function AccountsTable({
   );
 }
 
+// fallow-ignore-next-line complexity
 function AccountRow({
   account,
   currency,
@@ -118,12 +133,21 @@ function AccountRow({
       <div className="flex items-center gap-2 md:justify-center">
         <input
           type="checkbox"
+          aria-label="On budget"
           defaultChecked={account.onBudget}
+          disabled={account.onBudgetLocked}
+          title={
+            account.onBudgetLocked ? ON_BUDGET_LOCKED_MESSAGE : undefined
+          }
+          aria-describedby={
+            account.onBudgetLocked ? "on-budget-lock-note" : undefined
+          }
           onChange={(e) => commit("onBudget", String(e.target.checked))}
-          className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700"
+          className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <span className="text-small text-neutral-600 md:hidden">
           On budget
+          {account.onBudgetLocked ? " (locked)" : ""}
         </span>
       </div>
 

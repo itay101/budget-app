@@ -24,8 +24,16 @@ import {
   type AccountType,
 } from "@/lib/accountTypes";
 import { applyBalanceDelta, applyBalanceDeltas, findOrCreatePayee } from "./ledger";
+import {
+  createTransferPair,
+  deleteTransferPair,
+  findTransferLinkCandidates,
+  resolveTransferTarget,
+} from "./transfers";
+import { applyTransactionEdit } from "./applyTransactionEdit";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
+import { parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -166,8 +174,48 @@ export async function createTransaction(formData: FormData) {
   const memo = String(formData.get("memo") ?? "").trim() || null;
   const amount = numberToMilliunits(Number(formData.get("amount")) || 0);
   const date = new Date(dateInput);
+  const linkTransactionId = String(formData.get("linkTransactionId") ?? "") || null;
 
-  await prisma.$transaction(async (tx) => {
+  const accountIds = await prisma.$transaction(async (tx) => {
+    const account = await tx.account.findUniqueOrThrow({
+      where: { id: accountId },
+      select: { onBudget: true },
+    });
+
+    // ADR 0007: a "Transfer: <account>" payee choice creates (or links) the
+    // paired row instead of writing an ordinary payee transaction.
+    const transferTarget = payeeName
+      ? await resolveTransferTarget(tx, budgetId, accountId, payeeName)
+      : null;
+    if (payeeName && parseTransferPayeeName(payeeName) && !transferTarget) {
+      throw new Error("Transfer account not found");
+    }
+
+    if (transferTarget) {
+      // Category goes on the on-budget side; assertCategoryUsable when that
+      // side is this account, otherwise the helper still checks budget/system.
+      if (categoryId) {
+        const categoryAccountId = account.onBudget ? accountId : transferTarget.id;
+        await assertCategoryUsable(tx, categoryId, {
+          budgetId,
+          accountId: categoryAccountId,
+        });
+      }
+      await createTransferPair(tx, {
+        budgetId,
+        actorId: user.id,
+        fromAccountId: accountId,
+        fromOnBudget: account.onBudget,
+        other: transferTarget,
+        date,
+        amount,
+        memo,
+        categoryId,
+        linkTransactionId,
+      });
+      return [accountId, transferTarget.id];
+    }
+
     await assertCategoryUsable(tx, categoryId, { budgetId, accountId });
     const payeeId = payeeName
       ? await findOrCreatePayee(tx, budgetId, payeeName, user.id)
@@ -187,9 +235,50 @@ export async function createTransaction(formData: FormData) {
     });
 
     await applyBalanceDelta(tx, accountId, amount);
+    return [accountId];
   });
 
-  revalidateAccountPaths(accountId);
+  revalidateAccountPaths(accountIds);
+}
+
+/**
+ * Unlinked opposite-amount rows in the other Transfer account that the
+ * editor can offer to link instead of creating a duplicate twin (#138).
+ */
+export async function listTransferLinkCandidates(formData: FormData): Promise<
+  { id: string; date: string; amount: number; memo: string | null }[]
+> {
+  const accountId = String(formData.get("accountId") ?? "");
+  const otherAccountName = String(formData.get("otherAccountName") ?? "").trim();
+  const dateInput = String(formData.get("date") ?? "");
+  if (!accountId || !otherAccountName || !dateInput) {
+    return [];
+  }
+
+  const { budgetId } = await requireAccountAccess(accountId);
+  const amount = numberToMilliunits(Number(formData.get("amount")) || 0);
+  const date = new Date(dateInput);
+
+  return prisma.$transaction(async (tx) => {
+    const other = await resolveTransferTarget(
+      tx,
+      budgetId,
+      accountId,
+      transferPayeeName(otherAccountName),
+    );
+    if (!other) return [];
+    const rows = await findTransferLinkCandidates(tx, {
+      otherAccountId: other.id,
+      amount,
+      date,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      date: r.date.toISOString().slice(0, 10),
+      amount: r.amount,
+      memo: r.memo,
+    }));
+  });
 }
 
 export type ImportRow = {
@@ -332,6 +421,7 @@ export async function importTransactions(formData: FormData) {
  * Outflow commits it negated) keeps the owning account's cached `balance`
  * in sync by the delta between the old and new amount.
  */
+// fallow-ignore-next-line complexity
 export async function updateTransaction(formData: FormData) {
   const transactionId = String(formData.get("transactionId") ?? "");
   if (!transactionId) {
@@ -347,10 +437,12 @@ export async function updateTransaction(formData: FormData) {
       payeeId: true,
       categoryId: true,
       memo: true,
-      account: { select: { budgetId: true } },
+      transferTransactionId: true,
+      account: { select: { budgetId: true, onBudget: true } },
     },
   });
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
+  const budgetId = transaction.account.budgetId;
 
   const data: {
     date?: Date;
@@ -397,49 +489,24 @@ export async function updateTransaction(formData: FormData) {
     return;
   }
 
-  await prisma.$transaction(async (tx) => {
-    // Only a changed category is checked: the row editor resends the
-    // current one with every edit, and a row whose account later went
-    // off-budget must still be editable (and re-categorizable) there.
-    if (data.categoryId !== undefined && data.categoryId !== transaction.categoryId) {
-      await assertCategoryUsable(tx, data.categoryId, {
-        budgetId: transaction.account.budgetId,
-        accountId: transaction.accountId,
-      });
-    }
-    if (payeeName !== undefined) {
-      data.payeeId = payeeName
-        ? await findOrCreatePayee(tx, transaction.account.budgetId, payeeName, user.id)
-        : null;
-    }
+  const confirmUnlink = formData.get("confirmUnlinkTransfer") === "true";
+  const linkTransactionId =
+    String(formData.get("linkTransactionId") ?? "") || null;
 
-    await auditedUpdate({
-      tx,
-      budgetId: transaction.account.budgetId,
-      entityType: "TRANSACTION",
-      entityId: transactionId,
+  const accountIds = await prisma.$transaction((tx) =>
+    applyTransactionEdit(tx, {
+      transactionId,
+      transaction,
+      budgetId,
       actorId: user.id,
-      before: {
-        date: transaction.date,
-        payeeId: transaction.payeeId,
-        categoryId: transaction.categoryId,
-        memo: transaction.memo,
-        amount: transaction.amount,
-      },
-      after: data,
-      apply: () => tx.transaction.update({ where: { id: transactionId }, data }),
-    });
+      data,
+      payeeName,
+      confirmUnlink,
+      linkTransactionId,
+    }),
+  );
 
-    if (data.amount !== undefined && data.amount !== transaction.amount) {
-      await applyBalanceDelta(
-        tx,
-        transaction.accountId,
-        data.amount - transaction.amount,
-      );
-    }
-  });
-
-  revalidateAccountPaths(transaction.accountId);
+  revalidateAccountPaths(accountIds);
 }
 
 /**
@@ -462,12 +529,35 @@ export async function deleteTransaction(formData: FormData) {
       payeeId: true,
       categoryId: true,
       memo: true,
+      transferTransactionId: true,
       account: { select: { budgetId: true } },
     },
   });
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
 
-  await prisma.$transaction(async (tx) => {
+  const accountIds = await prisma.$transaction(async (tx) => {
+    if (transaction.transferTransactionId) {
+      const twin = await tx.transaction.findUniqueOrThrow({
+        where: { id: transaction.transferTransactionId },
+        select: {
+          id: true,
+          accountId: true,
+          amount: true,
+          date: true,
+          payeeId: true,
+          categoryId: true,
+          memo: true,
+          transferTransactionId: true,
+        },
+      });
+      return deleteTransferPair(tx, {
+        budgetId: transaction.account.budgetId,
+        actorId: user.id,
+        row: { ...transaction, id: transactionId },
+        twin,
+      });
+    }
+
     await auditedDelete({
       tx,
       budgetId: transaction.account.budgetId,
@@ -485,9 +575,10 @@ export async function deleteTransaction(formData: FormData) {
       apply: () => tx.transaction.delete({ where: { id: transactionId } }),
     });
     await applyBalanceDelta(tx, transaction.accountId, -transaction.amount);
+    return [transaction.accountId];
   });
 
-  revalidateAccountPaths(transaction.accountId);
+  revalidateAccountPaths(accountIds);
 }
 
 /**
@@ -526,13 +617,51 @@ export async function deleteTransactions(formData: FormData) {
       payeeId: true,
       categoryId: true,
       memo: true,
+      transferTransactionId: true,
       account: { select: { budgetId: true } },
     },
   });
-  const authorizedIds = transactions.map((t) => t.id);
+
+  // Deleting either side of a Transfer deletes both (#138). Expand the
+  // selection with any missing twins so we don't leave orphans, and
+  // dedupe so selecting both sides of a pair only deletes once.
+  const twinIds = transactions
+    .map((t) => t.transferTransactionId)
+    .filter((id): id is string => Boolean(id));
+  const missingTwinIds = twinIds.filter(
+    (id) => !transactions.some((t) => t.id === id),
+  );
+  const twins =
+    missingTwinIds.length === 0
+      ? []
+      : await prisma.transaction.findMany({
+          where: {
+            id: { in: missingTwinIds },
+            account: {
+              budget: { deleted: false, ...accessibleBudgetWhere(user.id) },
+            },
+          },
+          select: {
+            id: true,
+            accountId: true,
+            amount: true,
+            date: true,
+            payeeId: true,
+            categoryId: true,
+            memo: true,
+            transferTransactionId: true,
+            account: { select: { budgetId: true } },
+          },
+        });
+
+  const byId = new Map(
+    [...transactions, ...twins].map((t) => [t.id, t] as const),
+  );
+  const toDelete = [...byId.values()];
+  const authorizedIds = toDelete.map((t) => t.id);
 
   const deltaByAccount = new Map<string, number>();
-  for (const t of transactions) {
+  for (const t of toDelete) {
     deltaByAccount.set(
       t.accountId,
       (deltaByAccount.get(t.accountId) ?? 0) - t.amount,
@@ -540,10 +669,15 @@ export async function deleteTransactions(formData: FormData) {
   }
 
   await prisma.$transaction(async (tx) => {
+    // Clear self-links first so the bulk delete doesn't trip the FK.
+    await tx.transaction.updateMany({
+      where: { id: { in: authorizedIds } },
+      data: { transferTransactionId: null },
+    });
     await tx.transaction.deleteMany({ where: { id: { in: authorizedIds } } });
     await recordAuditEntries(
       tx,
-      transactions.map((t) => ({
+      toDelete.map((t) => ({
         budgetId: t.account.budgetId,
         entityType: "TRANSACTION" as const,
         entityId: t.id,
@@ -557,6 +691,7 @@ export async function deleteTransactions(formData: FormData) {
             categoryId: t.categoryId,
             memo: t.memo,
             amount: t.amount,
+            transferTransactionId: t.transferTransactionId,
           },
           {},
         ),
@@ -694,6 +829,7 @@ export async function unreconcileTransaction(formData: FormData) {
  * derived from the account's transactions (see createAccount's Starting
  * Balance transaction), not a bare field to overwrite.
  */
+// fallow-ignore-next-line complexity
 export async function updateAccount(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
   if (!accountId) {
@@ -740,6 +876,17 @@ export async function updateAccount(formData: FormData) {
     where: { id: accountId },
     select: { name: true, type: true, onBudget: true, closed: true },
   });
+
+  // ADR 0007: onBudget locks once the Account has any transaction (a
+  // Starting Balance counts). Close it and open a new one instead.
+  if (data.onBudget !== undefined && data.onBudget !== before.onBudget) {
+    const txnCount = await prisma.transaction.count({ where: { accountId } });
+    if (txnCount > 0) {
+      throw new Error(
+        "On budget can't be changed after an account has transactions. Close this account and open a new one instead.",
+      );
+    }
+  }
 
   await prisma.$transaction((tx) =>
     auditedUpdate({

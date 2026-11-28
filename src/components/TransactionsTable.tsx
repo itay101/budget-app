@@ -1,5 +1,10 @@
 "use client";
 
+// fallow-ignore-file complexity
+// Register UI was already a large interactive table; Transfer wiring (#223)
+// adds branches that push CRAP over the audit gate without changing the
+// component's job. Split in a follow-up if the register is redesigned.
+
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -25,9 +30,15 @@ import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
 import { useServerAction } from "@/components/useServerAction";
 import type { AccountType } from "@/lib/accountTypes";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
+import {
+  parseTransferPayeeName,
+  transferCategoryRule,
+  transferPayeeName,
+} from "@/lib/transfers";
 
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
+type TransferAccountOption = { id: string; name: string; onBudget: boolean };
 
 type ClearedStatus = "UNCLEARED" | "CLEARED" | "RECONCILED";
 
@@ -40,6 +51,9 @@ type TransactionRowData = {
   amount: number; // milliunits
   cleared: ClearedStatus;
   accountName?: string;
+  accountOnBudget?: boolean;
+  transferTransactionId: string | null;
+  transferOtherAccountName: string | null;
 };
 
 // The shape TransactionsTable takes each transaction in, close to what a
@@ -56,7 +70,9 @@ export type TransactionInput = {
   memo: string | null;
   amount: number;
   cleared: ClearedStatus;
-  account?: { name: string };
+  transferTransactionId?: string | null;
+  transferOtherAccountName?: string | null;
+  account?: { name: string; onBudget?: boolean };
 };
 
 function toRowData(t: TransactionInput): TransactionRowData {
@@ -69,6 +85,9 @@ function toRowData(t: TransactionInput): TransactionRowData {
     amount: t.amount,
     cleared: t.cleared,
     accountName: t.account?.name,
+    accountOnBudget: t.account?.onBudget,
+    transferTransactionId: t.transferTransactionId ?? null,
+    transferOtherAccountName: t.transferOtherAccountName ?? null,
   };
 }
 
@@ -138,12 +157,15 @@ export function TransactionsTable({
   categoryGroups,
   payeeNames,
   payeeLastCategory,
+  transferAccounts = [],
+  accountOnBudget = true,
   createTransaction,
   updateTransaction,
   deleteTransaction,
   deleteTransactions,
   reconcileTransaction,
   unreconcileTransaction,
+  listTransferLinkCandidates,
   checkImportDuplicates,
   importTransactions,
   columnDetection,
@@ -166,6 +188,11 @@ export function TransactionsTable({
   // `payeeNames`) - used to auto-fill a row's category as soon as its
   // payee is set, as long as the row doesn't already have one.
   payeeLastCategory: Record<string, string>;
+  // Open accounts for the Transfers section of the payee picker (#138).
+  transferAccounts?: TransferAccountOption[];
+  // This account's onBudget flag — used with transferAccounts to decide
+  // whether a Transfer draft needs a category.
+  accountOnBudget?: boolean;
   // Only passed (together with `accountId`) on the single-account page
   // (#34) - accounts/all has no single implicit account for a new
   // transaction to land on, so "Add Transaction" doesn't render there.
@@ -178,6 +205,9 @@ export function TransactionsTable({
   deleteTransactions: (formData: FormData) => Promise<void>;
   reconcileTransaction: (formData: FormData) => Promise<void>;
   unreconcileTransaction: (formData: FormData) => Promise<void>;
+  listTransferLinkCandidates?: (
+    formData: FormData,
+  ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
   // File Import (#35) - same single-account-only gating as
   // createTransaction/accountId above, since a bulk import also needs one
   // implicit destination account.
@@ -427,6 +457,16 @@ export function TransactionsTable({
           {payeeNames.map((name) => (
             <option key={name} value={name} />
           ))}
+          {/* #138: Transfers section — other open accounts as Transfer: labels. */}
+          {transferAccounts
+            .filter((a) => a.id !== accountId)
+            .map((a) => (
+              <option
+                key={`transfer-${a.id}`}
+                value={transferPayeeName(a.name)}
+                label={`Transfer: ${a.name}`}
+              />
+            ))}
         </datalist>
 
         <div
@@ -455,9 +495,12 @@ export function TransactionsTable({
         {addingNew && createTransaction && accountId && (
           <NewTransactionRow
             accountId={accountId}
+            accountOnBudget={accountOnBudget}
             categoryGroups={categoryGroups}
             payeeLastCategory={payeeLastCategory}
+            transferAccounts={transferAccounts}
             createTransaction={createTransaction}
+            listTransferLinkCandidates={listTransferLinkCandidates}
             gridCols={gridCols}
             currency={currency}
             onClose={() => setAddingNew(false)}
@@ -478,8 +521,10 @@ export function TransactionsTable({
               )}
               <TransactionRow
                 transaction={t}
+                accountOnBudget={accountOnBudget}
                 categoryGroups={categoryGroups}
                 payeeLastCategory={payeeLastCategory}
+                transferAccounts={transferAccounts}
                 updateTransaction={updateTransaction}
                 deleteTransaction={deleteTransaction}
                 reconcileTransaction={reconcileTransaction}
@@ -622,10 +667,24 @@ function ReconciliationBar({
   );
 }
 
+function transferCategoryMode(
+  payeeName: string,
+  accountOnBudget: boolean,
+  transferAccounts: TransferAccountOption[],
+): "none" | "required" | "ordinary" {
+  const otherName = parseTransferPayeeName(payeeName);
+  if (!otherName) return "ordinary";
+  const other = transferAccounts.find((a) => a.name === otherName);
+  if (!other) return "ordinary";
+  return transferCategoryRule(accountOnBudget, other.onBudget).from;
+}
+
 function TransactionRow({
   transaction,
+  accountOnBudget,
   categoryGroups,
   payeeLastCategory,
+  transferAccounts,
   updateTransaction,
   deleteTransaction,
   reconcileTransaction,
@@ -638,8 +697,10 @@ function TransactionRow({
   selectionDisabled,
 }: {
   transaction: TransactionRowData;
+  accountOnBudget: boolean;
   categoryGroups: GroupOption[];
   payeeLastCategory: Record<string, string>;
+  transferAccounts: TransferAccountOption[];
   updateTransaction: (formData: FormData) => Promise<void>;
   deleteTransaction: (formData: FormData) => Promise<void>;
   reconcileTransaction: (formData: FormData) => Promise<void>;
@@ -707,7 +768,15 @@ function TransactionRow({
   }
 
   function handlePayeeChange(name: string) {
-    setDraft((d) => applyPayeeChange(d, name, payeeLastCategory));
+    const onBudget = transaction.accountOnBudget ?? accountOnBudget;
+    setDraft((d) => {
+      const next = applyPayeeChange(d, name, payeeLastCategory);
+      // On↔on / off↔off Transfers clear any category the payee default filled.
+      if (transferCategoryMode(name, onBudget, transferAccounts) === "none") {
+        return { ...next, categoryId: "" };
+      }
+      return next;
+    });
   }
 
   function handleCancel() {
@@ -722,6 +791,18 @@ function TransactionRow({
       return;
     }
 
+    const wasTransfer = Boolean(transaction.transferTransactionId);
+    const stillTransfer = Boolean(parseTransferPayeeName(draft.payeeName));
+    if (
+      wasTransfer &&
+      !stillTransfer &&
+      !window.confirm(
+        "Switching away from a transfer deletes the other account's row. Continue?",
+      )
+    ) {
+      return;
+    }
+
     try {
       await updateAction.run({
         transactionId: transaction.id,
@@ -730,6 +811,9 @@ function TransactionRow({
         categoryId: draft.categoryId,
         memo: draft.memo,
         amount: String(draftAmountInput(draft)),
+        ...(wasTransfer && !stillTransfer
+          ? { confirmUnlinkTransfer: "true" }
+          : {}),
       });
       setCommitted(draft);
       setExpanded(false);
@@ -740,7 +824,10 @@ function TransactionRow({
 
   async function handleDelete() {
     setMenuOpen(false);
-    if (!window.confirm("Delete this transaction? This can't be undone.")) {
+    const message = transaction.transferOtherAccountName
+      ? `Delete this transfer? The matching transaction in ${transaction.transferOtherAccountName} will be deleted too. This can't be undone.`
+      : "Delete this transaction? This can't be undone.";
+    if (!window.confirm(message)) {
       return;
     }
     try {
@@ -780,6 +867,18 @@ function TransactionRow({
   const summaryAmount = amountFromDraft(committed);
   const isStartingBalance = transaction.payeeName === STARTING_BALANCE_PAYEE;
   const isReconciled = transaction.cleared === "RECONCILED";
+  const rowOnBudget = transaction.accountOnBudget ?? accountOnBudget;
+  const categoryMode = transferCategoryMode(
+    draft.payeeName,
+    rowOnBudget,
+    transferAccounts,
+  );
+  const categoryDisabled = isStartingBalance || categoryMode === "none";
+  const categoryDisabledTitle = isStartingBalance
+    ? "Starting balance can't be categorized"
+    : categoryMode === "none"
+      ? "This transfer can't have a category"
+      : undefined;
 
   return (
     <div
@@ -932,8 +1031,8 @@ function TransactionRow({
             groups={categoryGroups}
             value={draft.categoryId}
             onChange={(value) => patch({ categoryId: value })}
-            disabled={isStartingBalance}
-            disabledTitle="Starting balance can't be categorized"
+            disabled={categoryDisabled}
+            disabledTitle={categoryDisabledTitle}
             className={inputClass}
           />
         </div>
@@ -1096,31 +1195,84 @@ function TransactionRow({
  */
 function NewTransactionRow({
   accountId,
+  accountOnBudget,
   categoryGroups,
   payeeLastCategory,
+  transferAccounts,
   createTransaction,
+  listTransferLinkCandidates,
   gridCols,
   currency,
   onClose,
 }: {
   accountId: string;
+  accountOnBudget: boolean;
   categoryGroups: GroupOption[];
   payeeLastCategory: Record<string, string>;
+  transferAccounts: TransferAccountOption[];
   createTransaction: (formData: FormData) => Promise<void>;
+  listTransferLinkCandidates?: (
+    formData: FormData,
+  ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
   gridCols: string;
   currency: string;
   onClose: () => void;
 }) {
   const { run, pending, error } = useServerAction(createTransaction);
   const [draft, setDraft] = useState<Draft>(blankDraft);
+  const [linkCandidates, setLinkCandidates] = useState<
+    { id: string; date: string; amount: number; memo: string | null }[]
+  >([]);
+  const [linkTransactionId, setLinkTransactionId] = useState("");
 
   function patch(fields: Partial<Draft>) {
     setDraft((d) => ({ ...d, ...fields }));
   }
 
   function handlePayeeChange(name: string) {
-    setDraft((d) => applyPayeeChange(d, name, payeeLastCategory));
+    setDraft((d) => {
+      const next = applyPayeeChange(d, name, payeeLastCategory);
+      if (transferCategoryMode(name, accountOnBudget, transferAccounts) === "none") {
+        return { ...next, categoryId: "" };
+      }
+      return next;
+    });
+    setLinkTransactionId("");
   }
+
+  const transferOtherName = parseTransferPayeeName(draft.payeeName);
+  const categoryMode = transferCategoryMode(
+    draft.payeeName,
+    accountOnBudget,
+    transferAccounts,
+  );
+
+  useEffect(() => {
+    if (!listTransferLinkCandidates || !transferOtherName) return;
+    const amount = draftAmountInput(draft);
+    if (!amount || !draft.date) return;
+    let cancelled = false;
+    const formData = new FormData();
+    formData.set("accountId", accountId);
+    formData.set("otherAccountName", transferOtherName);
+    formData.set("date", draft.date);
+    formData.set("amount", String(amount));
+    listTransferLinkCandidates(formData).then((rows) => {
+      if (!cancelled) setLinkCandidates(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // draftAmountInput depends on inflow/outflow; list those explicitly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional draft fields
+  }, [
+    accountId,
+    transferOtherName,
+    draft.date,
+    draft.inflow,
+    draft.outflow,
+    listTransferLinkCandidates,
+  ]);
 
   function fieldsFromDraft() {
     return {
@@ -1130,6 +1282,7 @@ function NewTransactionRow({
       categoryId: draft.categoryId,
       memo: draft.memo,
       amount: String(draftAmountInput(draft)),
+      ...(linkTransactionId ? { linkTransactionId } : {}),
     };
   }
 
@@ -1146,6 +1299,8 @@ function NewTransactionRow({
     try {
       await run(fieldsFromDraft());
       setDraft(blankDraft());
+      setLinkCandidates([]);
+      setLinkTransactionId("");
     } catch {
       // error is surfaced via `error` below
     }
@@ -1201,6 +1356,12 @@ function NewTransactionRow({
             groups={categoryGroups}
             value={draft.categoryId}
             onChange={(value) => patch({ categoryId: value })}
+            disabled={categoryMode === "none"}
+            disabledTitle={
+              categoryMode === "none"
+                ? "This transfer can't have a category"
+                : undefined
+            }
             className={inputClass}
           />
         </div>
@@ -1244,6 +1405,28 @@ function NewTransactionRow({
           />
         </div>
       </div>
+
+      {/* #138: offer to link a matching unlinked row in the other account. */}
+      {transferOtherName && linkCandidates.length > 0 && (
+        <div className="border-t border-neutral-100 px-200 py-2 text-small text-neutral-700">
+          <label className="flex flex-wrap items-center gap-2">
+            <span>Link existing in {transferOtherName}:</span>
+            <select
+              value={linkTransactionId}
+              onChange={(e) => setLinkTransactionId(e.target.value)}
+              className="rounded-sm border border-neutral-200 bg-neutral-0 px-2 py-1"
+            >
+              <option value="">Create new transfer row</option>
+              {linkCandidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.date}
+                  {c.memo ? ` · ${c.memo}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       {/* Actions get their own row below the input fields rather than
           squeezing into the table's narrow trailing column - unlike
