@@ -462,7 +462,7 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     },
   ];
 
-  it("reads only this budget's on-budget Inflow: Ready to Assign and uncategorized rows, before next month", async () => {
+  it("reads only this budget's on-budget Inflow: Ready to Assign and uncategorized rows, through next month for the warning", async () => {
     mockFindMany.mockResolvedValue(groupWith({ id: "rent", hidden: false }) as never);
 
     await getBudgetMonthRows("budget-1", month, current);
@@ -473,7 +473,9 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     expect(text).toContain('a."onBudget" = true');
     expect(text).toContain(`t."categoryId" IS NULL OR c."systemKind" = 'READY_TO_ASSIGN'`);
     expect(text).toContain('t."transferTransactionId" IS NULL');
-    expect(values).toEqual(["budget-1", "2026-04-01"]);
+    // Income bound is month+2 so next month's inflow is available for #226;
+    // assignedAfter still starts at next month.
+    expect(values).toEqual(["budget-1", "2026-05-01"]);
     expect(mockAssignedLater).toHaveBeenCalledWith({
       where: { categoryId: { in: ["rent"] }, month: { gte: nextMonth } },
       _sum: { budgeted: true },
@@ -510,6 +512,57 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
       total: 35_000,
       state: "positive",
     });
+  });
+
+  it("warns when this month's Ready to Assign is fine but next month starts negative (#226)", async () => {
+    mockFindMany.mockResolvedValue(
+      groupWith({ id: "food", hidden: false }, { id: "gas", hidden: true }) as never,
+    );
+    // $100 income, $50 assigned → $50 Ready to Assign; Food overspent $200.
+    mockAssignments.mockResolvedValue([{ categoryId: "food", month, budgeted: 50_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([
+      { categoryId: "food", month: "2026-03", amount: BigInt(-250_000) },
+      { categoryId: "gas", month: "2026-03", amount: BigInt(-10_000) },
+    ] as never);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "income", month: "2026-03", amount: BigInt(100_000) },
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(-5_000) },
+    ]);
+
+    const { readyToAssign, nextMonthWarning: warning } = await getBudgetMonthRows(
+      "budget-1",
+      month,
+      current,
+    );
+
+    expect(readyToAssign.total).toBe(50_000);
+    // Food $200 + Gas $10 + Uncategorized $5 = $215 → next month −$165.
+    expect(warning).toEqual({
+      nextMonthReadyToAssign: -165_000,
+      cashOverspending: 215_000,
+      categories: [
+        { id: "food", name: "food", overspending: 200_000 },
+        { id: "gas", name: "gas", overspending: 10_000 },
+        { id: null, name: "Uncategorized", overspending: 5_000 },
+      ],
+      moreCount: 0,
+    });
+  });
+
+  it("hides the Next-Month Warning in a past month even when next would be negative", async () => {
+    const past = new Date(Date.UTC(2026, 1, 1)); // Feb
+    mockFindMany.mockResolvedValue(groupWith({ id: "food", hidden: false }) as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "food", month: past, budgeted: 50_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([
+      { categoryId: "food", month: "2026-02", amount: BigInt(-250_000) },
+    ] as never);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "income", month: "2026-02", amount: BigInt(100_000) },
+    ]);
+
+    const { nextMonthWarning: warning } = await getBudgetMonthRows("budget-1", past, current);
+
+    expect(warning).toBeNull();
   });
 });
 
