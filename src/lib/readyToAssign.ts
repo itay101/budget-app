@@ -150,6 +150,67 @@ export function readyToAssignFor({
 }
 
 /**
+ * How far next month's Ready to Assign would start below $0, plus the
+ * cash-overspent categories that cause it (#226 / #183). `null` when the
+ * warning stays hidden: past months, this month already negative, or next
+ * month still ≥ $0.
+ *
+ *   nextMonthReadyToAssign = readyToAssign − cashOverspending + nextMonthIncome
+ */
+export interface NextMonthWarning {
+  /** Next month's Ready to Assign, always negative when shown. */
+  nextMonthReadyToAssign: number;
+  /** This month's cash overspending (hidden + Uncategorized included). */
+  cashOverspending: number;
+  /** Cash-overspent categories, worst first, capped at `limit` with a remainder. */
+  categories: NextMonthWarningCategory[];
+  /** How many overspent categories sit past the list. */
+  moreCount: number;
+}
+
+/** One cash-overspent category (or Uncategorized) listed in the warning. */
+export interface NextMonthWarningCategory {
+  /** Category id, or `null` for Uncategorized (no Move Money popover). */
+  id: string | null;
+  name: string;
+  overspending: number;
+}
+
+/**
+ * Whether to show the Next-Month Warning, and at what figure (#226). Pure:
+ * the page already has this month's Ready to Assign, this month's cash
+ * overspending and next month's Inflow: Ready to Assign income.
+ */
+export function nextMonthWarning({
+  readyToAssign,
+  cashOverspending,
+  nextMonthIncome,
+  isPast,
+  categories,
+  limit = 5,
+}: {
+  readyToAssign: number;
+  cashOverspending: number;
+  nextMonthIncome: number;
+  isPast: boolean;
+  categories: NextMonthWarningCategory[];
+  limit?: number;
+}): NextMonthWarning | null {
+  if (isPast || readyToAssign < 0) return null;
+  const nextMonthReadyToAssign = readyToAssign - cashOverspending + nextMonthIncome;
+  if (nextMonthReadyToAssign >= 0) return null;
+  const sorted = [...categories]
+    .filter((c) => c.overspending > 0)
+    .sort((a, b) => b.overspending - a.overspending);
+  return {
+    nextMonthReadyToAssign,
+    cashOverspending,
+    categories: sorted.slice(0, limit),
+    moreCount: Math.max(0, sorted.length - limit),
+  };
+}
+
+/**
  * Stands in for Ready to Assign as either side of a Move Money
  * (`transferAvailable`'s fromCategoryId/toCategoryId, #134). It's not a
  * category id, and it can never be one: ids are cuids.

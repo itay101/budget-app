@@ -1,5 +1,6 @@
 import {
   moveLegs,
+  nextMonthWarning,
   READY_TO_ASSIGN,
   readyToAssignFor,
   rollForward,
@@ -172,6 +173,84 @@ describe("readyToAssignFor", () => {
       const result = rta({ month: utc(2026, m), incomeByMonth, assignedByMonth, activityByMonth });
       expect(Number.isInteger(result.total)).toBe(true);
     }
+  });
+});
+
+describe("nextMonthWarning", () => {
+  const cats = (rows: { id: string | null; name: string; overspending: number }[]) => rows;
+
+  it("warns when this month is fine but next month starts negative", () => {
+    // $50 left, $200 overspent → next month starts at −$150 (#226).
+    expect(
+      nextMonthWarning({
+        readyToAssign: 50_000,
+        cashOverspending: 200_000,
+        nextMonthIncome: 0,
+        isPast: false,
+        categories: cats([{ id: "food", name: "Food", overspending: 200_000 }]),
+      }),
+    ).toEqual({
+      nextMonthReadyToAssign: -150_000,
+      cashOverspending: 200_000,
+      categories: [{ id: "food", name: "Food", overspending: 200_000 }],
+      moreCount: 0,
+    });
+  });
+
+  it("adds next month's income into the figure", () => {
+    expect(
+      nextMonthWarning({
+        readyToAssign: 50_000,
+        cashOverspending: 200_000,
+        nextMonthIncome: 80_000,
+        isPast: false,
+        categories: cats([{ id: "food", name: "Food", overspending: 200_000 }]),
+      })?.nextMonthReadyToAssign,
+    ).toBe(-70_000);
+  });
+
+  it("stays hidden when this month is already negative, next month is fine, or the month is past", () => {
+    const base = {
+      cashOverspending: 200_000,
+      nextMonthIncome: 0,
+      categories: cats([{ id: "food", name: "Food", overspending: 200_000 }]),
+    };
+    expect(nextMonthWarning({ ...base, readyToAssign: -1, isPast: false })).toBeNull();
+    expect(nextMonthWarning({ ...base, readyToAssign: 200_000, isPast: false })).toBeNull();
+    expect(nextMonthWarning({ ...base, readyToAssign: 50_000, isPast: true })).toBeNull();
+  });
+
+  it("lists at most 5 overspent categories, worst first, then a remainder", () => {
+    const categories = cats(
+      Array.from({ length: 7 }, (_, i) => ({
+        id: `c-${i}`,
+        name: `Cat ${i}`,
+        overspending: (i + 1) * 1_000,
+      })),
+    );
+    const warning = nextMonthWarning({
+      readyToAssign: 0,
+      cashOverspending: 28_000,
+      nextMonthIncome: 0,
+      isPast: false,
+      categories,
+    });
+    expect(warning?.categories.map((c) => c.id)).toEqual(["c-6", "c-5", "c-4", "c-3", "c-2"]);
+    expect(warning?.moreCount).toBe(2);
+  });
+
+  it("includes Uncategorized and ignores zero-overspend rows", () => {
+    const warning = nextMonthWarning({
+      readyToAssign: 10_000,
+      cashOverspending: 30_000,
+      nextMonthIncome: 0,
+      isPast: false,
+      categories: cats([
+        { id: "ok", name: "Ok", overspending: 0 },
+        { id: null, name: "Uncategorized", overspending: 30_000 },
+      ]),
+    });
+    expect(warning?.categories).toEqual([{ id: null, name: "Uncategorized", overspending: 30_000 }]);
   });
 });
 
