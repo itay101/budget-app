@@ -8,3 +8,11 @@
  * risking drift (#48).
  */
 export const STARTING_BALANCE_PAYEE = "Starting Balance";
+
+/**
+ * The payee reconcileAccount gives the balance adjustment it creates when
+ * the statement amount and the account total differ (#242), using YNAB's
+ * name for it. Unlike a Starting Balance, it's an ordinary row afterwards:
+ * categorizable, editable and listed everywhere.
+ */
+export const RECONCILIATION_ADJUSTMENT_PAYEE = "Reconciliation Balance Adjustment";
