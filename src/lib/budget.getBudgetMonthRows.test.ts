@@ -564,6 +564,20 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
     expect(result.totals.overspending).toBe(0);
   });
 
+  it("shows a positive uncategorized card Starting Balance on the Uncategorized row, not as income", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockReadyToAssignRows.mockResolvedValue([
+      // The query reports a card Starting Balance without its card, so it folds as cash.
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(50_000), accountId: "", accountType: "" },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.uncategorized).toMatchObject({ available: 50_000, cashOverspending: 0, creditOverspending: 0 });
+    expect(result.readyToAssign).toMatchObject({ inflow: 0 });
+    expect(result.groups[1].categories[0]).toMatchObject({ activity: 0, available: 0 });
+  });
+
   it("lowers Payment Category activity by an on-budget transfer into the card", async () => {
     mockFindMany.mockResolvedValue(groups as never);
     mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 100_000 }] as never);
@@ -615,6 +629,10 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     expect(text).toContain('t."categoryId" IS NULL AND t."transferTransactionId" IS NULL');
     expect(text).toContain(`c."systemKind" = 'READY_TO_ASSIGN'`);
     expect(text).toContain(`p."name" = 'Starting Balance'`);
+    // Only a negative card Starting Balance stays out (ADR 0010).
+    expect(text).toContain(`p."name" = 'Starting Balance'\n          AND t."amount" < 0`);
+    // …and a kept one is reported without its card, so it never reads as a refund.
+    expect(text).toContain(`t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'`);
     expect(values).toEqual(["budget-1", "2026-04-01"]);
     expect(mockAssignedLater).toHaveBeenCalledWith({
       where: { categoryId: { in: ["rent"] }, month: { gte: nextMonth } },

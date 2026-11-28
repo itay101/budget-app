@@ -49,6 +49,17 @@ describe("isExcludedCardStartingBalance", () => {
     ).toBe(true);
   });
 
+  it("keeps a positive uncategorized card Starting Balance, so it shows as Uncategorized", () => {
+    expect(
+      isExcludedCardStartingBalance({
+        categoryId: null,
+        accountType: "CREDIT_CARD",
+        payeeName: "Starting Balance",
+        amount: 50_000,
+      }),
+    ).toBe(false);
+  });
+
   it("keeps a categorized or cash Starting Balance, and other uncategorized card spending", () => {
     expect(
       isExcludedCardStartingBalance({
@@ -390,14 +401,6 @@ describe("deriveCreditCardMonths (ADR 0010 scenarios)", () => {
     });
     expect(figures(derived, "pay-visa", "2026-03").activity).toBe(20_000);
     expect(figures(derived, "pay-amex", "2026-03").activity).toBe(-20_000);
-  });
-
-  it("ignores a card's negative Starting Balance and still carries a positive one as income, not card activity", () => {
-    // The Starting Balance never reaches this function: the read path drops
-    // the negative uncategorized one, and categorizes a positive one as
-    // Inflow: Ready to Assign. With no activity, the Payment Category is absent.
-    const derived = derive({});
-    expect(derived.size).toBe(0);
   });
 
   it("treats uncategorized card spending like any other category", () => {
