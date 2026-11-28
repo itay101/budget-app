@@ -39,16 +39,12 @@ async function openMonthSummary(page: Page, offset = 0) {
   const drawer = page.getByRole("dialog", { name: monthName(offset) });
   await expect(drawer).toBeVisible();
 
-  // The summary control includes an icon ligature, so match with hasText
-  // (not exact). Expand when phones start the section collapsed.
-  const summaryToggle = drawer.locator("summary").filter({ hasText: "Month summary" });
-  await expect(summaryToggle).toBeVisible();
-  const details = drawer.locator("details").filter({ has: summaryToggle });
-  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await summaryToggle.click();
-  }
-
   const summary = drawer.getByRole("region", { name: "Month summary" });
+  // Phones start collapsed: closed <details> hides the region. Expand via
+  // the summary control (hasText, not exact — it includes an icon ligature).
+  if (!(await summary.isVisible())) {
+    await drawer.locator("summary").filter({ hasText: "Month summary" }).click();
+  }
   await expect(summary).toBeVisible();
   return { drawer, summary };
 }
