@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import {
   getBudgetMonthRange,
   getBudgetMonthRows,
+  getCategoryDeleteInfo,
   getCurrentBudget,
 } from "@/lib/budget";
+import { replacementOptionsFor } from "@/lib/categoryMerge";
 import {
   addMonths,
   currentBudgetMonth,
@@ -23,11 +25,13 @@ import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { AddCategoryGroupPopover } from "@/components/AddCategoryGroupPopover";
 import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
+import { CategoryDeleteProvider } from "@/components/DeleteCategoryDialog";
 import { UncategorizedSection } from "@/components/UncategorizedSection";
 import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
 import {
   createCategory,
   createCategoryGroup,
+  deleteCategory,
   deleteCategoryGroup,
   moveCategory,
   removeTarget,
@@ -75,6 +79,7 @@ export default async function BudgetPage({
   const { month } = viewed;
   const monthKey = formatBudgetMonth(month);
 
+  const deleteInfo = getCategoryDeleteInfo(budget.id);
   const {
     groups,
     categoryOptions,
@@ -87,6 +92,12 @@ export default async function BudgetPage({
     uncategorized,
     monthSummary,
   } = await getBudgetMonthRows(budget.id, month, current);
+  const categoryDelete = {
+    deleteCategory,
+    currency: budget.currency,
+    info: await deleteInfo,
+    replacementOptions: replacementOptionsFor(categoryOptions, new Set(hiddenCategories.map((c) => c.id))),
+  };
 
   const filter = parseQuickFilter(params.filter);
   const allRows = [...groups.flatMap((group) => group.categories), ...hiddenCategories];
@@ -138,61 +149,63 @@ export default async function BudgetPage({
           <QuickFilterBar counts={quickFilterCounts(allRows)} month={monthKey} filter={filter} />
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 sm:grid sm:grid-cols-budget lg:grid-cols-budget-targets lg:gap-x-4">
-            <div className="flex items-center gap-2">
-              <span>Category</span>
-              <AddCategoryGroupPopover createCategoryGroup={createCategoryGroup} />
+        <CategoryDeleteProvider value={categoryDelete}>
+          <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 sm:grid sm:grid-cols-budget lg:grid-cols-budget-targets lg:gap-x-4">
+              <div className="flex items-center gap-2">
+                <span>Category</span>
+                <AddCategoryGroupPopover createCategoryGroup={createCategoryGroup} />
+              </div>
+              <div className="hidden lg:block">Target · {monthLabel(month, "short")}</div>
+              <div className="hidden text-right sm:block">Budgeted</div>
+              <div className="hidden text-right sm:block">Activity</div>
+              <div className="hidden text-right sm:block">Available</div>
             </div>
-            <div className="hidden lg:block">Target · {monthLabel(month, "short")}</div>
-            <div className="hidden text-right sm:block">Budgeted</div>
-            <div className="hidden text-right sm:block">Activity</div>
-            <div className="hidden text-right sm:block">Available</div>
+
+            <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
+
+            {table.groups.map((group) => (
+              <CategoryGroupSection
+                key={group.id}
+                groupId={group.id}
+                groupName={group.name}
+                month={monthKey}
+                currency={budget.currency}
+                isEmpty={group.isEmpty}
+                locked={group.locked}
+                createCategory={createCategory}
+                renameCategoryGroup={renameCategoryGroup}
+                renameCategory={renameCategory}
+                deleteCategoryGroup={deleteCategoryGroup}
+                moveCategory={moveCategory}
+                setBudgeted={setBudgeted}
+                setCategoryHidden={setCategoryHidden}
+                transferAvailable={transferAvailable}
+                targetActions={targetActions}
+                categoryOptions={categoryOptions}
+                categories={group.categories}
+              />
+            ))}
+
+            {table.emptyMessage && (
+              <div className="px-200 py-300 text-body text-neutral-600">{table.emptyMessage}</div>
+            )}
+
+            {table.hiddenSection.length > 0 && (
+              <HiddenCategoriesSection
+                month={monthKey}
+                currency={budget.currency}
+                renameCategory={renameCategory}
+                setBudgeted={setBudgeted}
+                setCategoryHidden={setCategoryHidden}
+                transferAvailable={transferAvailable}
+                targetActions={targetActions}
+                categoryOptions={categoryOptions}
+                categories={table.hiddenSection}
+              />
+            )}
           </div>
-
-          <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
-
-          {table.groups.map((group) => (
-            <CategoryGroupSection
-              key={group.id}
-              groupId={group.id}
-              groupName={group.name}
-              month={monthKey}
-              currency={budget.currency}
-              isEmpty={group.isEmpty}
-              locked={group.locked}
-              createCategory={createCategory}
-              renameCategoryGroup={renameCategoryGroup}
-              renameCategory={renameCategory}
-              deleteCategoryGroup={deleteCategoryGroup}
-              moveCategory={moveCategory}
-              setBudgeted={setBudgeted}
-              setCategoryHidden={setCategoryHidden}
-              transferAvailable={transferAvailable}
-              targetActions={targetActions}
-              categoryOptions={categoryOptions}
-              categories={group.categories}
-            />
-          ))}
-
-          {table.emptyMessage && (
-            <div className="px-200 py-300 text-body text-neutral-600">{table.emptyMessage}</div>
-          )}
-
-          {table.hiddenSection.length > 0 && (
-            <HiddenCategoriesSection
-              month={monthKey}
-              currency={budget.currency}
-              renameCategory={renameCategory}
-              setBudgeted={setBudgeted}
-              setCategoryHidden={setCategoryHidden}
-              transferAvailable={transferAvailable}
-              targetActions={targetActions}
-              categoryOptions={categoryOptions}
-              categories={table.hiddenSection}
-            />
-          )}
-        </div>
+        </CategoryDeleteProvider>
       </ReadyToAssignProvider>
     </div>
   );

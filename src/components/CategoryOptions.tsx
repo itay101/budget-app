@@ -45,15 +45,20 @@ export function CategoryOptions({
       className={className}
     >
       <option value="">Uncategorized</option>
-      {groups.map((group) => (
-        <optgroup key={group.id} label={group.name}>
-          {group.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </optgroup>
-      ))}
+      <CategoryOptgroups groups={groups} />
     </select>
   );
+}
+
+/** One `<optgroup>` per category group, for any grouped category `<select>`. */
+export function CategoryOptgroups({ groups }: { groups: GroupOption[] }) {
+  return groups.map((group) => (
+    <optgroup key={group.id} label={group.name}>
+      {group.categories.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </optgroup>
+  ));
 }

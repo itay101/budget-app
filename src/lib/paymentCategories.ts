@@ -11,6 +11,8 @@ export const PAYMENT_CATEGORY_MOVE =
   "A Payment Category stays in Credit Card Payments";
 export const PAYMENT_CATEGORY_UNHIDE =
   "A closed card's Payment Category stays hidden until the card is reopened";
+export const PAYMENT_CATEGORY_DELETE =
+  "A Payment Category follows its account, so it can't be deleted";
 export const PAYMENT_CATEGORY_IN_USE =
   "This account's Payment Category still has assignments or a target, so the account has to stay an on-budget credit card";
 

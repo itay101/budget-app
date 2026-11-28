@@ -13,12 +13,19 @@ import {
   auditedDelete,
   auditedUpdate,
   diffFields,
+  recordAuditEntries,
   recordAuditEntry,
 } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
 import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
 import { assertNotSystem } from "@/lib/systemCategories";
-import { PAYMENT_CATEGORY_MOVE, PAYMENT_CATEGORY_RENAME, PAYMENT_CATEGORY_UNHIDE } from "@/lib/paymentCategories";
+import {
+  PAYMENT_CATEGORY_DELETE,
+  PAYMENT_CATEGORY_MOVE,
+  PAYMENT_CATEGORY_RENAME,
+  PAYMENT_CATEGORY_UNHIDE,
+} from "@/lib/paymentCategories";
+import { DELETE_CATEGORY_CHANGED, DELETE_CATEGORY_NEEDS_REPLACEMENT, planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 
@@ -224,6 +231,176 @@ export async function setCategoryHidden(formData: FormData) {
       apply: () => tx.category.update({ where: { id: categoryId }, data: { hidden } }),
     }),
   );
+
+  revalidatePath("/budget");
+}
+
+/**
+ * Delete Category (ADR 0012): a hard delete. With no transactions, its
+ * assignments in every month go with it, back to Ready to Assign. With
+ * transactions, `replacementCategoryId` is required: every transaction is
+ * re-pointed to it and each month's assignment is moved, or added onto the
+ * replacement's row for that month. Targets and snoozes are dropped.
+ *
+ * Transactions are counted again inside the database transaction, so a
+ * dialog opened before one was added can't drop money that should move.
+ * `Transaction.categoryId` is SetNull by default, so the transactions are
+ * re-pointed explicitly before the category row is deleted.
+ */
+export async function deleteCategory(formData: FormData) {
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const replacementCategoryId = String(formData.get("replacementCategoryId") ?? "") || null;
+
+  if (!categoryId) {
+    throw new Error("categoryId is required");
+  }
+  const { user, budgetId, systemKind, paymentForAccountId } = await requireCategoryAccess(categoryId);
+  assertNotSystem(systemKind);
+  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_DELETE);
+
+  if (replacementCategoryId) {
+    if (replacementCategoryId === categoryId) {
+      throw new Error("A category can't be merged into itself");
+    }
+    const replacement = await requireCategoryAccess(replacementCategoryId);
+    assertNotSystem(replacement.systemKind);
+    if (replacement.budgetId !== budgetId) {
+      throw new Error("The replacement category must be in the same budget");
+    }
+  }
+
+  const actorId = user.id;
+  const audit = { budgetId, actorId };
+
+  await prisma.$transaction(async (tx) => {
+    const category = await tx.category.findUniqueOrThrow({
+      where: { id: categoryId },
+      select: { name: true, categoryGroupId: true, sortOrder: true, hidden: true },
+    });
+    const transactions = await tx.transaction.findMany({
+      where: { categoryId },
+      select: { id: true },
+    });
+    if (transactions.length > 0 && !replacementCategoryId) {
+      throw new Error(DELETE_CATEGORY_NEEDS_REPLACEMENT);
+    }
+    // Without transactions there's nothing to merge: a replacement is
+    // ignored and the assignments return to Ready to Assign (ADR 0012).
+    const mergeInto = transactions.length > 0 ? replacementCategoryId : null;
+
+    const months = await tx.categoryMonth.findMany({
+      where: { categoryId },
+      select: { id: true, month: true, budgeted: true },
+    });
+
+    const monthEntries = [];
+    if (mergeInto) {
+      // Only the listed rows, so every re-pointed transaction has its audit
+      // entry; one added meanwhile is caught by the recount below.
+      await tx.transaction.updateMany({
+        where: { id: { in: transactions.map(({ id }) => id) } },
+        data: { categoryId: mergeInto },
+      });
+      await recordAuditEntries(
+        tx,
+        transactions.map(({ id }) => ({
+          ...audit,
+          entityType: "TRANSACTION" as const,
+          entityId: id,
+          action: "updated",
+          changes: diffFields({ categoryId }, { categoryId: mergeInto }),
+        })),
+      );
+
+      const replacementMonths = await tx.categoryMonth.findMany({
+        where: { categoryId: mergeInto, month: { in: months.map((m) => m.month) } },
+        select: { id: true, month: true, budgeted: true },
+      });
+      const plan = planCategoryMerge(months, replacementMonths);
+      for (const move of plan.moves) {
+        await tx.categoryMonth.update({ where: { id: move.id }, data: { categoryId: mergeInto } });
+        monthEntries.push({
+          ...audit,
+          entityType: "CATEGORY_MONTH" as const,
+          entityId: move.id,
+          action: "updated",
+          changes: diffFields({ categoryId }, { categoryId: mergeInto }),
+        });
+      }
+      for (const sum of plan.sums) {
+        await tx.categoryMonth.update({ where: { id: sum.replacementRowId }, data: { budgeted: sum.after } });
+        await tx.categoryMonth.delete({ where: { id: sum.droppedRowId } });
+        const dropped = months.find((m) => m.id === sum.droppedRowId)!;
+        monthEntries.push(
+          {
+            ...audit,
+            entityType: "CATEGORY_MONTH" as const,
+            entityId: sum.replacementRowId,
+            action: "updated",
+            changes: diffFields({ budgeted: sum.before }, { budgeted: sum.after }),
+          },
+          {
+            ...audit,
+            entityType: "CATEGORY_MONTH" as const,
+            entityId: sum.droppedRowId,
+            action: "deleted",
+            changes: diffFields({ categoryId, month: dropped.month, budgeted: dropped.budgeted }, {}),
+          },
+        );
+      }
+    } else {
+      // The cascade deletes these rows with the category.
+      for (const row of months) {
+        monthEntries.push({
+          ...audit,
+          entityType: "CATEGORY_MONTH" as const,
+          entityId: row.id,
+          action: "deleted",
+          changes: diffFields({ categoryId, month: row.month, budgeted: row.budgeted }, {}),
+        });
+      }
+    }
+
+    const [targets, snoozes] = await Promise.all([
+      tx.categoryTarget.findMany({ where: { categoryId }, select: { id: true, startMonth: true, ...TARGET_FIELDS } }),
+      tx.categoryTargetSnooze.findMany({ where: { categoryId }, select: { id: true, month: true } }),
+    ]);
+    await recordAuditEntries(tx, [
+      ...monthEntries,
+      ...targets.map(({ id, ...fields }) => ({
+        ...audit,
+        entityType: "CATEGORY_TARGET" as const,
+        entityId: id,
+        action: "deleted",
+        changes: diffFields({ categoryId, ...fields }, {}),
+      })),
+      ...snoozes.map(({ id, month }) => ({
+        ...audit,
+        entityType: "CATEGORY_TARGET_SNOOZE" as const,
+        entityId: id,
+        action: "deleted",
+        changes: diffFields({ categoryId, month }, {}),
+      })),
+    ]);
+
+    // Delete only once no transaction points here (ADR 0012): the default
+    // SetNull would otherwise make one added meanwhile Uncategorized.
+    // Throwing rolls back everything above.
+    if ((await tx.transaction.count({ where: { categoryId } })) > 0) {
+      throw new Error(DELETE_CATEGORY_CHANGED);
+    }
+
+    // Targets, snoozes and any CategoryMonth rows still pointing here
+    // cascade with the category.
+    await auditedDelete({
+      tx,
+      ...audit,
+      entityType: "CATEGORY",
+      entityId: categoryId,
+      before: { ...category, replacementCategoryId: mergeInto },
+      apply: () => tx.category.delete({ where: { id: categoryId } }),
+    });
+  });
 
   revalidatePath("/budget");
 }

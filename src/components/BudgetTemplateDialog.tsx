@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
+import { useEscapeKey } from "@/components/useEscapeKey";
 import { BUDGET_TEMPLATES, DEFAULT_TEMPLATE_ID, getBudgetTemplate } from "@/lib/budgetTemplates";
 
 const BLANK_TEMPLATE_ID = "blank";
@@ -48,13 +49,7 @@ export function BudgetTemplateDialog({
     }
   }
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !pending) onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, pending]);
+  useEscapeKey(onClose, !pending);
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-800/40 p-4">
