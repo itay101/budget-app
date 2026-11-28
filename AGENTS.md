@@ -54,6 +54,7 @@ This file gives coding agents project-specific context. Keep it short and update
 - Do not edit: `prisma/migrations/` history (generate new migrations instead of hand-editing old ones)
 - Always ask before: editing or deleting an existing test/assertion under `e2e/*.spec.ts` (see `CLAUDE.md`); adding new e2e tests doesn't need approval
 - Tests: run only in CI — do not invoke `npm test`, `npm run test:e2e`, `npm run verify`, `jest`, or `playwright test` locally (see `CLAUDE.md`)
+- After every push to a PR branch: subscribe to / monitor CI until it finishes, and send the Vercel preview URL in chat once ready (see `CLAUDE.md`)
 - Preferred style: money as integer milliunits (`src/lib/money.ts`), server actions for mutations rather than a separate API layer
 
 ---
