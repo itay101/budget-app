@@ -245,3 +245,61 @@ describe("ReadyToAssignPill's Assign money form", () => {
     ]);
   });
 });
+
+describe("ReadyToAssignPill's Month summary (#227)", () => {
+  const summary: MonthSummary = {
+    carriedOver: 20_000,
+    assigned: 50_000,
+    activity: -80_000,
+    available: -10_000,
+    cashOverspending: 4_000,
+    creditOverspending: 6_000,
+    underfunded: 34_000,
+    costToBeMe: 90_000,
+    nextMonthCostToBeMe: 120_000,
+  };
+
+  function summarySection(value: MonthSummary) {
+    const drawer = openDrawer(render(breakdown({}), false, null, value));
+    return drawer.querySelector('details[aria-label="Month summary"]') as HTMLDetailsElement;
+  }
+
+  const lines = (section: HTMLElement) => [...section.querySelectorAll("tr")].map((row) => row.textContent);
+
+  afterEach(() => {
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it("lists the lines in order below the Breakdown, outside its description list", () => {
+    const section = summarySection(summary);
+    expect(lines(section)).toEqual([
+      "Carried Over$20.00",
+      "Assigned$50.00",
+      "Activity-$80.00",
+      "Available-$10.00",
+      "Cash overspending$4.00",
+      "Credit Overspending$6.00",
+      "Underfunded$34.00",
+      "Cost to Be Me$90.00",
+      "Next month's Cost to Be Me$120.00",
+    ]);
+    expect(section.closest("dl")).toBeNull();
+    const drawer = section.closest('[role="dialog"]')!;
+    expect(drawer.querySelector("dl")!.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("hides both overspending lines at $0 and next month's line when it isn't higher", () => {
+    const section = summarySection({ ...summary, cashOverspending: 0, creditOverspending: 0, nextMonthCostToBeMe: null });
+    const labels = lines(section).map((line) => line?.replace(/-?\$[\d,.]+$/, ""));
+    expect(labels).toEqual(["Carried Over", "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]);
+  });
+
+  it.each([
+    ["desktop", true, true],
+    ["phone", false, false],
+  ])("starts expanded only on desktop (%s)", (_size, matches, open) => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches }) as never;
+    expect(summarySection(summary).open).toBe(open);
+    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 768px)");
+  });
+});
