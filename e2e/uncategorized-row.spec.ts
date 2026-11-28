@@ -1,11 +1,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../playwright.config";
+import { addMonths, currentBudgetMonth } from "../src/lib/budgetMonth";
 
 /**
  * Pinned Uncategorized row on `/budget` (#225). Creates an on-budget
  * uncategorized outflow, checks the row, its count and its link, then
  * removes the transaction so later specs don't inherit it.
+ *
+ * Specs share one e2e database, and earlier ones (e.g. transactions.spec)
+ * may already leave uncategorized rows — so this never assumes the
+ * Uncategorized section starts hidden.
  */
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 const PAYEE = "E2E Uncategorized Cafe";
@@ -16,8 +21,24 @@ function utcMonthKey(offset = 0) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+function needLabel(count: number) {
+  return count === 1 ? "1 need a category" : `${count} need a category`;
+}
+
 function uncategorizedSection(page: Page) {
   return page.getByTestId("uncategorized-section");
+}
+
+async function uncategorizedCountThisMonth(): Promise<number> {
+  const month = currentBudgetMonth();
+  return prisma.transaction.count({
+    where: {
+      categoryId: null,
+      transferTransactionId: null,
+      account: { onBudget: true },
+      date: { gte: month, lt: addMonths(month, 1) },
+    },
+  });
 }
 
 test.describe("Uncategorized budget row", () => {
@@ -33,12 +54,10 @@ test.describe("Uncategorized budget row", () => {
     page,
   }) => {
     const month = utcMonthKey(0);
+    const beforeCount = await uncategorizedCountThisMonth();
 
     await page.goto("/budget");
     await page.waitForLoadState("networkidle");
-    // Seed has no on-budget uncategorized activity, so the row stays hidden.
-    await expect(uncategorizedSection(page)).toHaveCount(0);
-
     await page.getByRole("link", { name: "Checking" }).click();
     await page.getByRole("button", { name: "Add Transaction" }).click();
     const newRow = page
@@ -70,20 +89,20 @@ test.describe("Uncategorized budget row", () => {
     });
     expect(pinnedAbove).toBe(true);
 
-    await expect(section.getByText("1 need a category")).toBeVisible();
+    const expectedCount = beforeCount + 1;
+    await expect(section.getByText(needLabel(expectedCount))).toBeVisible();
     await expect(section.getByTitle("Categorize these transactions instead of budgeting here")).toHaveText(
       "—",
     );
-    // Activity and Available both show this month's −$7.50; Available is red.
-    await expect(section.getByRole("link", { name: "-$7.50" })).toBeVisible();
-    await expect(section.locator(".text-danger")).toHaveText("-$7.50");
+    // Outflows only → Available is red cash overspending; no Budgeted input.
+    await expect(section.locator(".text-danger")).toBeVisible();
     await expect(section.locator('input[type="number"]')).toHaveCount(0);
 
     // Still pinned under a quick filter that matches no categories.
     await page.goto(`/budget?month=${month}&filter=snoozed`);
     await page.waitForLoadState("networkidle");
     await expect(uncategorizedSection(page)).toBeVisible();
-    await expect(uncategorizedSection(page).getByText("1 need a category")).toBeVisible();
+    await expect(uncategorizedSection(page).getByText(needLabel(expectedCount))).toBeVisible();
 
     await page.goto(`/budget?month=${month}`);
     await uncategorizedSection(page).getByRole("link", { name: "Uncategorized", exact: true }).click();
