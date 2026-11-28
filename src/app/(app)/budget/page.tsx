@@ -81,6 +81,7 @@ export default async function BudgetPage({
     hiddenCategories,
     totals,
     readyToAssign,
+    nextMonthWarning,
     autoAssignCategories,
     autoAssignLimit,
     uncategorized,
@@ -121,6 +122,7 @@ export default async function BudgetPage({
               previousMonthName={monthLabel(addMonths(month, -1))}
               nextMonthName={monthLabel(addMonths(month, 1))}
               isPast={month.getTime() < current.getTime()}
+              nextMonthWarning={nextMonthWarning}
             />
           </div>
         </div>

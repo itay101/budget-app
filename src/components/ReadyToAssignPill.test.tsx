@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
 import type { MonthSummary } from "@/lib/monthSummary";
-import type { ReadyToAssignBreakdown } from "@/lib/readyToAssign";
+import type { NextMonthWarning, ReadyToAssignBreakdown } from "@/lib/readyToAssign";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -79,6 +79,7 @@ const transferAvailable = jest.fn((_formData: FormData) => Promise.resolve());
 function render(
   value: ReadyToAssignBreakdown,
   isPast = false,
+  warning: NextMonthWarning | null = null,
   monthSummary: MonthSummary = summary(),
 ) {
   container = document.createElement("div");
@@ -92,11 +93,12 @@ function render(
         currency="USD"
         month="2026-11"
         monthName="November 2026"
-        previousMonthName="October 2026"
         nextMonthName="December 2026"
+        previousMonthName="October 2026"
         isPast={isPast}
         categoryOptions={categoryOptions}
         transferAvailable={transferAvailable}
+        nextMonthWarning={warning}
       />,
     ),
   );
@@ -160,11 +162,58 @@ describe("ReadyToAssignPill", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("stays open when Escape comes from a popover opened over it (#226)", () => {
+    openDrawer(render(breakdown({})));
+    // Move Money's popover portals to document.body and closes itself on Escape.
+    const popover = document.createElement("div");
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", "Move money for Utilities");
+    const input = document.createElement("input");
+    popover.appendChild(input);
+    document.body.appendChild(popover);
+    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector('[aria-labelledby="ready-to-assign-title"]')).not.toBeNull();
+    popover.remove();
+  });
+
+  it("shows a red dot on the pill and a callout in the drawer for the Next-Month Warning", () => {
+    const warning: NextMonthWarning = {
+      nextMonthReadyToAssign: -150_000,
+      cashOverspending: 200_000,
+      categories: [
+        { id: "power", name: "Power", overspending: 200_000 },
+        { id: null, name: "Uncategorized", overspending: 5_000 },
+      ],
+      moreCount: 2,
+    };
+    const pill = render(breakdown({ total: 50_000, state: "positive" }), false, warning);
+    expect(pill.getAttribute("title")).toBe("Next month will start negative");
+    expect(pill.querySelector('[aria-hidden="true"]')).not.toBeNull();
+
+    const drawer = openDrawer(pill);
+    const callout = drawer.querySelector('[aria-label="Next-month Ready to Assign warning"]')!;
+    expect(callout.textContent).toContain("December 2026 will start at -$150.00");
+    expect(callout.textContent).toContain("$200.00 of cash overspending in November 2026");
+    expect(callout.textContent).toContain("Move money from other categories to cover it");
+    expect(callout.textContent).toContain("Power");
+    expect(callout.textContent).toContain("+2 more");
+    const uncategorized = callout.querySelector('a[href*="category=__uncategorized__"]');
+    expect(uncategorized?.textContent).toContain("Uncategorized");
+  });
+
+  it("hides the warning chrome when there is none", () => {
+    const pill = render(breakdown({ total: 50_000, state: "positive" }));
+    expect(pill.getAttribute("title")).toBeNull();
+    const drawer = openDrawer(pill);
+    expect(drawer.querySelector('[aria-label="Next-month Ready to Assign warning"]')).toBeNull();
+  });
+
   it("shows the Month summary lines below the Breakdown, hiding $0 overspending", () => {
     const drawer = openDrawer(
       render(
         breakdown({ total: 15_000, state: "positive" }),
         false,
+        null,
         summary({
           carriedOver: 100_000,
           assigned: 50_000,
@@ -199,6 +248,7 @@ describe("ReadyToAssignPill", () => {
       render(
         breakdown({}),
         false,
+        null,
         summary({ costToBeMe: 80_000, nextMonthCostToBeMe: null, creditOverspending: 15_000 }),
       ),
     );

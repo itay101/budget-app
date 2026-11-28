@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export type PopoverAlign = "left" | "right";
 
@@ -34,12 +34,40 @@ export interface UsePopoverOptions {
   onDismiss?: () => void;
 }
 
+/** Gap between the trigger and the panel, and the panel and the viewport edge. */
+const GAP = 4;
+const EDGE = 8;
+
+/**
+ * Where a panel of `width` × `height` goes for a trigger at `rect`: below
+ * it when it fits, else above it when that fits, else as low as keeps the
+ * whole panel on screen. Horizontally it aligns to the trigger's `align`
+ * edge, kept clear of the viewport edges. `height` is 0 before the panel
+ * has rendered, which places it below.
+ */
+export function popoverPosition(
+  rect: { top: number; bottom: number; left: number; right: number },
+  viewport: { width: number; height: number },
+  width: number,
+  height: number,
+  align: PopoverAlign,
+): PopoverPosition {
+  const rawLeft = align === "right" ? rect.right - width : rect.left;
+  const left = Math.min(Math.max(EDGE, rawLeft), viewport.width - width - EDGE);
+  const below = rect.bottom + GAP;
+  const above = rect.top - GAP - height;
+  if (below + height <= viewport.height - EDGE) return { top: below, left };
+  if (above >= EDGE) return { top: above, left };
+  return { top: Math.max(EDGE, viewport.height - EDGE - height), left };
+}
+
 /**
  * Shared trigger/panel positioning for the app's popovers and dropdown
  * menus (the "+ Add" popovers, the budget switcher, the date-range
  * filter, the move-money popover, and TransactionsTable's row "more
  * actions" menu): owns the open state, the trigger/panel ref pair, the
- * `getBoundingClientRect` position math (kept in sync on scroll/resize),
+ * `getBoundingClientRect` position math (kept in sync on scroll/resize,
+ * and flipped above the trigger when the panel doesn't fit below),
  * and the outside-click/Escape-to-dismiss listeners.
  *
  * Callers render the trigger themselves (attaching `triggerRef` and
@@ -66,17 +94,34 @@ export function usePopover({ width, align = "left", onDismiss }: UsePopoverOptio
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
 
+  // The panel's height is only known once it has rendered, so placing it
+  // runs again right after it mounts (see the layout effect below).
+  function place() {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const next = popoverPosition(
+      rect,
+      { width: window.innerWidth, height: window.innerHeight },
+      width,
+      panelRef.current?.offsetHeight ?? 0,
+      align,
+    );
+    setPosition((prev) => (prev && prev.top === next.top && prev.left === next.left ? prev : next));
+  }
+  const placeRef = useRef(place);
+  useLayoutEffect(() => {
+    placeRef.current = place;
+  });
+  const panelShown = open && position !== null;
+  useLayoutEffect(() => {
+    if (panelShown) placeRef.current();
+  }, [panelShown]);
+
   useEffect(() => {
     if (!open) return;
 
     function updatePosition() {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const rawLeft = align === "right" ? rect.right - width : rect.left;
-      setPosition({
-        top: rect.bottom + 4,
-        left: Math.min(Math.max(8, rawLeft), window.innerWidth - width - 8),
-      });
+      placeRef.current();
     }
     updatePosition();
 
