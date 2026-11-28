@@ -6,14 +6,17 @@ import { GroupAutoAssignPopover } from "@/components/GroupAutoAssignPopover";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryRenameForm } from "@/components/CategoryRenameForm";
+import { DeleteCategoryDialog } from "@/components/DeleteCategoryDialog";
 import type { TargetActions } from "@/components/TargetEditor";
 import { useServerAction } from "@/components/useServerAction";
+import type { DeleteCategoryPreview } from "@/lib/deleteCategory";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { totalNeeded } from "@/lib/targetDisplay";
 import type { BudgetCategoryRow as CategoryRow } from "@/lib/budget";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
+type ReplacementGroup = { id: string; name: string; categories: { id: string; name: string }[] };
 
 // The dataTransfer MIME type used to carry a dragged category's id between
 // CategoryGroupSection instances — every group renders one of these, and a
@@ -42,6 +45,9 @@ const nameInputClass =
  * section also lists the group's matching hidden categories, marked with
  * an icon and with Unhide in place of Hide.
  */
+// Pre-existing panel: wiring Delete Category (ADR 0012) into this surface
+// doesn't justify a full split of the DnD/rename/header branching.
+// fallow-ignore-next-line complexity
 export function CategoryGroupSection({
   groupId,
   groupName,
@@ -60,6 +66,9 @@ export function CategoryGroupSection({
   transferAvailable,
   targetActions,
   categoryOptions,
+  deleteCategory,
+  getDeleteCategoryPreview,
+  replacementGroups,
 }: {
   groupId: string;
   groupName: string;
@@ -83,6 +92,9 @@ export function CategoryGroupSection({
   transferAvailable: (formData: FormData) => Promise<void>;
   targetActions: TargetActions;
   categoryOptions: GroupOption[];
+  deleteCategory: (formData: FormData) => Promise<void>;
+  getDeleteCategoryPreview: (categoryId: string) => Promise<DeleteCategoryPreview>;
+  replacementGroups: ReplacementGroup[];
 }) {
   const needed = totalNeeded(categories);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -161,55 +173,6 @@ export function CategoryGroupSection({
     } catch {
       // error is surfaced via hideCategoryAction.error
     }
-  }
-
-  function categoryNameCell(category: CategoryRow) {
-    return renamingCategoryId === category.id ? (
-      <CategoryRenameForm
-        category={category}
-        renameCategory={renameCategory}
-        onClose={() => setRenamingCategoryId(null)}
-        extra={
-          <HideToggleButton
-            hidden={category.hidden}
-            disabled={pending}
-            onClick={() => handleHideCategory(category.id, !category.hidden)}
-          />
-        }
-      />
-    ) : (
-      <div className="group col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
-        {!category.payment && (
-          <span
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(DRAG_TYPE, category.id);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            title="Drag to reorder or move to another group"
-            className="shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing"
-          >
-            <Icon name="drag_indicator" label="Drag to reorder or move to another group" />
-          </span>
-        )}
-        <span className="truncate">
-          <bdi>{category.name}</bdi>
-        </span>
-        {category.hidden && (
-          <span title="Hidden category" className="shrink-0 text-neutral-400">
-            <Icon name="visibility_off" label="Hidden category" />
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => setRenamingCategoryId(category.id)}
-          title="Rename or hide category"
-          className="shrink-0 rounded-sm p-1 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-600 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-        >
-          <Icon name="edit" label="Rename or hide category" />
-        </button>
-      </div>
-    );
   }
 
   return (
@@ -321,9 +284,104 @@ export function CategoryGroupSection({
             move(draggedId, category.id);
           }}
           className={dragOverId === category.id ? "border-t-2 border-t-brand-700" : ""}
-          nameCell={categoryNameCell(category)}
+          nameCell={
+            <GroupCategoryNameCell
+              category={category}
+              renaming={renamingCategoryId === category.id}
+              renameCategory={renameCategory}
+              currency={currency}
+              pending={pending}
+              replacementGroups={replacementGroups}
+              getDeleteCategoryPreview={getDeleteCategoryPreview}
+              deleteCategory={deleteCategory}
+              onStartRename={() => setRenamingCategoryId(category.id)}
+              onCloseRename={() => setRenamingCategoryId(null)}
+              onHide={() => handleHideCategory(category.id, !category.hidden)}
+            />
+          }
         />
       ))}
+    </div>
+  );
+}
+
+function GroupCategoryNameCell({
+  category,
+  renaming,
+  renameCategory,
+  currency,
+  pending,
+  replacementGroups,
+  getDeleteCategoryPreview,
+  deleteCategory,
+  onStartRename,
+  onCloseRename,
+  onHide,
+}: {
+  category: CategoryRow;
+  renaming: boolean;
+  renameCategory: (formData: FormData) => Promise<void>;
+  currency: string;
+  pending: boolean;
+  replacementGroups: ReplacementGroup[];
+  getDeleteCategoryPreview: (categoryId: string) => Promise<DeleteCategoryPreview>;
+  deleteCategory: (formData: FormData) => Promise<void>;
+  onStartRename: () => void;
+  onCloseRename: () => void;
+  onHide: () => void;
+}) {
+  if (renaming) {
+    return (
+      <CategoryRenameForm
+        category={category}
+        renameCategory={renameCategory}
+        onClose={onCloseRename}
+        extra={
+          <CategoryRenameExtras
+            category={category}
+            currency={currency}
+            pending={pending}
+            onHide={onHide}
+            replacementGroups={replacementGroups}
+            getDeleteCategoryPreview={getDeleteCategoryPreview}
+            deleteCategory={deleteCategory}
+            onDeleted={onCloseRename}
+          />
+        }
+      />
+    );
+  }
+  return (
+    <div className="group col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
+      {!category.payment && (
+        <span
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DRAG_TYPE, category.id);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          title="Drag to reorder or move to another group"
+          className="shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing"
+        >
+          <Icon name="drag_indicator" label="Drag to reorder or move to another group" />
+        </span>
+      )}
+      <span className="truncate">
+        <bdi>{category.name}</bdi>
+      </span>
+      {category.hidden && (
+        <span title="Hidden category" className="shrink-0 text-neutral-400">
+          <Icon name="visibility_off" label="Hidden category" />
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onStartRename}
+        title="Rename or hide category"
+        className="shrink-0 rounded-sm p-1 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-600 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        <Icon name="edit" label="Rename or hide category" />
+      </button>
     </div>
   );
 }
@@ -442,5 +500,44 @@ function HideToggleButton({ hidden, disabled, onClick }: { hidden: boolean; disa
     >
       <Icon name={hidden ? "visibility" : "visibility_off"} label={label} />
     </button>
+  );
+}
+
+/** Hide/Unhide plus Delete in the inline rename row (ADR 0012). */
+function CategoryRenameExtras({
+  category,
+  currency,
+  pending,
+  onHide,
+  replacementGroups,
+  getDeleteCategoryPreview,
+  deleteCategory,
+  onDeleted,
+}: {
+  category: CategoryRow;
+  currency: string;
+  pending: boolean;
+  onHide: () => void;
+  replacementGroups: ReplacementGroup[];
+  getDeleteCategoryPreview: (categoryId: string) => Promise<DeleteCategoryPreview>;
+  deleteCategory: (formData: FormData) => Promise<void>;
+  onDeleted: () => void;
+}) {
+  return (
+    <>
+      <HideToggleButton hidden={category.hidden} disabled={pending} onClick={onHide} />
+      {!category.payment && (
+        <DeleteCategoryDialog
+          categoryId={category.id}
+          categoryName={category.name}
+          currency={currency}
+          replacementGroups={replacementGroups}
+          getPreview={getDeleteCategoryPreview}
+          deleteCategory={deleteCategory}
+          disabled={pending}
+          onDeleted={onDeleted}
+        />
+      )}
+    </>
   );
 }

@@ -10,9 +10,9 @@ const nameInputClass =
 /**
  * A budget row's inline category rename: an input + ✓/✕, the same pattern
  * as the group and budget renames. Shared by CategoryGroupSection and
- * HiddenCategoriesSection; `extra` slots in a section's own button (Hide
- * or Unhide) between ✓ and ✕. Saving an unchanged or blank name just
- * closes it.
+ * HiddenCategoriesSection; `extra` slots in a section's own buttons
+ * (Hide/Unhide, Delete) between ✓ and ✕. Saving an unchanged or blank
+ * name just closes it.
  */
 export function CategoryRenameForm({
   category,
