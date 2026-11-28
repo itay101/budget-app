@@ -1,7 +1,7 @@
 import { deleteCategory } from "@/app/(app)/budget/actions";
 import { prisma } from "@/lib/prisma";
 import { requireCategoryAccess } from "@/lib/authorization";
-import { DELETE_CATEGORY_NEEDS_REPLACEMENT } from "@/lib/categoryMerge";
+import { DELETE_CATEGORY_CHANGED, DELETE_CATEGORY_NEEDS_REPLACEMENT } from "@/lib/categoryMerge";
 import { PAYMENT_CATEGORY_DELETE } from "@/lib/paymentCategories";
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
@@ -20,7 +20,7 @@ jest.mock("@/lib/budget", () => ({
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     category: { findUniqueOrThrow: jest.fn(), delete: jest.fn() },
-    transaction: { findMany: jest.fn(), updateMany: jest.fn() },
+    transaction: { findMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
     categoryMonth: { findMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
     categoryTarget: { findMany: jest.fn() },
     categoryTargetSnooze: { findMany: jest.fn() },
@@ -76,6 +76,7 @@ beforeEach(() => {
     hidden: true,
   } as never);
   transactions.mockResolvedValue([]);
+  jest.mocked(prisma.transaction.count).mockResolvedValue(0);
   categoryMonths.mockResolvedValue([]);
   jest.mocked(prisma.categoryTarget.findMany).mockResolvedValue([]);
   jest.mocked(prisma.categoryTargetSnooze.findMany).mockResolvedValue([]);
@@ -168,7 +169,7 @@ describe("deleteCategory with a replacement", () => {
     await deleteCategory(form("old", "rent"));
 
     expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
-      where: { categoryId: "old" },
+      where: { id: { in: ["t-1", "t-2"] } },
       data: { categoryId: "rent" },
     });
     // May: both have a row, so $50 + $30 = $80 on the replacement's row.
@@ -200,8 +201,24 @@ describe("deleteCategory with a replacement", () => {
   it("accepts a Payment Category as the replacement", async () => {
     await deleteCategory(form("old", "card"));
     expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
-      where: { categoryId: "old" },
+      where: { id: { in: ["t-1", "t-2"] } },
       data: { categoryId: "card" },
     });
+  });
+
+  it("leaves the replacement's own target alone", async () => {
+    await deleteCategory(form("old", "rent"));
+    for (const [args] of jest.mocked(prisma.categoryTarget.findMany).mock.calls) {
+      expect(args).toMatchObject({ where: { categoryId: "old" } });
+    }
+    for (const [args] of jest.mocked(prisma.categoryTargetSnooze.findMany).mock.calls) {
+      expect(args).toMatchObject({ where: { categoryId: "old" } });
+    }
+  });
+
+  it("refuses, rolling back, when a transaction was added during the delete", async () => {
+    jest.mocked(prisma.transaction.count).mockResolvedValue(1);
+    await expect(deleteCategory(form("old", "rent"))).rejects.toThrow(DELETE_CATEGORY_CHANGED);
+    expect(prisma.category.delete).not.toHaveBeenCalled();
   });
 });
