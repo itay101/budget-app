@@ -77,7 +77,9 @@ export interface ReadyToAssignInput {
   month: Date;
   /** The current Budget Month: from here on, later assignments count. */
   current: Date;
-  /** On-budget Inflow: Ready to Assign income by month, through `month`. */
+  /** On-budget Inflow: Ready to Assign income by month. May run past
+   * `month` (the Next-Month Warning reads one month further, #226); only
+   * `month` and earlier are read here. */
   incomeByMonth: ByMonth;
   /** Every ordinary category's assignments by month, through `month`. */
   assignedByMonth: MonthlyTotals;
