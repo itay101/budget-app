@@ -4,12 +4,15 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryRenameForm } from "@/components/CategoryRenameForm";
+import { DeleteCategoryDialog } from "@/components/DeleteCategoryDialog";
 import type { TargetActions } from "@/components/TargetEditor";
 import { useServerAction } from "@/components/useServerAction";
+import type { DeleteCategoryPreview } from "@/lib/deleteCategory";
 import type { BudgetCategoryRow as Row } from "@/lib/budget";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
+type ReplacementGroup = { id: string; name: string; categories: { id: string; name: string }[] };
 
 type HiddenCategoryRow = Row & {
   // The real category group this category belongs to — hiding doesn't
@@ -40,6 +43,9 @@ export function HiddenCategoriesSection({
   transferAvailable,
   targetActions,
   categoryOptions,
+  deleteCategory,
+  getDeleteCategoryPreview,
+  replacementGroups,
 }: {
   categories: HiddenCategoryRow[];
   month: string;
@@ -50,6 +56,9 @@ export function HiddenCategoriesSection({
   transferAvailable: (formData: FormData) => Promise<void>;
   targetActions: TargetActions;
   categoryOptions: GroupOption[];
+  deleteCategory: (formData: FormData) => Promise<void>;
+  getDeleteCategoryPreview: (categoryId: string) => Promise<DeleteCategoryPreview>;
+  replacementGroups: ReplacementGroup[];
 }) {
   const [renamingCategoryId, setRenamingCategoryId] = useState<string | null>(
     null,
@@ -68,6 +77,20 @@ export function HiddenCategoriesSection({
         category={category}
         renameCategory={renameCategory}
         onClose={() => setRenamingCategoryId(null)}
+        extra={
+          !category.payment ? (
+            <DeleteCategoryDialog
+              categoryId={category.id}
+              categoryName={category.name}
+              currency={currency}
+              replacementGroups={replacementGroups}
+              getPreview={getDeleteCategoryPreview}
+              deleteCategory={deleteCategory}
+              disabled={unhideAction.pending}
+              onDeleted={() => setRenamingCategoryId(null)}
+            />
+          ) : undefined
+        }
       />
     ) : (
       <div className="col-span-2 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:col-span-1">

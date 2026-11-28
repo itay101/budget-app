@@ -25,10 +25,13 @@ import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
 import { UncategorizedSection } from "@/components/UncategorizedSection";
 import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
+import { buildDeleteReplacementGroups } from "@/lib/deleteCategory";
 import {
   createCategory,
   createCategoryGroup,
+  deleteCategory,
   deleteCategoryGroup,
+  getDeleteCategoryPreview,
   moveCategory,
   removeTarget,
   renameCategory,
@@ -91,6 +94,10 @@ export default async function BudgetPage({
   const filter = parseQuickFilter(params.filter);
   const allRows = [...groups.flatMap((group) => group.categories), ...hiddenCategories];
   const table = budgetTable(filter, groups, hiddenCategories, month);
+  const replacementGroups = buildDeleteReplacementGroups(
+    categoryOptions,
+    hiddenCategories.map((c) => ({ id: c.id, name: c.name })),
+  );
 
   return (
     <div className="space-y-300">
@@ -171,6 +178,9 @@ export default async function BudgetPage({
               transferAvailable={transferAvailable}
               targetActions={targetActions}
               categoryOptions={categoryOptions}
+              deleteCategory={deleteCategory}
+              getDeleteCategoryPreview={getDeleteCategoryPreview}
+              replacementGroups={replacementGroups}
               categories={group.categories}
             />
           ))}
@@ -189,6 +199,9 @@ export default async function BudgetPage({
               transferAvailable={transferAvailable}
               targetActions={targetActions}
               categoryOptions={categoryOptions}
+              deleteCategory={deleteCategory}
+              getDeleteCategoryPreview={getDeleteCategoryPreview}
+              replacementGroups={replacementGroups}
               categories={table.hiddenSection}
             />
           )}
