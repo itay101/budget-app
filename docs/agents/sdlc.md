@@ -13,7 +13,7 @@ GitHub Issues is the system of record for intents, specs and plans (see `docs/ag
 | 1. Plan | `/grill-me`, `/grill-with-docs` | **Intent** issue (`.github/ISSUE_TEMPLATE/intent.yml`), `needs-triage` | `/triage`: accept to design, `needs-info`, or `wontfix` |
 | 2. Design | `/wayfinder` (bigger than one session), `/prototype`, `/research`, `/domain-modeling` | **Spec** issue from `/to-spec`, `ready-for-agent`; ADRs and `CONTEXT.md` terms for decisions made | User confirms the spec's test seams; an ADR merges with it if a decision is locked in |
 | 3. Build | Plan mode, then `/to-tickets`; `/implement` (one ticket) or `/implement-spec` (a ticket graph); `/tdd` | **Plan**: tickets with blocking edges, or for a single ticket a `## Plan` in the PR body (Files that change / Order of work / Risks / Proof). Commits on a descriptive branch | User approves the plan before code. If the build diverges, update the plan in the same push |
-| 4. Test | `npm run verify` throughout; `verifier` subagent at the end; `/diagnosing-bugs` for failures | Tests in the diff; verifier report in the PR | Done means verify passes and the verifier's criteria are checked, with output pasted as evidence |
+| 4. Test | Push and read the GitHub Actions `Tests` workflow (agents do not run tests locally); `verifier` subagent at the end; `/diagnosing-bugs` for failures | Tests in the diff; CI check summaries + verifier report in the PR | Done means CI is green and the verifier's criteria are checked, with check output pasted as evidence |
 | 5. Deploy | `/code-review` against `REVIEW.md`; Vercel preview (see `CLAUDE.md`) | PR with review findings; preview URL | A human approves and merges. Production is only reached by merging to `main` |
 | 6. Maintain | `/triage` (incoming bugs), `/diagnosing-bugs`, `/improve-codebase-architecture`, `/retro` | Bug issue, or a new **Intent** that re-enters stage 1; `CLAUDE.md`/hook/`REVIEW.md` updates from `/retro` | User decides: fix now, schedule, or dismiss |
 
@@ -23,7 +23,7 @@ Small, well-understood changes can skip stages 1–2 and start from a `ready-for
 
 Skills advise; hooks enforce. `.claude/settings.json` runs:
 
-- `.claude/hooks/guard-bash.mjs`: denies force-pushes, pushes to `main`, history-destroying git commands, Prisma reset/deploy against `DATABASE_URL`, and Vercel production deploys. The agent may act up to the production gate and never past it.
+- `.claude/hooks/guard-bash.mjs`: denies force-pushes, pushes to `main`, history-destroying git commands, Prisma reset/deploy against `DATABASE_URL`, Vercel production deploys, and local test runs (`npm test` / `verify` / `jest` / `playwright test` — CI only). The agent may act up to the production gate and never past it.
 - `.claude/hooks/guard-paths.mjs`: denies edits to committed migrations and `.env` files; asks before an existing `e2e/*.spec.ts` changes.
 - `.claude/hooks/lint-changed.mjs`: lints each edited file right after the edit.
 

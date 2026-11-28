@@ -2,12 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(npm run verify)",
       "Bash(npm run lint)",
       "Bash(npm run typecheck)",
-      "Bash(npm test)",
-      "Bash(npm test *)",
-      "Bash(npx jest *)",
       "Bash(npx fallow *)",
       "Bash(git status)",
       "Bash(git status *)",

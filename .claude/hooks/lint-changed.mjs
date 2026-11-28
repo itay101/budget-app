@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // PostToolUse hook (Edit/Write/MultiEdit): lints just the file that was
 // changed, so a lint error surfaces on the edit that caused it instead of
-// at commit time or in CI. Kept to one file to stay fast; the full
-// `npm run verify` is the agent's job before calling work done. Exit 2
+// at commit time or in CI. Kept to one file to stay fast; the Tests CI
+// workflow is the full gate (agents do not run tests locally). Exit 2
 // hands ESLint's output back to Claude to fix. See docs/agents/sdlc.md.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
