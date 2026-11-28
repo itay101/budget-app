@@ -103,6 +103,10 @@ model CategoryGroup {
 
 enum CategoryGroupSystemKind {
   INFLOW
+  // Present in the shared preview DB from the credit-card payments work
+  // (ADR 0010). Listed here so Prisma can deserialize those rows even
+  // though this branch does not implement Payment Categories yet.
+  CREDIT_CARD_PAYMENTS
 }
 
 enum CategorySystemKind {
