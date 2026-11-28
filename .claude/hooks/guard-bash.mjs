@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // PreToolUse hook (Bash): blocks commands an agent must never run on its
-// own - history rewrites, pushes to main, and anything that touches a
-// real database or production deploy. Adapted from mattpocock's
-// git-guardrails-claude-code skill, minus its blanket `git push` block:
-// pushing a feature branch and opening a PR is the normal workflow here
-// (see CLAUDE.md). Each rule names the route to approval, since a block
-// with no way forward just gets retried. See docs/agents/sdlc.md.
+// own - history rewrites, pushes to main, anything that touches a real
+// database or production deploy, and local test suite runs (CI only).
+// Adapted from mattpocock's git-guardrails-claude-code skill, minus its
+// blanket `git push` block: pushing a feature branch and opening a PR is
+// the normal workflow here (see CLAUDE.md). Each rule names the route to
+// approval, since a block with no way forward just gets retried. See
+// docs/agents/sdlc.md.
 import { readFileSync } from "node:fs";
 
 const RULES = [
@@ -18,6 +19,12 @@ const RULES = [
   [/\bprisma\s+migrate\s+(reset|deploy)\b/, "this runs against whatever DATABASE_URL points at; use `npm run db:e2e:reset` for the e2e database, and leave deploys to Vercel's build"],
   [/\bprisma\s+db\s+push\b[^;&|]*--(force-reset|accept-data-loss)\b/, "this can drop data; generate a migration with `npm run prisma:migrate` instead"],
   [/\bvercel\b[^;&|]*(\s--prod\b|\spromote\b)/, "production deploys come from merging to main; the user authorizes those, not the agent"],
+  // Lint and typecheck may still run locally; tests and anything that
+  // wraps them (verify, jest, playwright) only run in CI. See CLAUDE.md.
+  [/\bnpm\s+run\s+verify\b/, "tests run only in CI; push and read the Tests workflow / PR checks for evidence"],
+  [/\bnpm\s+(run\s+)?test(:e2e)?\b/, "tests run only in CI; push and read the Tests workflow / PR checks for evidence"],
+  [/\bnpx\s+jest\b|\bjest\b/, "tests run only in CI; push and read the Tests workflow / PR checks for evidence"],
+  [/\bnpx\s+playwright\s+test\b|\bplaywright\s+test\b/, "tests run only in CI; push and read the Tests workflow / PR checks for evidence"],
 ];
 
 // Heredoc bodies and quoted strings are data (a commit message that

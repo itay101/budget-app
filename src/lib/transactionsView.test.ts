@@ -48,7 +48,7 @@ describe("loadTransactionsView", () => {
     });
   });
 
-  it("scopes to the account and includes only payee/category, no account select", async () => {
+  it("scopes to the account and includes payee/category plus the transfer twin", async () => {
     await loadTransactionsView({
       budgetId: "budget-1",
       accountId: "account-1",
@@ -57,7 +57,13 @@ describe("loadTransactionsView", () => {
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: { payee: true, category: true },
+        include: expect.objectContaining({
+          payee: true,
+          category: true,
+          transferTransaction: {
+            select: { account: { select: { name: true } } },
+          },
+        }),
       }),
     );
   });
@@ -86,11 +92,14 @@ describe("loadTransactionsView", () => {
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: {
+        include: expect.objectContaining({
           payee: true,
           category: true,
-          account: { select: { name: true } },
-        },
+          account: { select: { name: true, onBudget: true } },
+          transferTransaction: {
+            select: { account: { select: { name: true } } },
+          },
+        }),
       }),
     );
   });
@@ -112,9 +121,21 @@ describe("loadTransactionsView", () => {
     });
   });
 
-  it("returns the transactions and totalCount from the underlying queries", async () => {
-    const transactions = [{ id: "t1" }] as never;
-    mockFindMany.mockResolvedValue(transactions);
+  it("maps transfer rows to a Transfer: payee label and returns totalCount", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "t1",
+        date: new Date("2026-11-15T00:00:00.000Z"),
+        payee: null,
+        categoryId: null,
+        memo: null,
+        amount: -5_000,
+        cleared: "UNCLEARED",
+        transferTransactionId: "t2",
+        transferTransaction: { account: { name: "Savings" } },
+        account: { name: "Checking" },
+      },
+    ] as never);
     mockCount.mockResolvedValue(42);
 
     const result = await loadTransactionsView({
@@ -122,6 +143,14 @@ describe("loadTransactionsView", () => {
       filters: noFilters,
     });
 
-    expect(result).toEqual({ transactions, totalCount: 42 });
+    expect(result.totalCount).toBe(42);
+    expect(result.transactions[0]).toEqual(
+      expect.objectContaining({
+        id: "t1",
+        payee: { name: "Transfer: Savings" },
+        transferTransactionId: "t2",
+        transferOtherAccountName: "Savings",
+      }),
+    );
   });
 });

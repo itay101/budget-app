@@ -1,23 +1,28 @@
 # Project notes for Claude
 
-## Preview links after pushing
+## After every push to a PR branch
 
-After every `git push` to a remote branch in this repo, surface the Vercel
-preview deployment link back in the chat (not just in the PR/commit) so the
-user can verify the change from Claude Code directly, without needing to
-open GitHub.
+Two standing duties — do both every time, not only when asked:
 
-- The link shows up as a `Vercel` commit status / PR check
-  (`https://vercel.com/...` inspector URL, and a `...vercel.app` preview
-  URL) shortly after the push — it starts "pending" while building, then
-  flips to "success" once ready.
-- If a PR is open and subscribed via `subscribe_pr_activity`, the preview
-  URL will also arrive as a `vercel[bot]` PR comment event; when it does,
-  pull the `previewUrl`/`Preview` link out of it and post it in the chat
-  reply rather than only mentioning that CI passed.
-- If no PR event arrives yet, check the commit/PR status directly
-  (`pull_request_read` → `get_status`, or the repo's commit statuses) to
-  find the Vercel deployment URL and share it once it's ready.
+1. **Monitor CI.** Subscribe to the PR and to CI on the head branch
+   (`subscribe_github_pr`, `subscribe_github_ci`). Stay subscribed until
+   checks finish. On failure, diagnose and fix; on success, paste the
+   check summary as evidence. Do not end the turn after a push as if the
+   work were done while checks are still pending.
+2. **Send the Vercel preview link in chat** once the deployment is ready
+   (not only in the PR). Post the `…vercel.app` URL in the conversation
+   so the user can open it without hunting GitHub.
+
+How the preview shows up:
+
+- As a `Vercel` commit status / PR check (`https://vercel.com/...`
+  inspector URL, and a `…vercel.app` preview URL) — pending while
+  building, then success once ready.
+- As a `vercel[bot]` PR comment when subscribed; pull the
+  `previewUrl`/`Preview` link and post it in chat.
+- If neither has landed yet, poll the commit/PR status
+  (`pull_request_read` → `get_status`, or commit statuses) and share the
+  preview URL the moment it flips to ready.
 
 ## Vercel toolbar comments
 
@@ -85,6 +90,18 @@ When a chain of commits adds tests for the same change, put the test
 commit last, after the code it exercises — not interleaved with or ahead
 of it.
 
+## Tests run only in CI
+
+Agents do not run the test suite locally. That covers `npm test`,
+`npm run test:e2e`, `npm run verify`, `jest`, and `playwright test`.
+Push the branch and treat the GitHub Actions `Tests` workflow (and any
+other required PR checks) as the run: paste check summaries as evidence.
+Lint and typecheck may still run locally (`npm run lint`,
+`npm run typecheck`); the per-edit lint hook stays.
+
+`guard-bash.mjs` denies the local test commands. Read its reason and
+follow the route it names — do not rephrase the command around it.
+
 ## How work flows
 
 Ideas, specs, plans and reviews follow `docs/agents/sdlc.md`, which maps
@@ -92,7 +109,7 @@ each stage to its skill and its gate. Plan before code: start
 non-trivial work in plan mode and get the plan approved before editing,
 unless the user already said to go ahead.
 
-Work is done when `npm run verify` passes (paste its summary as
+Work is done when the PR's CI checks are green (paste their summaries as
 evidence), new logic in `src/lib/` has tests, and the `verifier`
 subagent's report is clean. A hook can deny a command or edit: read its
 reason and take the route it names, don't rephrase the command around it.

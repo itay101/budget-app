@@ -1,11 +1,18 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
+import { transferPayeeName } from "@/lib/transfers";
 import {
   transactionFiltersWhere,
   type TransactionFilters,
 } from "@/lib/transactionFilters";
 import type { TransactionInput } from "@/components/TransactionsTable";
+
+const transferInclude = {
+  transferTransaction: {
+    select: { account: { select: { name: true } } },
+  },
+} as const;
 
 /**
  * The query seam shared by accounts/[id]/page.tsx and accounts/all/page.tsx
@@ -32,15 +39,15 @@ export async function loadTransactionsView({
 
   if (accountId) {
     const baseWhere: Prisma.TransactionWhereInput = { accountId };
-    const [transactions, totalCount] = await Promise.all([
+    const [rows, totalCount] = await Promise.all([
       prisma.transaction.findMany({
         where: { ...baseWhere, ...filterWhere },
         orderBy: { date: "desc" },
-        include: { payee: true, category: true },
+        include: { payee: true, category: true, ...transferInclude },
       }),
       prisma.transaction.count({ where: baseWhere }),
     ]);
-    return { transactions, totalCount };
+    return { transactions: rows.map(toTransactionInput), totalCount };
   }
 
   // Starting-balance transactions (see createAccount) only make sense in
@@ -50,19 +57,51 @@ export async function loadTransactionsView({
   // unfiltered total below. The Uncategorized row's count uses the same
   // where (allAccountsTransactionWhere) so "N need a category" matches.
   const baseWhere = allAccountsTransactionWhere(budgetId);
-  const [transactions, totalCount] = await Promise.all([
+  const [rows, totalCount] = await Promise.all([
     prisma.transaction.findMany({
       where: { ...baseWhere, ...filterWhere },
       orderBy: { date: "desc" },
       include: {
         payee: true,
         category: true,
-        account: { select: { name: true } },
+        account: { select: { name: true, onBudget: true } },
+        ...transferInclude,
       },
     }),
     prisma.transaction.count({ where: baseWhere }),
   ]);
-  return { transactions, totalCount };
+  return { transactions: rows.map(toTransactionInput), totalCount };
+}
+
+function toTransactionInput(t: {
+  id: string;
+  date: Date;
+  payee: { name: string } | null;
+  categoryId: string | null;
+  memo: string | null;
+  amount: number;
+  cleared: TransactionInput["cleared"];
+  transferTransactionId: string | null;
+  transferTransaction: { account: { name: string } } | null;
+  account?: { name: string; onBudget?: boolean };
+}): TransactionInput {
+  const transferOther =
+    t.transferTransaction?.account.name ?? null;
+  return {
+    id: t.id,
+    date: t.date,
+    // ADR 0007: payeeId is null on Transfers; the UI label comes from the link.
+    payee: transferOther
+      ? { name: transferPayeeName(transferOther) }
+      : t.payee,
+    categoryId: t.categoryId,
+    memo: t.memo,
+    amount: t.amount,
+    cleared: t.cleared,
+    transferTransactionId: t.transferTransactionId,
+    transferOtherAccountName: transferOther,
+    account: t.account,
+  };
 }
 
 /**

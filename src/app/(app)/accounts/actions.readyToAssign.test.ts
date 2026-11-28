@@ -27,7 +27,7 @@ jest.mock("./ledger", () => ({
 // both `prisma` and the transaction's `tx`.
 jest.mock("@/lib/prisma", () => ({
   prisma: {
-    account: { create: jest.fn() },
+    account: { create: jest.fn(), findUniqueOrThrow: jest.fn(), findFirst: jest.fn() },
     transaction: { create: jest.fn(), update: jest.fn(), findUniqueOrThrow: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
@@ -50,6 +50,8 @@ beforeEach(() => {
   jest.mocked(getCurrentUser).mockResolvedValue({ id: "user-1" } as never);
   jest.mocked(readyToAssignCategoryId).mockResolvedValue("category-rta");
   jest.mocked(prisma.account.create).mockResolvedValue({ id: "account-1" } as never);
+  jest.mocked(prisma.account.findUniqueOrThrow).mockResolvedValue({ onBudget: true } as never);
+  jest.mocked(prisma.account.findFirst).mockResolvedValue(null);
   transactionCreate.mockImplementation((({ data }: { data: object }) =>
     Promise.resolve({ id: "transaction-1", ...data })) as never);
 });
@@ -97,7 +99,8 @@ describe("transaction category checks", () => {
       payeeId: null,
       categoryId: "category-old",
       memo: null,
-      account: { budgetId: "budget-1" },
+      transferTransactionId: null,
+      account: { budgetId: "budget-1", onBudget: true },
     } as never);
     jest.mocked(requireBudgetAccess).mockResolvedValue({ user: { id: "user-1" } } as never);
 

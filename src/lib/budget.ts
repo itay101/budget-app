@@ -494,6 +494,9 @@ async function loadReadyToAssignTotals(budgetId: string, categoryIds: string[], 
       WHERE a."budgetId" = ${budgetId}
         AND a."onBudget" = true
         AND (t."categoryId" IS NULL OR c."systemKind" = 'READY_TO_ASSIGN')
+        -- On↔on Transfers have null categoryId but must not count as
+        -- Uncategorized activity (ADR 0007 / #223).
+        AND t."transferTransactionId" IS NULL
         AND t."date" < ${`${formatBudgetMonth(nextMonth)}-01`}::timestamp
       GROUP BY 1, 2
     `,
