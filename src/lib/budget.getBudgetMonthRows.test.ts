@@ -931,3 +931,95 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
     expect(result.totals.overspending).toBe(0);
   });
 });
+
+describe("getBudgetMonthRows' Month Summary (#227)", () => {
+  const category = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    name: id,
+    hidden: false,
+    paymentForAccountId: null,
+    months: [],
+    transactions: [],
+    targets: [],
+    targetSnoozes: [],
+    ...overrides,
+  });
+
+  it("sums every category, hidden ones and Payment Categories, plus Uncategorized", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "group-1",
+        name: "Everyday Expenses",
+        systemKind: null,
+        categories: [
+          category("groceries", { months: [{ budgeted: 40_000 }], transactions: [{ amount: -100_000 }] }),
+          category("old", { hidden: true }),
+        ],
+      },
+      {
+        id: "cc",
+        name: "Credit Card Payments",
+        systemKind: "CREDIT_CARD_PAYMENTS",
+        categories: [category("pay-visa", { paymentForAccountId: "visa" })],
+      },
+    ] as never);
+    mockAssignments.mockResolvedValue([
+      // The hidden category keeps $15 from January.
+      { categoryId: "old", month: new Date(Date.UTC(2026, 0, 1)), budgeted: 15_000 },
+      { categoryId: "groceries", month, budgeted: 40_000 },
+    ] as never);
+    mockActivityByMonth.mockResolvedValue([
+      { categoryId: "groceries", accountId: "visa", accountType: "CREDIT_CARD", month: "2026-03", amount: BigInt(-100_000) },
+    ]);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "income", month: "2026-01", amount: BigInt(200_000), accountType: "", accountId: "" },
+      // $5 uncategorized cash inflow in February carries over; $8 cash spent in March.
+      { kind: "uncategorized", month: "2026-02", amount: BigInt(5_000), accountType: "CHECKING", accountId: "checking" },
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(-8_000), accountType: "CHECKING", accountId: "checking" },
+    ]);
+
+    const { monthSummary, totals } = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(monthSummary).toEqual({
+      carriedOver: 15_000 + 5_000,
+      assigned: 40_000,
+      // Groceries −100, Visa's funded +40, Uncategorized −8.
+      activity: -100_000 + 40_000 - 8_000,
+      available: 20_000 + 40_000 - 68_000,
+      cashOverspending: 3_000,
+      creditOverspending: 60_000,
+      underfunded: totals.underfunded,
+      costToBeMe: totals.costToBeMe,
+      nextMonthCostToBeMe: null,
+    });
+    expect(totals.underfunded).toBe(3_000);
+  });
+
+  it("shows next month's Cost to Be Me when a target starting then makes it higher", async () => {
+    const target = (amount: number, startMonth: Date) => ({
+      kind: "SET_ASIDE",
+      cadence: "MONTHLY",
+      amount,
+      weekday: null,
+      dueDay: null,
+      dueDate: null,
+      startMonth,
+    });
+    mockFindMany.mockResolvedValue([
+      {
+        id: "group-1",
+        name: "Bills",
+        systemKind: null,
+        categories: [
+          category("rent", { targets: [target(100_000, month)] }),
+          category("gym", { targets: [target(30_000, nextMonth)] }),
+        ],
+      },
+    ] as never);
+
+    const { monthSummary } = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(monthSummary.costToBeMe).toBe(100_000);
+    expect(monthSummary.nextMonthCostToBeMe).toBe(130_000);
+  });
+});

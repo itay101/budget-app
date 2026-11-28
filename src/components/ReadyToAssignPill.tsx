@@ -18,6 +18,7 @@ import {
   type ReadyToAssignState,
 } from "@/lib/readyToAssign";
 import { UNCATEGORIZED } from "@/lib/transactionFilters";
+import type { MonthSummary } from "@/lib/monthSummary";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -92,10 +93,10 @@ function BreakdownLine({
  * (ADR 0009). An earlier month shows its own figure, so it has no
  * "Assigned in future months" line.
  *
- * Below the Breakdown, the Next-Month Warning (#226) callout appears when
- * next month would start negative; Assign money moves money from Ready to
- * Assign into a category (#217, #136). The Month summary (#181) isn't
- * part of this yet.
+ * Below the Breakdown sits the collapsible Month summary (#181, #227),
+ * then the Next-Month Warning (#226) callout when next month would start
+ * negative; Assign money moves money from Ready to Assign into a category
+ * (#217, #136).
  */
 export function ReadyToAssignPill({
   breakdown,
@@ -108,6 +109,7 @@ export function ReadyToAssignPill({
   categoryOptions,
   transferAvailable,
   nextMonthWarning: warning,
+  summary,
 }: {
   breakdown: ReadyToAssignBreakdown;
   currency: string;
@@ -126,6 +128,8 @@ export function ReadyToAssignPill({
   isPast: boolean;
   /** Next-Month Warning (#226), or null when hidden. */
   nextMonthWarning: NextMonthWarning | null;
+  /** The viewed month's Month Summary (#227). */
+  summary: MonthSummary;
 }) {
   const [open, setOpen] = useState(false);
   const [lastRun, setLastRun] = useState<AutoAssignDone | null>(null);
@@ -181,6 +185,7 @@ export function ReadyToAssignPill({
             categoryOptions={categoryOptions}
             transferAvailable={transferAvailable}
             warning={warning}
+            summary={summary}
             onAutoAssignDone={(done) => {
               close();
               setLastRun(done);
@@ -201,7 +206,8 @@ export function ReadyToAssignPill({
   );
 }
 
-/** Drawer shell: figure, Breakdown, optional Next-Month Warning, Assign money. */
+/** Drawer shell: figure, Breakdown, Month summary, optional Next-Month
+ * Warning, Assign money. */
 function ReadyToAssignDrawer({
   closeRef,
   onClose,
@@ -216,6 +222,7 @@ function ReadyToAssignDrawer({
   categoryOptions,
   transferAvailable,
   warning,
+  summary,
   onAutoAssignDone,
 }: {
   closeRef: Ref<HTMLButtonElement>;
@@ -231,6 +238,7 @@ function ReadyToAssignDrawer({
   categoryOptions: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
   warning: NextMonthWarning | null;
+  summary: MonthSummary;
   onAutoAssignDone: (done: AutoAssignDone) => void;
 }) {
   const autoAssign = useAutoAssign();
@@ -314,6 +322,8 @@ function ReadyToAssignDrawer({
           </div>
         </dl>
 
+        <MonthSummarySection summary={summary} currency={currency} />
+
         {warning && (
           <NextMonthWarningCallout
             warning={warning}
@@ -349,6 +359,102 @@ function ReadyToAssignDrawer({
         />
       </div>
     </div>
+  );
+}
+
+/** The drawer's desktop layout starts at Tailwind's `md`. */
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+/** Expanded in the desktop panel, collapsed in the phone bottom sheet
+ * (#227). The drawer only renders on the client, after a click. */
+function startsExpanded(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(DESKTOP_QUERY).matches
+    : true;
+}
+
+/** One Month summary line. A table row, not a <dl> entry: the drawer's
+ * only description list is the Breakdown. */
+function SummaryLine({
+  label,
+  amount,
+  currency,
+  className = "text-neutral-800",
+  total = false,
+}: {
+  label: string;
+  amount: number;
+  currency: string;
+  className?: string;
+  total?: boolean;
+}) {
+  const border = total ? "border-t border-neutral-200 font-semibold" : "";
+  return (
+    <tr className={border}>
+      <th scope="row" className={`py-1 text-start text-body ${total ? "text-neutral-800" : "font-normal text-neutral-600"}`}>
+        {label}
+      </th>
+      <td className={`whitespace-nowrap py-1 text-end text-body tabular-nums ${className}`}>
+        <Amount milliunits={amount} currency={currency} />
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * The Month summary (#181, #227): Carried Over + Assigned + Activity =
+ * Available across every category, hidden ones, Payment Categories and
+ * Uncategorized included, then the month's overspending and target totals.
+ * The overspending lines are hidden at $0; next month's Cost to Be Me only
+ * shows when it's higher.
+ */
+function MonthSummarySection({ summary, currency }: { summary: MonthSummary; currency: string }) {
+  const [open, setOpen] = useState(startsExpanded);
+  return (
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      aria-label="Month summary"
+      className="mt-300"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium uppercase tracking-wide text-neutral-600 [&::-webkit-details-marker]:hidden">
+        Month summary
+        <Icon name={open ? "expand_less" : "expand_more"} />
+      </summary>
+      <table className="mt-1 w-full">
+        <tbody>
+          <SummaryLine label="Carried Over" amount={summary.carriedOver} currency={currency} />
+          <SummaryLine label="Assigned" amount={summary.assigned} currency={currency} />
+          <SummaryLine label="Activity" amount={summary.activity} currency={currency} />
+          <SummaryLine label="Available" amount={summary.available} currency={currency} total />
+          {summary.cashOverspending !== 0 && (
+            <SummaryLine
+              label="Cash overspending"
+              amount={summary.cashOverspending}
+              currency={currency}
+              className="text-target-overspent-fg"
+            />
+          )}
+          {summary.creditOverspending !== 0 && (
+            <SummaryLine
+              label="Credit Overspending"
+              amount={summary.creditOverspending}
+              currency={currency}
+              className="text-target-credit-fg"
+            />
+          )}
+          <SummaryLine label="Underfunded" amount={summary.underfunded} currency={currency} />
+          <SummaryLine label="Cost to Be Me" amount={summary.costToBeMe} currency={currency} />
+          {summary.nextMonthCostToBeMe !== null && (
+            <SummaryLine
+              label="Next month's Cost to Be Me"
+              amount={summary.nextMonthCostToBeMe}
+              currency={currency}
+            />
+          )}
+        </tbody>
+      </table>
+    </details>
   );
 }
 

@@ -51,6 +51,7 @@ import {
 import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters";
 import { allAccountsTransactionWhere } from "@/lib/transactionsView";
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
+import { monthSummaryFor, nextMonthCostToBeMe, type MonthSummary } from "@/lib/monthSummary";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -423,6 +424,9 @@ export type BudgetMonthRows = {
   /** Pinned at the top of the budget table. Null when the month has no
    * uncategorized transactions and Available is zero (#225). */
   uncategorized: UncategorizedRow | null;
+  /** The drawer's Month Summary (#227): every category, hidden ones and
+   * Payment Categories included, plus Uncategorized. */
+  monthSummary: MonthSummary;
 };
 
 /** Works out a row's Target state from its stored target rows, whether this month is snoozed, and its
@@ -849,12 +853,12 @@ export async function getBudgetMonthRows(
   // together), under the sentinel key, with nothing assigned.
   // `UNCATEGORIZED` is not a category id.
   const uncategorizedActivity = activityByMonth.get(UNCATEGORIZED) ?? new Map<string, number>();
-  const uncategorizedAvailable = balanceFor(
+  const { carriedIn: uncategorizedCarriedIn, available: uncategorizedAvailable } = balanceFor(
     UNCATEGORIZED,
     new Map(),
     new Map([[UNCATEGORIZED, uncategorizedActivity]]),
     month,
-  ).available;
+  );
   const uncategorizedOverspend = overspendFor(derived.get(UNCATEGORIZED)?.get(monthKey), uncategorizedAvailable);
   const uncategorized: UncategorizedRow | null = showUncategorizedRow(uncategorizedCount, uncategorizedAvailable)
     ? {
@@ -894,6 +898,30 @@ export async function getBudgetMonthRows(
     isPast,
   });
 
+  // Counts Uncategorized even when its row is hidden: a hidden row's
+  // figures are all 0 anyway.
+  const allRows = [...visibleRows, ...hiddenCategories];
+  const monthSummary = monthSummaryFor({
+    rows: allRows,
+    uncategorized: {
+      carriedIn: uncategorizedCarriedIn,
+      activity: uncategorizedActivity.get(monthKey) ?? 0,
+      available: uncategorizedAvailable,
+      cashOverspending: uncategorizedOverspend.cash,
+      creditOverspending: uncategorizedOverspend.credit,
+    },
+    nextMonthCostToBeMe: nextMonthCostToBeMe(
+      groups.flatMap((group) =>
+        group.categories.map((category) => ({
+          targets: category.targets,
+          available: rowsById.get(category.id)!.available,
+          assignedByMonth: assignedByMonth.get(category.id),
+        })),
+      ),
+      nextMonth,
+    ),
+  });
+
   return {
     groups: visibleGroups,
     categoryOptions,
@@ -914,6 +942,7 @@ export async function getBudgetMonthRows(
     readyToAssign,
     uncategorized,
     nextMonthWarning: warning,
+    monthSummary,
   };
 }
 
