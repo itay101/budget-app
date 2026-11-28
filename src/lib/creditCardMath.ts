@@ -37,7 +37,8 @@ export function isExcludedCardStartingBalance(row: {
 
 export interface SplitPart {
   id: string;
-  /** Positive weight. Zero-weight parts are absent from the input. */
+  /** Positive integer weight (milliunits). Zero-weight parts are absent
+   * from the input. */
   weight: number;
 }
 
@@ -63,13 +64,19 @@ export function splitLargestRemainder(
 
   const units = Math.floor(total / unit);
   const residue = total - units * unit;
+  // Exact integer shares: units × weight can pass 2^53 for large amounts,
+  // so the division runs in BigInt. Every remainder shares the denominator
+  // `weight`, so they compare as integers too.
+  const bigUnits = BigInt(units);
+  const bigWeight = BigInt(weight);
   const raw = parts.map((part, index) => {
-    const exact = (units * part.weight) / weight;
-    const whole = Math.floor(exact);
-    return { id: part.id, index, whole, remainder: exact - whole };
+    const scaled = bigUnits * BigInt(part.weight);
+    return { id: part.id, index, whole: Number(scaled / bigWeight), remainder: scaled % bigWeight };
   });
   let left = units - raw.reduce((sum, part) => sum + part.whole, 0);
-  const order = [...raw].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  const order = [...raw].sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+  );
   for (const part of order) {
     if (left <= 0) break;
     part.whole += 1;
@@ -77,7 +84,7 @@ export function splitLargestRemainder(
   }
   const amounts = new Map(raw.map((part) => [part.id, part.whole * unit]));
   if (residue > 0) {
-    const first = order[0];
+    const first = parts[0];
     amounts.set(first.id, (amounts.get(first.id) ?? 0) + residue);
   }
   return parts.map((part) => ({ id: part.id, amount: amounts.get(part.id) ?? 0 }));
