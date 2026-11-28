@@ -578,6 +578,38 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
     expect(result.groups[1].categories[0]).toMatchObject({ activity: 0, available: 0 });
   });
 
+  it("leaves Credit Overspending out of the Next-Month Warning (#226)", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 40_000 }] as never);
+    mockActivityByMonth.mockResolvedValue([
+      { categoryId: "groceries", accountId: "visa", accountType: "CREDIT_CARD", month: "2026-03", amount: BigInt(-500_000) },
+    ]);
+    mockReadyToAssignRows.mockResolvedValue([{ kind: "income", month: "2026-03", amount: BigInt(100_000), accountType: "" }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    // $460 of uncovered card spending is Credit Overspending, so next month is untouched.
+    expect(result.groups[0].categories[0]).toMatchObject({ creditOverspending: 460_000, overspending: 0 });
+    expect(result.readyToAssign.total).toBe(60_000);
+    expect(result.nextMonthWarning).toBeNull();
+  });
+
+  it("keeps next month's uncategorized rows out of this month's figures (#226)", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockUncategorizedCount.mockResolvedValue(0);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "income", month: "2026-03", amount: BigInt(10_000), accountType: "" },
+      // The wider bound reads next month for its income; this row must not count yet.
+      { kind: "uncategorized", month: "2026-04", amount: BigInt(-90_000), accountId: "", accountType: "" },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.uncategorized).toBeNull();
+    expect(result.totals.overspending).toBe(0);
+    expect(result.nextMonthWarning).toBeNull();
+  });
+
   it("lowers Payment Category activity by an on-budget transfer into the card", async () => {
     mockFindMany.mockResolvedValue(groups as never);
     mockAssignments.mockResolvedValue([{ categoryId: "groceries", month, budgeted: 100_000 }] as never);
