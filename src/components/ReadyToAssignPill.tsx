@@ -140,7 +140,7 @@ export function ReadyToAssignPill({
     closeRef.current?.focus();
     const trigger = triggerRef.current;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !fromNestedDialog(e.target)) setOpen(false);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -504,6 +504,16 @@ function AssignButton({ pending, disabled }: { pending: boolean; disabled: boole
       </button>
     </div>
   );
+}
+
+/**
+ * Whether a key event came from a popover opened over the drawer (Move
+ * Money from the warning callout, #226). Those portal to `document.body`
+ * and close themselves on Escape, so the drawer stays open.
+ */
+function fromNestedDialog(target: EventTarget | null): boolean {
+  const dialog = target instanceof Element ? target.closest('[role="dialog"]') : null;
+  return dialog !== null && dialog.getAttribute("aria-labelledby") !== "ready-to-assign-title";
 }
 
 /** Toolbar pill button, with an optional Next-Month Warning red dot (#226). */
