@@ -582,8 +582,11 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     const text = sql.join("?");
     expect(text).toContain('a."budgetId" = ?');
     expect(text).toContain('a."onBudget" = true');
-    expect(text).toContain(`t."categoryId" IS NULL OR c."systemKind" = 'READY_TO_ASSIGN'`);
-    expect(text).toContain('t."transferTransactionId" IS NULL');
+    // On↔on Transfers and negative card Starting Balances stay out (ADR 0007 / ADR 0010).
+    expect(text).toContain(
+      `(t."categoryId" IS NULL AND t."transferTransactionId" IS NULL) OR c."systemKind" = 'READY_TO_ASSIGN'`,
+    );
+    expect(text).toContain(`p."name" = 'Starting Balance'`);
     expect(values).toEqual(["budget-1", "2026-04-01"]);
     expect(mockAssignedLater).toHaveBeenCalledWith({
       where: { categoryId: { in: ["rent"] }, month: { gte: nextMonth } },
