@@ -10,6 +10,9 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn(),
       aggregate: jest.fn(),
     },
+    transaction: {
+      count: jest.fn(),
+    },
     $queryRaw: jest.fn(),
   },
 }));
@@ -17,6 +20,7 @@ jest.mock("@/lib/prisma", () => ({
 const mockFindMany = jest.mocked(prisma.categoryGroup.findMany);
 const mockAssignments = jest.mocked(prisma.categoryMonth.findMany);
 const mockAssignedLater = jest.mocked(prisma.categoryMonth.aggregate);
+const mockUncategorizedCount = jest.mocked(prisma.transaction.count);
 // Two raw queries run: the categories' per-month activity, and Ready to
 // Assign's on-budget income and Uncategorized totals (its SQL selects a
 // "kind" column). $queryRaw hands each call to its own stub.
@@ -37,6 +41,7 @@ beforeEach(() => {
   mockAssignedLater.mockResolvedValue({ _sum: { budgeted: null } } as never);
   mockActivityByMonth.mockResolvedValue([]);
   mockReadyToAssignRows.mockResolvedValue([]);
+  mockUncategorizedCount.mockResolvedValue(0);
   jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) =>
     sql.join("").includes('"kind"')
       ? mockReadyToAssignRows(sql, ...values)
@@ -509,6 +514,60 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
       assignedFuture: 8_000,
       total: 35_000,
       state: "positive",
+    });
+  });
+});
+
+describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
+  it("hides the row when there are no uncategorized transactions and Available is zero", async () => {
+    mockFindMany.mockResolvedValue([]);
+    const { uncategorized } = await getBudgetMonthRows("budget-1", month, current);
+    expect(uncategorized).toBeNull();
+    expect(mockUncategorizedCount).toHaveBeenCalledWith({
+      where: {
+        categoryId: null,
+        transferTransactionId: null,
+        account: { budgetId: "budget-1", onBudget: true },
+        date: { gte: month, lt: nextMonth },
+      },
+    });
+  });
+
+  it("returns this month's activity, count, and Available when transactions need a category", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "uncategorized", month: "2026-03", amount: BigInt(-25_000) },
+    ]);
+    mockUncategorizedCount.mockResolvedValue(3);
+
+    const { uncategorized, totals } = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(uncategorized).toEqual({
+      activity: -25_000,
+      available: -25_000,
+      carriedIn: 0,
+      overspending: 25_000,
+      transactionCount: 3,
+    });
+    // Cash overspending on the row counts toward the plan's Underfunded total.
+    expect(totals.overspending).toBe(25_000);
+  });
+
+  it("keeps the row when a positive Available carries in with no transactions this month", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockReadyToAssignRows.mockResolvedValue([
+      { kind: "uncategorized", month: "2026-02", amount: BigInt(40_000) },
+    ]);
+    mockUncategorizedCount.mockResolvedValue(0);
+
+    const { uncategorized } = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(uncategorized).toEqual({
+      activity: 0,
+      available: 40_000,
+      carriedIn: 40_000,
+      overspending: 0,
+      transactionCount: 0,
     });
   });
 });

@@ -37,6 +37,11 @@ import {
   parseBudgetMonth,
   type BudgetMonthRange,
 } from "@/lib/budgetMonth";
+import { UNCATEGORIZED } from "@/lib/transactionFilters";
+import {
+  shouldShowUncategorizedRow,
+  type UncategorizedRow,
+} from "@/lib/uncategorized";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -379,6 +384,8 @@ export type BudgetMonthRows = {
   /** The most an Auto-Assign run may add: Ready to Assign, or in an earlier
    * month the lowest figure from it through the current month (#163). */
   autoAssignLimit: number;
+  /** The pinned Uncategorized row (#225), or null when it should stay hidden. */
+  uncategorized: UncategorizedRow | null;
 };
 
 /** Works out a row's Target state from its stored target rows, whether this month is snoozed, and its
@@ -450,10 +457,6 @@ async function loadMonthlyTotals(categoryIds: string[], nextMonth: Date) {
   return { assignedByMonth, activityByMonth };
 }
 
-/** The key Uncategorized activity goes under in the Ready to Assign math.
- * Not a category id, so it can never collide with one. */
-const UNCATEGORIZED = "__uncategorized__";
-
 /**
  * What Ready to Assign needs beyond the categories' own monthly totals
  * (ADR 0008, ADR 0009), in two queries:
@@ -465,7 +468,8 @@ const UNCATEGORIZED = "__uncategorized__";
  * - the total assigned in any month from `nextMonth` on.
  *
  * Dates are bound as timestamp literals for the reason loadMonthlyTotals
- * gives.
+ * gives. `UNCATEGORIZED` (`transactionFilters.ts`) is the activity key so
+ * it can never collide with a real category id.
  */
 async function loadReadyToAssignTotals(budgetId: string, categoryIds: string[], nextMonth: Date) {
   const [onBudget, later] = await Promise.all([
@@ -552,10 +556,21 @@ export async function getBudgetMonthRows(
   // the month itself.
   const isPast = month.getTime() < current.getTime();
   const totalsBound = isPast ? startOfNextMonth(current) : nextMonth;
-  const [{ assignedByMonth, activityByMonth }, readyToAssignTotals] = await Promise.all([
-    loadMonthlyTotals(categoryIds, totalsBound),
-    loadReadyToAssignTotals(budgetId, categoryIds, totalsBound),
-  ]);
+  const [{ assignedByMonth, activityByMonth }, readyToAssignTotals, uncategorizedTransactionCount] =
+    await Promise.all([
+      loadMonthlyTotals(categoryIds, totalsBound),
+      loadReadyToAssignTotals(budgetId, categoryIds, totalsBound),
+      // Viewed-month count for the "N need a category" nudge (#225).
+      // Transfers stay out (ADR 0007); off-budget never counts (ADR 0008).
+      prisma.transaction.count({
+        where: {
+          categoryId: null,
+          transferTransactionId: null,
+          account: { budgetId, onBudget: true },
+          date: { gte: month, lt: nextMonth },
+        },
+      }),
+    ]);
 
   function categoryRow(category: (typeof groups)[number]["categories"][number]): BudgetCategoryRow {
     const row = rowFor(
@@ -652,14 +667,43 @@ export async function getBudgetMonthRows(
     autoAssignLimit = Math.min(autoAssignLimit, readyToAssignIn(m).total);
   }
 
+  // Uncategorized rolls like any category with Budgeted always 0 (#225).
+  const monthKey = formatBudgetMonth(month);
+  const uncategorizedBalance = balanceFor(
+    UNCATEGORIZED,
+    new Map(),
+    new Map([[UNCATEGORIZED, readyToAssignTotals.uncategorizedByMonth]]),
+    month,
+  );
+  const uncategorizedActivity = readyToAssignTotals.uncategorizedByMonth.get(monthKey) ?? 0;
+  const uncategorizedFigures: UncategorizedRow = {
+    activity: uncategorizedActivity,
+    available: uncategorizedBalance.available,
+    carriedIn: uncategorizedBalance.carriedIn,
+    overspending: Math.max(0, -uncategorizedBalance.available),
+    transactionCount: uncategorizedTransactionCount,
+  };
+  const uncategorized = shouldShowUncategorizedRow(uncategorizedFigures)
+    ? uncategorizedFigures
+    : null;
+
+  // Plan totals include Uncategorized overspending whether or not the row
+  // is visible (when Available is 0 and there are no txns, overspending is 0).
+  const planRows = [
+    ...visibleRows,
+    ...hiddenCategories,
+    { target: null, need: null, available: uncategorizedFigures.available },
+  ];
+
   return {
     groups: visibleGroups,
     categoryOptions,
     hiddenCategories,
-    totals: planTotals([...visibleRows, ...hiddenCategories]),
+    totals: planTotals(planRows),
     autoAssignCategories,
     autoAssignLimit,
     readyToAssign,
+    uncategorized,
   };
 }
 
