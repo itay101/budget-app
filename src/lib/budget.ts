@@ -20,6 +20,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { accessibleBudgetWhere } from "@/lib/authorization";
 import { auditedUpdate, diffFields, recordAuditEntry } from "@/lib/audit";
 import { seedCategoryGroups } from "@/lib/defaultCategories";
+import { deleteSummary, type CategoryDeleteInfo } from "@/lib/categoryMerge";
 import { FALLBACK_TEMPLATE_ID, getBudgetTemplate } from "@/lib/budgetTemplates";
 import { seedSystemCategories } from "@/lib/systemCategories";
 import {
@@ -1049,4 +1050,42 @@ export async function requireNavigableMonth(budgetId: string, input: string): Pr
     throw new Error("month is outside this budget's range");
   }
   return month;
+}
+
+/**
+ * What the Delete Category dialog (ADR 0012) shows for each category in
+ * the budget: its transaction count, which decides whether a replacement
+ * is required, and what returns to Ready to Assign otherwise. Covers every
+ * month, future ones included, since a delete removes them all. Only a
+ * hint for the dialog: deleteCategory counts the transactions again.
+ */
+export async function getCategoryDeleteInfo(budgetId: string): Promise<Record<string, CategoryDeleteInfo>> {
+  // Only regular categories can be deleted: not Inflow: Ready to Assign,
+  // not a Payment Category, so neither system group is read.
+  const inBudget = { categoryGroup: { budgetId, systemKind: null }, paymentForAccountId: null };
+  const [categories, counts, assignments] = await Promise.all([
+    prisma.category.findMany({ where: inBudget, select: { id: true } }),
+    prisma.transaction.groupBy({
+      by: ["categoryId"],
+      where: { category: inBudget },
+      _count: { _all: true },
+    }),
+    prisma.categoryMonth.findMany({
+      where: { category: inBudget, budgeted: { not: 0 } },
+      select: { categoryId: true, budgeted: true },
+    }),
+  ]);
+  const countById = new Map(counts.map((row) => [row.categoryId, row._count._all]));
+  const assignedById = new Map<string, { budgeted: number }[]>();
+  for (const row of assignments) {
+    assignedById.set(row.categoryId, [...(assignedById.get(row.categoryId) ?? []), row]);
+  }
+  const info: Record<string, CategoryDeleteInfo> = {};
+  for (const { id } of categories) {
+    info[id] = {
+      transactionCount: countById.get(id) ?? 0,
+      ...deleteSummary(assignedById.get(id) ?? []),
+    };
+  }
+  return info;
 }
