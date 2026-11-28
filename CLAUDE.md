@@ -85,6 +85,18 @@ When a chain of commits adds tests for the same change, put the test
 commit last, after the code it exercises — not interleaved with or ahead
 of it.
 
+## Tests run only in CI
+
+Agents do not run the test suite locally. That covers `npm test`,
+`npm run test:e2e`, `npm run verify`, `jest`, and `playwright test`.
+Push the branch and treat the GitHub Actions `Tests` workflow (and any
+other required PR checks) as the run: paste check summaries as evidence.
+Lint and typecheck may still run locally (`npm run lint`,
+`npm run typecheck`); the per-edit lint hook stays.
+
+`guard-bash.mjs` denies the local test commands. Read its reason and
+follow the route it names — do not rephrase the command around it.
+
 ## How work flows
 
 Ideas, specs, plans and reviews follow `docs/agents/sdlc.md`, which maps
@@ -92,7 +104,7 @@ each stage to its skill and its gate. Plan before code: start
 non-trivial work in plan mode and get the plan approved before editing,
 unless the user already said to go ahead.
 
-Work is done when `npm run verify` passes (paste its summary as
+Work is done when the PR's CI checks are green (paste their summaries as
 evidence), new logic in `src/lib/` has tests, and the `verifier`
 subagent's report is clean. A hook can deny a command or edit: read its
 reason and take the route it names, don't rephrase the command around it.
