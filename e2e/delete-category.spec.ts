@@ -2,20 +2,38 @@ import { test, expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../playwright.config";
 import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
+import { currentBudgetMonth } from "../src/lib/budgetMonth";
 
 /**
- * Hard-delete a category (ADR 0012, #241): with no transactions, assigned
- * money returns to Ready to Assign; with transactions, a replacement is
- * required. Uses unique category names on the seeded budget; afterEach
- * removes any leftovers so later specs aren't poisoned.
+ * Hard-delete a category (ADR 0012, #241). Runs on its own disposable
+ * budget (DKK) so seeded My Budget / Checking / Groceries stay untouched
+ * for later specs. Option labels use bidi isolates, so replacements are
+ * selected by value, not `{ label }`.
  */
 
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-const CATEGORY_NAMES = ["E2E Delete RTA Return", "E2E Delete Merge Source"] as const;
+const BUDGET_NAME = "E2E Delete Category";
+const CURRENCY = "DKK";
+const SOURCE = "E2E Delete Source";
+const REPLACEMENT = "E2E Delete Replacement";
+/** Same name as `CURRENT_BUDGET_COOKIE` in src/lib/budget.ts — keep literal
+ * here so this file doesn't import Next.js server modules into Playwright. */
+const BUDGET_COOKIE = "budgetId";
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3100";
 
 function utcMonthKey() {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+async function pointCookieAtMyBudget(page: Page) {
+  const myBudget = await prisma.budget.findFirstOrThrow({
+    where: { name: "My Budget", ownerId: E2E_TEST_USER_ID, deleted: false },
+    select: { id: true },
+  });
+  await page.context().addCookies([
+    { name: BUDGET_COOKIE, value: myBudget.id, url: BASE_URL },
+  ]);
 }
 
 function rowContaining(page: Page, name: string) {
@@ -25,15 +43,88 @@ function rowContaining(page: Page, name: string) {
     .locator("xpath=ancestor::div[contains(@class,'grid-cols-2')][1]");
 }
 
-async function addCategory(page: Page, groupLabel: string, name: string) {
-  const groupHeader = page
-    .locator("main")
-    .getByText(groupLabel, { exact: true })
-    .locator("xpath=ancestor::div[contains(@class,'bg-neutral-100')][1]");
-  await groupHeader.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "Add category" }).click();
-  await expect(rowContaining(page, name)).toBeVisible();
+async function wipeBudget() {
+  await prisma.budget.deleteMany({
+    where: { name: BUDGET_NAME, ownerId: E2E_TEST_USER_ID },
+  });
+}
+
+async function seedDisposableBudget() {
+  await wipeBudget();
+  const month = currentBudgetMonth();
+  const budget = await prisma.budget.create({
+    data: {
+      name: BUDGET_NAME,
+      currency: CURRENCY,
+      ownerId: E2E_TEST_USER_ID,
+      categoryGroups: {
+        create: [
+          {
+            name: "Inflow",
+            sortOrder: -1,
+            systemKind: "INFLOW",
+            categories: {
+              create: {
+                name: "Inflow: Ready to Assign",
+                sortOrder: 0,
+                systemKind: "READY_TO_ASSIGN",
+              },
+            },
+          },
+          {
+            name: "Everyday",
+            sortOrder: 0,
+            categories: {
+              create: [
+                { name: SOURCE, sortOrder: 0 },
+                { name: REPLACEMENT, sortOrder: 1 },
+              ],
+            },
+          },
+        ],
+      },
+      accounts: {
+        create: { name: "Checking", type: "CHECKING", onBudget: true, balance: 500_000 },
+      },
+    },
+    include: {
+      categoryGroups: { include: { categories: true } },
+      accounts: true,
+    },
+  });
+
+  const rta = budget.categoryGroups
+    .flatMap((g) => g.categories)
+    .find((c) => c.systemKind === "READY_TO_ASSIGN")!;
+  const checking = budget.accounts[0]!;
+  await prisma.transaction.create({
+    data: {
+      accountId: checking.id,
+      categoryId: rta.id,
+      date: month,
+      amount: 500_000,
+      memo: "Starting balance",
+      cleared: "RECONCILED",
+    },
+  });
+
+  const source = budget.categoryGroups
+    .flatMap((g) => g.categories)
+    .find((c) => c.name === SOURCE)!;
+  const replacement = budget.categoryGroups
+    .flatMap((g) => g.categories)
+    .find((c) => c.name === REPLACEMENT)!;
+
+  return { budget, checking, source, replacement, rta };
+}
+
+async function switchToDisposableBudget(page: Page) {
+  await page.goto(`/budget?month=${utcMonthKey()}`);
+  const switcher = page.getByRole("button", { name: / \(.+\)$/ }).first();
+  await switcher.click();
+  await page.getByRole("button", { name: BUDGET_NAME, exact: true }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${BUDGET_NAME} \\(`) })).toBeVisible();
+  await expect(rowContaining(page, SOURCE)).toBeVisible();
 }
 
 /**
@@ -53,112 +144,88 @@ async function openDeleteDialog(page: Page, name: string) {
   return dialog;
 }
 
-async function removeLeftoverFixtures() {
-  const budget = await prisma.budget.findFirst({
-    where: { name: "My Budget", ownerId: E2E_TEST_USER_ID, deleted: false },
-    select: { id: true },
-  });
-  if (!budget) return;
-
-  // The merge test's cafe purchase (and any still on a leftover category)
-  // must go, with Checking's cached balance put back — otherwise smoke /
-  // next-month-warning see a permanent -$12.00.
-  const cafeTxns = await prisma.transaction.findMany({
-    where: {
-      OR: [
-        { payee: { budgetId: budget.id, name: "E2E Delete Cafe" } },
-        {
-          category: {
-            name: { in: [...CATEGORY_NAMES] },
-            categoryGroup: { budgetId: budget.id },
-          },
-        },
-      ],
-    },
-    select: { id: true, amount: true, accountId: true },
-  });
-  for (const txn of cafeTxns) {
-    await prisma.transaction.delete({ where: { id: txn.id } });
-    await prisma.account.update({
-      where: { id: txn.accountId },
-      data: { balance: { decrement: txn.amount } },
-    });
-  }
-  await prisma.payee.deleteMany({
-    where: { budgetId: budget.id, name: "E2E Delete Cafe" },
-  });
-
-  const leftovers = await prisma.category.findMany({
-    where: {
-      name: { in: [...CATEGORY_NAMES] },
-      categoryGroup: { budgetId: budget.id },
-    },
-    select: { id: true },
-  });
-  if (leftovers.length === 0) return;
-  const ids = leftovers.map((c) => c.id);
-  await prisma.categoryMonth.deleteMany({ where: { categoryId: { in: ids } } });
-  await prisma.categoryTarget.deleteMany({ where: { categoryId: { in: ids } } });
-  await prisma.categoryTargetSnooze.deleteMany({ where: { categoryId: { in: ids } } });
-  await prisma.category.deleteMany({ where: { id: { in: ids } } });
+/** Option text is wrapped in bidi isolates; select by value instead of label. */
+async function selectReplacement(dialog: ReturnType<Page["getByRole"]>, categoryId: string) {
+  const select = dialog.getByLabel("Replacement category");
+  await expect(select.locator(`option[value="${categoryId}"]`)).toHaveCount(1);
+  await select.selectOption(categoryId);
 }
 
 test.describe("delete category", () => {
-  test.afterEach(async () => {
-    await removeLeftoverFixtures();
+  let fixture: Awaited<ReturnType<typeof seedDisposableBudget>>;
+
+  test.beforeAll(async () => {
+    fixture = await seedDisposableBudget();
+  });
+
+  test.afterEach(async ({ page }) => {
+    // Later specs share storageState's budget cookie — put them back on
+    // the seeded My Budget before this disposable one is wiped.
+    await pointCookieAtMyBudget(page);
   });
 
   test.afterAll(async () => {
-    await removeLeftoverFixtures();
+    await wipeBudget();
     await prisma.$disconnect();
   });
 
   test("assignments with no transactions return to Ready to Assign", async ({ page }) => {
-    const name = CATEGORY_NAMES[0];
-    await page.goto(`/budget?month=${utcMonthKey()}`);
-    await addCategory(page, "Immediate Obligations", name);
+    const month = currentBudgetMonth();
+    await prisma.categoryMonth.upsert({
+      where: {
+        categoryId_month: { categoryId: fixture.source.id, month },
+      },
+      create: { categoryId: fixture.source.id, month, budgeted: 40_000 },
+      update: { budgeted: 40_000 },
+    });
 
-    const row = rowContaining(page, name);
-    await row.locator('input[type="number"]').fill("40");
-    await row.getByTitle("Save").click();
-    await expect(row.getByTitle("Move money")).toContainText("40.00");
+    await switchToDisposableBudget(page);
+    await expect(rowContaining(page, SOURCE).getByTitle("Move money")).toContainText("40.00");
 
-    const dialog = await openDeleteDialog(page, name);
+    const dialog = await openDeleteDialog(page, SOURCE);
     await expect(dialog).toContainText("Ready to Assign");
     await expect(dialog.getByLabel("Replacement category")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Delete category" }).click();
 
-    await expect(page.locator("main").getByText(name, { exact: true })).toHaveCount(0);
+    await expect(page.locator("main").getByText(SOURCE, { exact: true })).toHaveCount(0);
+    await expect(rowContaining(page, REPLACEMENT)).toBeVisible();
   });
 
   test("transactions require a replacement category", async ({ page }) => {
-    const name = CATEGORY_NAMES[1];
-    await page.goto(`/budget?month=${utcMonthKey()}`);
-    await addCategory(page, "Immediate Obligations", name);
+    // Recreate the source category — the previous test deleted it.
+    const group = await prisma.categoryGroup.findFirstOrThrow({
+      where: { budgetId: fixture.budget.id, name: "Everyday" },
+    });
+    const source = await prisma.category.create({
+      data: { categoryGroupId: group.id, name: SOURCE, sortOrder: 0 },
+    });
+    fixture = { ...fixture, source };
 
-    await page.getByRole("link", { name: "Checking" }).click();
-    await expect(page.getByRole("heading", { name: "Checking" })).toBeVisible();
-    await page.getByRole("button", { name: "Add Transaction" }).click();
-    const form = page
-      .getByRole("button", { name: "Save and add another" })
-      .locator("xpath=ancestor::div[contains(@class,'bg-brand-700/5')][1]");
-    await form.getByPlaceholder("Payee").fill("E2E Delete Cafe");
-    await form.locator("select").selectOption({ label: name });
-    await form.locator('input[placeholder="0.00"][class*="text-danger"]').fill("12.00");
-    await form.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.locator('input[value="E2E Delete Cafe"]')).toBeVisible();
+    await prisma.transaction.create({
+      data: {
+        accountId: fixture.checking.id,
+        categoryId: source.id,
+        date: currentBudgetMonth(),
+        amount: -12_000,
+        memo: "E2E Delete Cafe",
+      },
+    });
+    await prisma.account.update({
+      where: { id: fixture.checking.id },
+      data: { balance: { increment: -12_000 } },
+    });
 
-    await page.goto(`/budget?month=${utcMonthKey()}`);
-    const dialog = await openDeleteDialog(page, name);
+    await switchToDisposableBudget(page);
+    const dialog = await openDeleteDialog(page, SOURCE);
     await expect(dialog).toContainText("Move 1 transaction");
     const confirm = dialog.getByRole("button", { name: "Delete category" });
     await expect(confirm).toBeDisabled();
 
-    const select = dialog.getByLabel("Replacement category");
-    await select.selectOption({ label: "Groceries" });
+    await selectReplacement(dialog, fixture.replacement.id);
+    await expect(confirm).toBeEnabled();
     await confirm.click();
 
-    await expect(page.locator("main").getByText(name, { exact: true })).toHaveCount(0);
-    await expect(page.locator("main").getByText("Groceries", { exact: true })).toBeVisible();
+    await expect(page.locator("main").getByText(SOURCE, { exact: true })).toHaveCount(0);
+    await expect(rowContaining(page, REPLACEMENT)).toBeVisible();
   });
 });
