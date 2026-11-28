@@ -6,6 +6,7 @@ import { GroupAutoAssignPopover } from "@/components/GroupAutoAssignPopover";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryRenameForm } from "@/components/CategoryRenameForm";
+import { DeleteCategoryButton } from "@/components/DeleteCategoryDialog";
 import type { TargetActions } from "@/components/TargetEditor";
 import { useServerAction } from "@/components/useServerAction";
 import { formatMilliunitsLtr } from "@/lib/money";
@@ -170,11 +171,17 @@ export function CategoryGroupSection({
         renameCategory={renameCategory}
         onClose={() => setRenamingCategoryId(null)}
         extra={
-          <HideToggleButton
-            hidden={category.hidden}
-            disabled={pending}
-            onClick={() => handleHideCategory(category.id, !category.hidden)}
-          />
+          <>
+            <HideToggleButton
+              hidden={category.hidden}
+              disabled={pending}
+              onClick={() => handleHideCategory(category.id, !category.hidden)}
+            />
+            <DeleteCategoryButton
+              category={category}
+              disabled={pending}
+            />
+          </>
         }
       />
     ) : (

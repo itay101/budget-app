@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryRenameForm } from "@/components/CategoryRenameForm";
+import { DeleteCategoryButton } from "@/components/DeleteCategoryDialog";
 import type { TargetActions } from "@/components/TargetEditor";
 import { useServerAction } from "@/components/useServerAction";
 import type { BudgetCategoryRow as Row } from "@/lib/budget";
@@ -68,6 +69,11 @@ export function HiddenCategoriesSection({
         category={category}
         renameCategory={renameCategory}
         onClose={() => setRenamingCategoryId(null)}
+        extra={
+          <DeleteCategoryButton
+            category={category}
+          />
+        }
       />
     ) : (
       <div className="col-span-2 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:col-span-1">
