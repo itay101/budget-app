@@ -9,7 +9,8 @@ import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
  * negative from cash overspending.
  *
  * The seed's Ready to Assign is already negative, so this spec adds income
- * and a large Utilities overspend for the current month, then cleans up.
+ * and a $200 Utilities overspend, then assigns away excess Ready to Assign
+ * until $50 remains (acceptance: $50 left, $200 overspent → −$150 next).
  */
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
@@ -32,15 +33,29 @@ function utcMonthKey(offset: number) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** "$1,234.56" / "-$40.00" / "−$40.00" → cents. */
+function cents(text: string): number {
+  const negative = /^[-−]/.test(text.trim());
+  const value = Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
+  return negative ? -value : value;
+}
+
 let incomeId: string;
 let overspendId: string;
 let utilitiesId: string;
 let utilitiesAssignedBefore: number;
+let rentId: string;
+let rentAssignedBefore: number;
 
 function pill(page: Page) {
   return page.getByRole("button", {
     name: /Ready to Assign|All Money Assigned|You assigned more than you have|Next month will start negative/,
   });
+}
+
+async function pillCents(page: Page): Promise<number> {
+  const amount = (await pill(page).locator("bdi").first().textContent()) ?? "";
+  return cents(amount);
 }
 
 test.describe("Next-Month Warning", () => {
@@ -52,7 +67,11 @@ test.describe("Next-Month Warning", () => {
     const utilities = await prisma.category.findFirstOrThrow({
       where: { name: "Utilities", categoryGroup: { budgetId: budget.id } },
     });
+    const rent = await prisma.category.findFirstOrThrow({
+      where: { name: "Rent/Mortgage", categoryGroup: { budgetId: budget.id } },
+    });
     utilitiesId = utilities.id;
+    rentId = rent.id;
     const month = currentMonth();
     utilitiesAssignedBefore =
       (
@@ -60,10 +79,13 @@ test.describe("Next-Month Warning", () => {
           where: { categoryId_month: { categoryId: utilitiesId, month } },
         })
       )?.budgeted ?? 0;
+    rentAssignedBefore =
+      (
+        await prisma.categoryMonth.findUnique({
+          where: { categoryId_month: { categoryId: rentId, month } },
+        })
+      )?.budgeted ?? 0;
 
-    // Leave $50 Ready to Assign after covering the seed's over-assignment:
-    // seed RTA is negative; add enough income that RTA ends at $50 with no
-    // extra assignment changes, then overspend Utilities by $200.
     const checking = await prisma.account.findFirstOrThrow({
       where: { budgetId: budget.id, name: "Checking" },
     });
@@ -71,14 +93,8 @@ test.describe("Next-Month Warning", () => {
       where: { systemKind: "READY_TO_ASSIGN", categoryGroup: { budgetId: budget.id } },
     });
 
-    // First compute how negative RTA is by reading via a large income buffer
-    // and adjusting — simpler: add $10,000 income, then we'll assert the
-    // warning relative to overspend rather than a fixed RTA.
-    // Acceptance scenario: $50 RTA + $200 overspend → −$150 next month.
-    // Seed starting balance ~$1,624.99 inflow minus assignments leaves RTA
-    // negative; add income so RTA becomes exactly $50 after we leave
-    // Utilities assigned as-is, then create $200 of Utilities spending
-    // beyond Available.
+    // Enough income that Ready to Assign flips positive after the seed's
+    // over-assignment; the test then assigns down to $50.
     const income = await prisma.transaction.create({
       data: {
         accountId: checking.id,
@@ -90,7 +106,7 @@ test.describe("Next-Month Warning", () => {
     });
     incomeId = income.id;
 
-    // Wipe Utilities available: set assigned to 0 this month and spend $200.
+    // $200 cash overspend on Utilities this month.
     await prisma.categoryMonth.upsert({
       where: { categoryId_month: { categoryId: utilitiesId, month } },
       create: { categoryId: utilitiesId, month, budgeted: 0 },
@@ -116,6 +132,11 @@ test.describe("Next-Month Warning", () => {
       where: { categoryId_month: { categoryId: utilitiesId, month } },
       data: { budgeted: utilitiesAssignedBefore },
     });
+    await prisma.categoryMonth.upsert({
+      where: { categoryId_month: { categoryId: rentId, month } },
+      create: { categoryId: rentId, month, budgeted: rentAssignedBefore },
+      update: { budgeted: rentAssignedBefore },
+    });
     await prisma.$disconnect();
   });
 
@@ -123,6 +144,22 @@ test.describe("Next-Month Warning", () => {
     page,
   }) => {
     await page.goto(`/budget?month=${utcMonthKey(0)}`);
+
+    // Leave $50 Ready to Assign so next month = $50 − $200 = −$150.
+    const leaveCents = 5_000;
+    const before = await pillCents(page);
+    expect(before).toBeGreaterThanOrEqual(leaveCents);
+    if (before > leaveCents) {
+      const assignMilli = (before - leaveCents) * 10;
+      const month = currentMonth();
+      await prisma.categoryMonth.upsert({
+        where: { categoryId_month: { categoryId: rentId, month } },
+        create: { categoryId: rentId, month, budgeted: rentAssignedBefore + assignMilli },
+        update: { budgeted: rentAssignedBefore + assignMilli },
+      });
+      await page.reload();
+      await expect.poll(() => pillCents(page)).toBe(leaveCents);
+    }
 
     const trigger = pill(page);
     await expect(trigger).toHaveAttribute("title", "Next month will start negative");
@@ -133,7 +170,7 @@ test.describe("Next-Month Warning", () => {
 
     const callout = drawer.getByRole("status", { name: "Next-month Ready to Assign warning" });
     await expect(callout).toBeVisible();
-    await expect(callout).toContainText(`${monthName(1)} will start at`);
+    await expect(callout).toContainText(`${monthName(1)} will start at -$150.00`);
     await expect(callout).toContainText("Move money from other categories to cover it");
     await expect(callout.getByRole("button", { name: /Utilities/ })).toBeVisible();
   });
