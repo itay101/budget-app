@@ -48,6 +48,11 @@ import {
 import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters";
 import { allAccountsTransactionWhere } from "@/lib/transactionsView";
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
+import {
+  costToBeMeForMonth,
+  monthSummaryFor,
+  type MonthSummary,
+} from "@/lib/monthSummary";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -418,6 +423,8 @@ export type BudgetMonthRows = {
   /** Pinned at the top of the budget table. Null when the month has no
    * uncategorized transactions and Available is zero (#225). */
   uncategorized: UncategorizedRow | null;
+  /** Month summary for the Ready to Assign drawer (#227). */
+  monthSummary: MonthSummary;
 };
 
 /** Works out a row's Target state from its stored target rows, whether this month is snoozed, and its
@@ -870,25 +877,71 @@ export async function getBudgetMonthRows(
     autoAssignLimit = Math.min(autoAssignLimit, readyToAssignIn(m).total);
   }
 
+  // Uncategorized has no Target and its Budgeted is 0, so this only adds
+  // its cash overspending to the plan-wide total (#225), never its
+  // Credit Overspending (ADR 0010). A hidden row's Available is 0, which
+  // adds nothing.
+  const totals = planTotals([
+    ...visibleRows,
+    ...hiddenCategories,
+    ...(uncategorized
+      ? [{ target: null, need: null, available: uncategorized.available, overspending: uncategorized.cashOverspending }]
+      : []),
+  ]);
+
+  // Month summary (#227): every ordinary category (hidden and Payment
+  // Categories included) plus Uncategorized when shown. Inflow: Ready to
+  // Assign is never in these groups. Next month's Cost to Be Me uses this
+  // month's Available as carried-in; ask doesn't need next month's assigned.
+  const allRows = [...visibleRows, ...hiddenCategories];
+  const nextMonthCostToBeMe = costToBeMeForMonth(
+    groups.flatMap((group) =>
+      group.categories.map((category) => ({
+        available: rowsById.get(category.id)!.available,
+        targets: category.targets,
+        assignedByMonth: assignedByMonth.get(category.id),
+      })),
+    ),
+    addMonths(month, 1),
+  );
+  const monthSummary = monthSummaryFor(
+    [
+      ...allRows.map((r) => ({
+        carriedIn: r.carriedIn,
+        assigned: r.budgeted,
+        activity: r.activity,
+        available: r.available,
+        cashOverspending: r.overspending,
+        creditOverspending: r.creditOverspending,
+      })),
+      ...(uncategorized
+        ? [
+            {
+              // Budgeted is always 0, so carried-in is Available − activity.
+              carriedIn: uncategorized.available - uncategorized.activity,
+              assigned: 0,
+              activity: uncategorized.activity,
+              available: uncategorized.available,
+              cashOverspending: uncategorized.cashOverspending,
+              creditOverspending: uncategorized.creditOverspending,
+            },
+          ]
+        : []),
+    ],
+    totals,
+    nextMonthCostToBeMe,
+  );
+
   return {
     groups: visibleGroups,
     categoryOptions,
     hiddenCategories,
-    // Uncategorized has no Target and its Budgeted is 0, so this only adds
-    // its cash overspending to the plan-wide total (#225), never its
-    // Credit Overspending (ADR 0010). A hidden row's Available is 0, which
-    // adds nothing.
-    totals: planTotals([
-      ...visibleRows,
-      ...hiddenCategories,
-      ...(uncategorized
-        ? [{ target: null, need: null, available: uncategorized.available, overspending: uncategorized.cashOverspending }]
-        : []),
-    ]),
+    totals,
     autoAssignCategories,
     autoAssignLimit,
     readyToAssign,
     uncategorized,
+    monthSummary,
   };
 }
 

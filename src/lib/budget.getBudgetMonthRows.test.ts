@@ -171,6 +171,18 @@ describe("getBudgetMonthRows", () => {
         ],
       },
     ]);
+    // Month summary (#227): Carried Over + Assigned + Activity = Available.
+    expect(result.monthSummary).toMatchObject({
+      carriedOver: 8000,
+      assigned: 5000,
+      activity: -2000,
+      available: 11000,
+      cashOverspending: 0,
+      creditOverspending: 0,
+    });
+    expect(
+      result.monthSummary.carriedOver + result.monthSummary.assigned + result.monthSummary.activity,
+    ).toBe(result.monthSummary.available);
   });
 
   it("marks a group with zero categories at all as isEmpty", async () => {
@@ -562,6 +574,9 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
     // Nothing covers it, so it stays card debt and never reaches Ready to Assign.
     expect(result.readyToAssign.overspent).toBe(0);
     expect(result.totals.overspending).toBe(0);
+    // Month summary counts Uncategorized Credit Overspending, not as cash.
+    expect(result.monthSummary.creditOverspending).toBe(25_000);
+    expect(result.monthSummary.cashOverspending).toBe(0);
   });
 
   it("shows a positive uncategorized card Starting Balance on the Uncategorized row, not as income", async () => {
