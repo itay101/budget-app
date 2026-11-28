@@ -53,12 +53,41 @@ async function openDeleteDialog(page: Page, name: string) {
   return dialog;
 }
 
-async function removeLeftoverCategories() {
+async function removeLeftoverFixtures() {
   const budget = await prisma.budget.findFirst({
     where: { name: "My Budget", ownerId: E2E_TEST_USER_ID, deleted: false },
     select: { id: true },
   });
   if (!budget) return;
+
+  // The merge test's cafe purchase (and any still on a leftover category)
+  // must go, with Checking's cached balance put back — otherwise smoke /
+  // next-month-warning see a permanent -$12.00.
+  const cafeTxns = await prisma.transaction.findMany({
+    where: {
+      OR: [
+        { payee: { budgetId: budget.id, name: "E2E Delete Cafe" } },
+        {
+          category: {
+            name: { in: [...CATEGORY_NAMES] },
+            categoryGroup: { budgetId: budget.id },
+          },
+        },
+      ],
+    },
+    select: { id: true, amount: true, accountId: true },
+  });
+  for (const txn of cafeTxns) {
+    await prisma.transaction.delete({ where: { id: txn.id } });
+    await prisma.account.update({
+      where: { id: txn.accountId },
+      data: { balance: { decrement: txn.amount } },
+    });
+  }
+  await prisma.payee.deleteMany({
+    where: { budgetId: budget.id, name: "E2E Delete Cafe" },
+  });
+
   const leftovers = await prisma.category.findMany({
     where: {
       name: { in: [...CATEGORY_NAMES] },
@@ -68,16 +97,6 @@ async function removeLeftoverCategories() {
   });
   if (leftovers.length === 0) return;
   const ids = leftovers.map((c) => c.id);
-  // Drop the cafe purchase this spec adds, not just uncategorize it —
-  // leftover activity would skew next-month-warning / smoke totals.
-  await prisma.transaction.deleteMany({
-    where: {
-      OR: [{ categoryId: { in: ids } }, { payee: { name: "E2E Delete Cafe" } }],
-    },
-  });
-  await prisma.payee.deleteMany({
-    where: { budgetId: budget.id, name: "E2E Delete Cafe" },
-  });
   await prisma.categoryMonth.deleteMany({ where: { categoryId: { in: ids } } });
   await prisma.categoryTarget.deleteMany({ where: { categoryId: { in: ids } } });
   await prisma.categoryTargetSnooze.deleteMany({ where: { categoryId: { in: ids } } });
@@ -86,11 +105,11 @@ async function removeLeftoverCategories() {
 
 test.describe("delete category", () => {
   test.afterEach(async () => {
-    await removeLeftoverCategories();
+    await removeLeftoverFixtures();
   });
 
   test.afterAll(async () => {
-    await removeLeftoverCategories();
+    await removeLeftoverFixtures();
     await prisma.$disconnect();
   });
 
