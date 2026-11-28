@@ -17,12 +17,14 @@ import {
   quickFilterCounts,
   underfundedBanner,
 } from "@/lib/targetDisplay";
+import { budgetEmptyMessage } from "@/lib/uncategorized";
 import { MonthHeader } from "@/components/MonthHeader";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
 import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { AddCategoryGroupPopover } from "@/components/AddCategoryGroupPopover";
 import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
+import { UncategorizedSection } from "@/components/UncategorizedSection";
 import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
 import {
   createCategory,
@@ -54,8 +56,10 @@ export const dynamic = "force-dynamic";
  * `&filter=` picks a quick filter (#171). All is the normal budget, with
  * hidden categories collapsed into their own section; every other filter
  * lists the matching categories, hidden ones included, in their real
- * groups.
+ * groups. Uncategorized stays pinned under every filter while visible (#225).
  */
+// Composition page: month chrome + filter bar + pinned Uncategorized + groups.
+// fallow-ignore-next-line complexity
 export default async function BudgetPage({
   searchParams,
 }: {
@@ -73,12 +77,21 @@ export default async function BudgetPage({
   const { month } = viewed;
   const monthKey = formatBudgetMonth(month);
 
-  const { groups, categoryOptions, hiddenCategories, totals, readyToAssign, autoAssignCategories, autoAssignLimit } =
-    await getBudgetMonthRows(budget.id, month, current);
+  const {
+    groups,
+    categoryOptions,
+    hiddenCategories,
+    totals,
+    readyToAssign,
+    autoAssignCategories,
+    autoAssignLimit,
+    uncategorized,
+  } = await getBudgetMonthRows(budget.id, month, current);
 
   const filter = parseQuickFilter(params.filter);
   const allRows = [...groups.flatMap((group) => group.categories), ...hiddenCategories];
   const table = budgetTable(filter, groups, hiddenCategories, month);
+  const emptyMessage = budgetEmptyMessage(table.emptyMessage, !!uncategorized);
 
   return (
     <div className="space-y-300">
@@ -135,6 +148,10 @@ export default async function BudgetPage({
             <div className="hidden text-right sm:block">Available</div>
           </div>
 
+          {uncategorized && (
+            <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
+          )}
+
           {table.groups.map((group) => (
             <CategoryGroupSection
               key={group.id}
@@ -157,8 +174,8 @@ export default async function BudgetPage({
             />
           ))}
 
-          {table.emptyMessage && (
-            <div className="px-200 py-300 text-body text-neutral-600">{table.emptyMessage}</div>
+          {emptyMessage && (
+            <div className="px-200 py-300 text-body text-neutral-600">{emptyMessage}</div>
           )}
 
           {table.hiddenSection.length > 0 && (

@@ -6,7 +6,8 @@ import { FILTER_PARAMS } from "@/lib/transactionFilters";
 /**
  * A category's Activity amount on the budget page, linking to the
  * all-accounts transactions list filtered to that category and the viewed
- * Budget Month (#124) via the list's existing filter params.
+ * Budget Month (#124) via the list's existing filter params. Pass
+ * `UNCATEGORIZED` (`transactionFilters.ts`) for the Uncategorized row (#225).
  */
 export function ActivityLink({
   categoryId,
@@ -14,6 +15,7 @@ export function ActivityLink({
   amount,
   currency,
 }: {
+  /** A category id, or `UNCATEGORIZED` for transactions with no category. */
   categoryId: string;
   /** The viewed Budget Month, `YYYY-MM`. */
   month: string;
