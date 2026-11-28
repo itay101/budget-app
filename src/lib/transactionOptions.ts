@@ -38,24 +38,31 @@ async function getPayeeLastCategories(
  * category as soon as its payee is set.
  */
 export async function getTransactionEditOptions(budgetId: string) {
-  const [categoryGroups, payees, payeeLastCategory] = await Promise.all([
-    prisma.categoryGroup.findMany({
-      where: { budgetId },
-      orderBy: { sortOrder: "asc" },
-      include: {
-        categories: {
-          orderBy: { sortOrder: "asc" },
-          select: { id: true, name: true },
+  const [categoryGroups, payees, payeeLastCategory, transferAccounts] =
+    await Promise.all([
+      prisma.categoryGroup.findMany({
+        where: { budgetId },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          categories: {
+            orderBy: { sortOrder: "asc" },
+            select: { id: true, name: true },
+          },
         },
-      },
-    }),
-    prisma.payee.findMany({
-      where: { budgetId },
-      orderBy: { name: "asc" },
-      select: { name: true },
-    }),
-    getPayeeLastCategories(budgetId),
-  ]);
+      }),
+      prisma.payee.findMany({
+        where: { budgetId },
+        orderBy: { name: "asc" },
+        select: { name: true },
+      }),
+      getPayeeLastCategories(budgetId),
+      // #138: Transfers section of the payee picker — other open accounts.
+      prisma.account.findMany({
+        where: { budgetId, closed: false },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true, onBudget: true },
+      }),
+    ]);
 
   return {
     categoryGroups: categoryGroups.map((group) => ({
@@ -65,5 +72,6 @@ export async function getTransactionEditOptions(budgetId: string) {
     })),
     payeeNames: payees.map((p) => p.name),
     payeeLastCategory,
+    transferAccounts,
   };
 }

@@ -13,6 +13,8 @@ type AccountRowData = {
   onBudget: boolean;
   closed: boolean;
   balance: number;
+  // ADR 0007: locked once the account has any transaction.
+  onBudgetLocked?: boolean;
 };
 
 const inputClass =
@@ -59,6 +61,7 @@ export function AccountsTable({
   );
 }
 
+// fallow-ignore-next-line complexity
 function AccountRow({
   account,
   currency,
@@ -119,11 +122,18 @@ function AccountRow({
         <input
           type="checkbox"
           defaultChecked={account.onBudget}
+          disabled={account.onBudgetLocked}
+          title={
+            account.onBudgetLocked
+              ? "On budget can't be changed after an account has transactions. Close this account and open a new one instead."
+              : undefined
+          }
           onChange={(e) => commit("onBudget", String(e.target.checked))}
-          className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700"
+          className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
         />
         <span className="text-small text-neutral-600 md:hidden">
           On budget
+          {account.onBudgetLocked ? " (locked)" : ""}
         </span>
       </div>
 

@@ -21,6 +21,7 @@ import {
   unreconcileTransaction,
   checkImportDuplicates,
   importTransactions,
+  listTransferLinkCandidates,
 } from "../actions";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
 
@@ -55,7 +56,7 @@ export default async function AccountPage({
 
   const [
     { transactions, totalCount },
-    { categoryGroups, payeeNames, payeeLastCategory },
+    { categoryGroups, payeeNames, payeeLastCategory, transferAccounts },
   ] = await Promise.all([
     loadTransactionsView({
       budgetId: budget.id,
@@ -110,12 +111,15 @@ export default async function AccountPage({
           categoryGroups={categoryGroups}
           payeeNames={payeeNames}
           payeeLastCategory={payeeLastCategory}
+          transferAccounts={transferAccounts}
+          accountOnBudget={account.onBudget}
           createTransaction={createTransaction}
           updateTransaction={updateTransaction}
           deleteTransaction={deleteTransaction}
           deleteTransactions={deleteTransactions}
           reconcileTransaction={reconcileTransaction}
           unreconcileTransaction={unreconcileTransaction}
+          listTransferLinkCandidates={listTransferLinkCandidates}
           checkImportDuplicates={checkImportDuplicates}
           importTransactions={importTransactions}
           currency={budget.currency}
