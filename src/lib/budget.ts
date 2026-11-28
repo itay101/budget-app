@@ -384,6 +384,11 @@ export interface UncategorizedRow {
   available: number;
   /** Transactions the viewed month's uncategorized list shows. */
   count: number;
+  /** How far the cash left this month is below 0 (red). */
+  cashOverspending: number;
+  /** Uncategorized card spending nothing covered (amber, ADR 0010). It
+   * never lowers Ready to Assign. */
+  creditOverspending: number;
 }
 
 export type BudgetMonthRows = {
@@ -829,11 +834,14 @@ export async function getBudgetMonthRows(
     new Map([[UNCATEGORIZED, uncategorizedActivity]]),
     month,
   ).available;
+  const uncategorizedOverspend = overspendFor(derived.get(UNCATEGORIZED)?.get(monthKey), uncategorizedAvailable);
   const uncategorized: UncategorizedRow | null = showUncategorizedRow(uncategorizedCount, uncategorizedAvailable)
     ? {
-        activity: uncategorizedActivity.get(formatBudgetMonth(month)) ?? 0,
+        activity: uncategorizedActivity.get(monthKey) ?? 0,
         available: uncategorizedAvailable,
         count: uncategorizedCount,
+        cashOverspending: uncategorizedOverspend.cash,
+        creditOverspending: uncategorizedOverspend.credit,
       }
     : null;
 
@@ -861,12 +869,15 @@ export async function getBudgetMonthRows(
     categoryOptions,
     hiddenCategories,
     // Uncategorized has no Target and its Budgeted is 0, so this only adds
-    // its cash overspending to the plan-wide total (#225). A hidden row's
-    // Available is 0, which adds nothing.
+    // its cash overspending to the plan-wide total (#225), never its
+    // Credit Overspending (ADR 0010). A hidden row's Available is 0, which
+    // adds nothing.
     totals: planTotals([
       ...visibleRows,
       ...hiddenCategories,
-      ...(uncategorized ? [{ target: null, need: null, available: uncategorized.available }] : []),
+      ...(uncategorized
+        ? [{ target: null, need: null, available: uncategorized.available, overspending: uncategorized.cashOverspending }]
+        : []),
     ]),
     autoAssignCategories,
     autoAssignLimit,

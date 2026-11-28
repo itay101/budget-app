@@ -52,7 +52,7 @@ describe("UncategorizedSection", () => {
   it("links the name and Activity to the month's uncategorized list, and refuses budgeting", () => {
     render(
       <UncategorizedSection
-        row={{ activity: -19_750, available: -19_750, count: 2 }}
+        row={{ activity: -19_750, available: -19_750, count: 2, cashOverspending: 19_750, creditOverspending: 0 }}
         month="2026-11"
         currency="USD"
       />,
@@ -74,7 +74,7 @@ describe("UncategorizedSection", () => {
   it("shows a positive Available in grey, and 'needs' for one transaction", () => {
     render(
       <UncategorizedSection
-        row={{ activity: 0, available: 30_000, count: 1 }}
+        row={{ activity: 0, available: 30_000, count: 1, cashOverspending: 0, creditOverspending: 0 }}
         month="2026-11"
         currency="USD"
       />,

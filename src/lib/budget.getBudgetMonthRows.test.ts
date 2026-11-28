@@ -737,7 +737,7 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: 0, available: 0, count: 2 });
+    expect(result.uncategorized).toEqual({ activity: 0, available: 0, count: 2, cashOverspending: 0, creditOverspending: 0 });
   });
 
   it("carries a positive Available into a later month and does not treat it as income", async () => {
@@ -748,7 +748,7 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: 0, available: 30_000, count: 0 });
+    expect(result.uncategorized).toEqual({ activity: 0, available: 30_000, count: 0, cashOverspending: 0, creditOverspending: 0 });
     expect(result.readyToAssign).toMatchObject({ inflow: 0, total: 0 });
     expect(result.totals.overspending).toBe(0);
   });
@@ -762,7 +762,13 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
 
     const result = await getBudgetMonthRows("budget-1", month, current);
 
-    expect(result.uncategorized).toEqual({ activity: -4_000, available: -4_000, count: 1 });
+    expect(result.uncategorized).toEqual({
+      activity: -4_000,
+      available: -4_000,
+      count: 1,
+      cashOverspending: 4_000,
+      creditOverspending: 0,
+    });
     expect(result.totals.overspending).toBe(4_000);
     // Overspending comes out of next month's Ready to Assign, not this one.
     expect(result.readyToAssign.overspent).toBe(0);

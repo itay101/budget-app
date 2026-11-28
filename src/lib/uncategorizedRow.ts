@@ -28,13 +28,19 @@ export function uncategorizedNudge(count: number): string {
 
 /**
  * Colour of the Available amount. Cash overspending is red, matching every
- * other category. A positive Available is grey: that money can't be spent
+ * other category, and Credit Overspending with no cash shortfall is amber
+ * (ADR 0010). A positive Available is grey: that money can't be spent
  * until the inflow is categorized (#182). Zero keeps the usual green.
- * Credit overspending's amber pill waits for #224; until then a negative
- * Available is always the red cash colour.
+ * Without the split, a negative Available counts as cash.
  */
-export function uncategorizedAvailableClass(available: number): string {
-  if (available < 0) return "text-danger";
+export function uncategorizedAvailableClass(
+  available: number,
+  cashOverspending: number = Math.max(0, -available),
+  creditOverspending = 0,
+): string {
   if (available > 0) return "text-neutral-600";
-  return "text-success";
+  if (available === 0) return "text-success";
+  if (cashOverspending > 0) return "text-danger";
+  if (creditOverspending > 0) return "text-warning";
+  return "text-danger";
 }
