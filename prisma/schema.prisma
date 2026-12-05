@@ -54,6 +54,7 @@ model Budget {
   invites        Invite[]
   auditEntries   AuditEntry[]
   flagNames      BudgetFlagName[]
+  scheduledTransactions ScheduledTransaction[]
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
   defaultForUsers User[]        @relation("UserDefaultBudget")
@@ -79,6 +80,10 @@ model Account {
   // Cached running balance in milliunits, kept in sync when transactions change.
   balance      Int           @default(0)
   transactions Transaction[]
+  // #243 / ADR 0015: schedules in this account, and Transfer schedules
+  // that target it. Deleting the account removes both.
+  scheduledTransactions     ScheduledTransaction[] @relation("ScheduledFrom")
+  scheduledTransfersInbound ScheduledTransaction[] @relation("ScheduledTransferTo")
   // The Payment Category for an on-budget card or line of credit (ADR 0010).
   // Absent for every other account. Deleting the account removes it.
   paymentCategory Category? @relation("PaymentCategory")
@@ -139,6 +144,8 @@ model Category {
   paymentForAccount   Account? @relation("PaymentCategory", fields: [paymentForAccountId], references: [id], onDelete: Cascade)
   months          CategoryMonth[]
   transactions    Transaction[]
+  // #243: Delete Category re-points these explicitly (ADR 0012/0015).
+  scheduledTransactions ScheduledTransaction[]
   targets         CategoryTarget[]
   targetSnoozes   CategoryTargetSnooze[]
 
@@ -224,6 +231,7 @@ model Payee {
   budget       Budget        @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   name         String
   transactions Transaction[]
+  scheduledTransactions ScheduledTransaction[]
 
   @@index([budgetId])
 }
@@ -252,6 +260,70 @@ model BudgetFlagName {
   updatedAt DateTime  @updatedAt
 
   @@id([budgetId, color])
+}
+
+// #243 / ADR 0015: how often a Scheduled Transaction repeats. ONCE is a
+// single future transaction; the rest follow YNAB's list. Occurrence math
+// lives in src/lib/scheduleOccurrences.ts.
+enum ScheduleFrequency {
+  ONCE
+  DAILY
+  WEEKLY
+  EVERY_OTHER_WEEK
+  TWICE_A_MONTH
+  EVERY_FOUR_WEEKS
+  MONTHLY
+  EVERY_OTHER_MONTH
+  EVERY_THREE_MONTHS
+  EVERY_FOUR_MONTHS
+  TWICE_A_YEAR
+  YEARLY
+  EVERY_OTHER_YEAR
+}
+
+// #243 / ADR 0015: a transaction set up ahead of time. It is not a
+// Transaction, so no balance, Available or Ready to Assign query sees it;
+// each due occurrence is entered as an ordinary Transaction (or Transfer
+// pair) when the Budget's pages load.
+model ScheduledTransaction {
+  id                String            @id @default(cuid())
+  budgetId          String
+  budget            Budget            @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  accountId         String
+  account           Account           @relation("ScheduledFrom", fields: [accountId], references: [id], onDelete: Cascade)
+  // Set for a Transfer schedule (ADR 0007): entering it creates a pair
+  // between accountId and this account. payeeId stays null then.
+  transferAccountId String?
+  transferAccount   Account?          @relation("ScheduledTransferTo", fields: [transferAccountId], references: [id], onDelete: Cascade)
+  payeeId           String?
+  payee             Payee?            @relation(fields: [payeeId], references: [id])
+  // For a Transfer, the category the on-budget side gets (on ↔ off only),
+  // as the add form sends it to createTransferPair.
+  categoryId        String?
+  category          Category?         @relation(fields: [categoryId], references: [id])
+  // Milliunits, signed from accountId's side. Negative = outflow.
+  amount            Int
+  memo              String?
+  frequency         ScheduleFrequency
+  // The date the schedule was set to start on. Month-based frequencies
+  // count from it so a clamped month doesn't lose the day (Jan 31 →
+  // Feb 28 → Mar 31). Reset when the date is edited.
+  anchorDate        DateTime
+  // The next occurrence still to enter (UTC midnight). Entry advances it
+  // with a compare-and-set on this value, so concurrent loads can't enter
+  // the same occurrence twice.
+  nextDate          DateTime
+  // Whose standing instruction this is: automatic entries are audited
+  // under this User (ADR 0015). Users are never hard-deleted (ADR 0005).
+  createdById       String            @db.Uuid
+  createdBy         User              @relation(fields: [createdById], references: [id], onDelete: NoAction)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([budgetId, nextDate])
+  @@index([accountId])
+  @@index([transferAccountId])
+  @@index([categoryId])
 }
 
 enum ClearedStatus {
@@ -332,6 +404,7 @@ model User {
   memberships  BudgetMembership[]
   invitesSent  Invite[]
   auditEntries AuditEntry[]
+  scheduledTransactionsCreated ScheduledTransaction[]
 
   // A partial unique index enforces email uniqueness only among active
   // users (`WHERE "deactivatedAt" IS NULL`) — Prisma's schema DSL can't
@@ -405,6 +478,7 @@ enum AuditEntityType {
   INVITE
   CATEGORY_TARGET
   CATEGORY_TARGET_SNOOZE
+  SCHEDULED_TRANSACTION
 }
 
 // One polymorphic table per change (ADR 0002), rather than one table per
@@ -425,7 +499,9 @@ model AuditEntry {
   // removed", "ownership transferred").
   action     String
   // Always a User — never a system/cron process, since this only covers
-  // changes made by people. Required, no special onDelete behavior: safe
+  // changes made by people. A Scheduled Transaction occurrence entered
+  // automatically is attributed to the schedule's creator, whose standing
+  // instruction it carries out (ADR 0015). Required, no special onDelete behavior: safe
   // only because User rows are never hard-deleted (ADR 0005). NoAction
   // matches the constraint the add_auth_and_sharing migration created.
   actorId    String          @db.Uuid
