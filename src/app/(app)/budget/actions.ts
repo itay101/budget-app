@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getBudgetMonthRows, getCurrentBudget, requireNavigableMonth } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
@@ -247,6 +248,48 @@ export async function setCategoryHidden(formData: FormData) {
  * `Transaction.categoryId` is SetNull by default, so the transactions are
  * re-pointed explicitly before the category row is deleted.
  */
+/**
+ * #243 / ADR 0015: a deleted category's schedules follow the replacement,
+ * like its transactions. Without one (no transactions, ADR 0012) they're
+ * made Uncategorized explicitly rather than left to the relation's
+ * SetNull. Returns one audit entry per schedule.
+ */
+async function repointSchedules(
+  tx: Prisma.TransactionClient,
+  { categoryId, mergeInto, budgetId, actorId }: { categoryId: string; mergeInto: string | null; budgetId: string; actorId: string },
+) {
+  const schedules = await tx.scheduledTransaction.findMany({
+    where: { categoryId },
+    select: { id: true },
+  });
+  if (schedules.length === 0) return [];
+  await tx.scheduledTransaction.updateMany({
+    where: { id: { in: schedules.map(({ id }) => id) } },
+    data: { categoryId: mergeInto },
+  });
+  return schedules.map(({ id }) => ({
+    budgetId,
+    actorId,
+    entityType: "SCHEDULED_TRANSACTION" as const,
+    entityId: id,
+    action: "updated",
+    changes: diffFields({ categoryId }, { categoryId: mergeInto }),
+  }));
+}
+
+/** The last check before a category row is deleted (ADR 0012): nothing may
+ * point at it any more. A transaction or schedule (#243) created during
+ * the delete throws, rolling everything back. */
+async function assertNothingPointsAt(tx: Prisma.TransactionClient, categoryId: string) {
+  const [transactions, schedules] = await Promise.all([
+    tx.transaction.count({ where: { categoryId } }),
+    tx.scheduledTransaction.count({ where: { categoryId } }),
+  ]);
+  if (transactions + schedules > 0) {
+    throw new Error(DELETE_CATEGORY_CHANGED);
+  }
+}
+
 export async function deleteCategory(formData: FormData) {
   const categoryId = String(formData.get("categoryId") ?? "");
   const replacementCategoryId = String(formData.get("replacementCategoryId") ?? "") || null;
@@ -361,6 +404,8 @@ export async function deleteCategory(formData: FormData) {
       }
     }
 
+    monthEntries.push(...(await repointSchedules(tx, { categoryId, mergeInto, ...audit })));
+
     const [targets, snoozes] = await Promise.all([
       tx.categoryTarget.findMany({ where: { categoryId }, select: { id: true, startMonth: true, ...TARGET_FIELDS } }),
       tx.categoryTargetSnooze.findMany({ where: { categoryId }, select: { id: true, month: true } }),
@@ -386,9 +431,7 @@ export async function deleteCategory(formData: FormData) {
     // Delete only once no transaction points here (ADR 0012): the default
     // SetNull would otherwise make one added meanwhile Uncategorized.
     // Throwing rolls back everything above.
-    if ((await tx.transaction.count({ where: { categoryId } })) > 0) {
-      throw new Error(DELETE_CATEGORY_CHANGED);
-    }
+    await assertNothingPointsAt(tx, categoryId);
 
     // Targets, snoozes and any CategoryMonth rows still pointing here
     // cascade with the category.

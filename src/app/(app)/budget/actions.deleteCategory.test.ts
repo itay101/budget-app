@@ -24,6 +24,7 @@ jest.mock("@/lib/prisma", () => ({
     categoryMonth: { findMany: jest.fn(), update: jest.fn(), delete: jest.fn() },
     categoryTarget: { findMany: jest.fn() },
     categoryTargetSnooze: { findMany: jest.fn() },
+    scheduledTransaction: { findMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -80,6 +81,8 @@ beforeEach(() => {
   categoryMonths.mockResolvedValue([]);
   jest.mocked(prisma.categoryTarget.findMany).mockResolvedValue([]);
   jest.mocked(prisma.categoryTargetSnooze.findMany).mockResolvedValue([]);
+  jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([]);
+  jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(0);
 });
 
 describe("deleteCategory guards (ADR 0012)", () => {

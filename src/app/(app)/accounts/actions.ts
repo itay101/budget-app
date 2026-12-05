@@ -33,6 +33,7 @@ import {
   resolveTransferTarget,
 } from "./transfers";
 import { applyTransactionEdit } from "./applyTransactionEdit";
+import { deleteSchedulesTouchingAccount } from "./scheduledEntry";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -1009,6 +1010,10 @@ export async function updateAccount(formData: FormData) {
       apply: () => tx.account.update({ where: { id: accountId }, data }),
     });
     await syncPaymentCategory(tx, { budgetId, actorId: user.id, accountId, before, after });
+    // #243 / ADR 0015: a closed account gets nothing entered into it.
+    if (after.closed && !before.closed) {
+      await deleteSchedulesTouchingAccount(tx, { budgetId, actorId: user.id, accountId });
+    }
   });
 
   revalidateAccountPaths(accountId);

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { auditedCreate, diffFields, recordAuditEntry } from "@/lib/audit";
+import { auditedCreate, diffFields, recordAuditEntries, recordAuditEntry } from "@/lib/audit";
 import { dueOccurrences, todayUTC } from "@/lib/scheduleOccurrences";
 import { applyBalanceDelta } from "./ledger";
 import { createTransferPair } from "./transfers";
@@ -179,4 +179,44 @@ export async function enterDueScheduledTransactions(
     }
   }
   return entered;
+}
+
+/**
+ * Deletes an account's schedules and the Transfer schedules that target
+ * it, each audited under `actorId` (ADR 0015). Closing an account calls
+ * this, so nothing is ever entered into a closed account.
+ */
+export async function deleteSchedulesTouchingAccount(
+  tx: Tx,
+  { budgetId, actorId, accountId }: { budgetId: string; actorId: string; accountId: string },
+): Promise<void> {
+  const schedules = await tx.scheduledTransaction.findMany({
+    where: { OR: [{ accountId }, { transferAccountId: accountId }] },
+    select: {
+      id: true,
+      accountId: true,
+      transferAccountId: true,
+      payeeId: true,
+      categoryId: true,
+      amount: true,
+      memo: true,
+      frequency: true,
+      nextDate: true,
+    },
+  });
+  if (schedules.length === 0) return;
+  await tx.scheduledTransaction.deleteMany({
+    where: { id: { in: schedules.map((s) => s.id) } },
+  });
+  await recordAuditEntries(
+    tx,
+    schedules.map(({ id, ...before }) => ({
+      budgetId,
+      entityType: "SCHEDULED_TRANSACTION" as const,
+      entityId: id,
+      action: "deleted",
+      actorId,
+      changes: diffFields(before, {}),
+    })),
+  );
 }
