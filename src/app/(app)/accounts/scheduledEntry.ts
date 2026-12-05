@@ -35,7 +35,7 @@ export type ScheduleForEntry = Prisma.ScheduledTransactionGetPayload<{
  * is what makes entry idempotent (ADR 0015): a second request that read
  * the same date waits on the row lock, then matches nothing.
  */
-async function advanceSchedule(
+export async function advanceSchedule(
   tx: Tx,
   scheduleId: string,
   expected: Date,
