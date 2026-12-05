@@ -14,7 +14,8 @@ export default async function AccountsPage() {
   const accounts = await prisma.account.findMany({
     where: { budgetId: budget.id },
     orderBy: { createdAt: "asc" },
-    include: { _count: { select: { transactions: true } } },
+    // A split counts once; its lines aren't separate transactions (ADR 0016).
+    include: { _count: { select: { transactions: { where: { parentTransactionId: null } } } } },
   });
 
   const totalOnBudget = accounts

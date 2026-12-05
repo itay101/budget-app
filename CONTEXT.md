@@ -68,6 +68,14 @@ is off-budget, the on-budget side is categorized like ordinary spending or
 income. Storage and editing rules: [ADR 0007](docs/adr/0007-transfers-are-paired-self-linked-transactions-and-on-budget-locks-once-used.md).
 _Avoid_: Move (that's moving money between categories, not accounts), transfer payee
 
+**Split Transaction**:
+A transaction divided into **lines**, each with its own category, memo and
+amount, which add up exactly to the transaction's amount. A line can also be
+a Transfer to another Account. The split shows as one transaction in the
+register and moves the Account's balance once; Activity and Available are
+counted line by line. Introduced in #244. Rules: [ADR 0016](docs/adr/0016-split-transactions-are-child-transaction-rows-and-only-the-parent-moves-the-balance.md).
+_Avoid_: Sub-transaction (fine informally; "line" is the term in the UI).
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,

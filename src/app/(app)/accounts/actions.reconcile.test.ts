@@ -165,6 +165,11 @@ describe("reconcileAccount's balance adjustment (#242)", () => {
   it("keeps the plain reconcile unchanged without a statement amount", async () => {
     await reconcileAccount(form({ accountId: "account-1" }));
 
+    // A split reconciles as its parent; its lines aren't statement rows (#244).
+    expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ parentTransactionId: null }) }),
+    );
+
     expect(prisma.account.findUniqueOrThrow).not.toHaveBeenCalled();
     expect(transactionCreate).not.toHaveBeenCalled();
     expect(updateMany).toHaveBeenCalled();

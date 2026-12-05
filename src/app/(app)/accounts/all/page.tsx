@@ -13,6 +13,7 @@ import {
   reconcileTransaction,
   unreconcileTransaction,
 } from "../actions";
+import { saveSplitTransaction } from "@/app/(app)/accounts/splitActions";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,7 @@ export default async function AllAccountsPage({
           payeeLastCategory={payeeLastCategory}
           transferAccounts={transferAccounts}
           updateTransaction={updateTransaction}
+            saveSplitTransaction={saveSplitTransaction}
           deleteTransaction={deleteTransaction}
           deleteTransactions={deleteTransactions}
           reconcileTransaction={reconcileTransaction}

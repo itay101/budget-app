@@ -4,8 +4,10 @@ import {
   auditedUpdate,
 } from "@/lib/audit";
 import { assertCategoryUsable } from "@/lib/systemCategories";
+import { SPLIT_CATEGORY_VALUE } from "@/lib/splitLines";
 import { parseTransferPayeeName } from "@/lib/transfers";
 import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
+import { deleteSplitLines, moveSplitLinesDate } from "./splitTransactions";
 import {
   createTransferPair,
   resolveTransferTarget,
@@ -32,6 +34,8 @@ type LoadedTransaction = {
   memo: string | null;
   transferTransactionId: string | null;
   account: { budgetId: string; onBudget: boolean };
+  // How many lines it has when it's a split (#244 / ADR 0016).
+  _count?: { splitLines: number };
 };
 
 /**
@@ -62,6 +66,14 @@ export async function applyTransactionEdit(
     linkTransactionId: string | null;
   },
 ): Promise<string[]> {
+  if (data.categoryId === SPLIT_CATEGORY_VALUE) {
+    throw new Error("Save the split's lines to split this transaction");
+  }
+
+  if (transaction._count?.splitLines) {
+    return editSplitParent(tx, { transactionId, transaction, budgetId, actorId, data, payeeName });
+  }
+
   if (transaction.transferTransactionId) {
     return editExistingTransfer(tx, {
       transactionId,
@@ -94,6 +106,40 @@ export async function applyTransactionEdit(
     data,
     payeeName,
   });
+}
+
+/**
+ * An edit to a split's parent (ADR 0016). Choosing a category collapses
+ * the split: its lines (and Transfer counterparts) are deleted and it
+ * becomes an ordinary transaction. Otherwise the amount stays what the
+ * lines add up to, and a new date moves the lines with it.
+ */
+async function editSplitParent(
+  tx: Tx,
+  params: {
+    transactionId: string;
+    transaction: LoadedTransaction;
+    budgetId: string;
+    actorId: string;
+    data: EditableFields;
+    payeeName: string | undefined;
+  },
+): Promise<string[]> {
+  const { transactionId, transaction, budgetId, actorId, data, payeeName } = params;
+  if (payeeName !== undefined && parseTransferPayeeName(payeeName)) {
+    throw new Error("A split can't be a Transfer. Put the Transfer on one of its lines instead.");
+  }
+  if (data.categoryId !== undefined) {
+    const removed = await deleteSplitLines(tx, { budgetId, actorId, parentId: transactionId });
+    return [...(await editOrdinaryTransaction(tx, params)), ...removed];
+  }
+  if (data.amount !== undefined && data.amount !== transaction.amount) {
+    throw new Error("Change the split's lines to change its amount");
+  }
+  if (data.date) {
+    await moveSplitLinesDate(tx, { budgetId, actorId, parentId: transactionId, date: data.date });
+  }
+  return editOrdinaryTransaction(tx, params);
 }
 
 // fallow-ignore-next-line complexity

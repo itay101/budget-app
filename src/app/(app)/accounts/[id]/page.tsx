@@ -24,6 +24,7 @@ import {
   importTransactions,
   listTransferLinkCandidates,
 } from "../actions";
+import { saveSplitTransaction } from "@/app/(app)/accounts/splitActions";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
 
 export const dynamic = "force-dynamic";
@@ -117,6 +118,7 @@ export default async function AccountPage({
             accountOnBudget={account.onBudget}
             createTransaction={createTransaction}
             updateTransaction={updateTransaction}
+            saveSplitTransaction={saveSplitTransaction}
             deleteTransaction={deleteTransaction}
             deleteTransactions={deleteTransactions}
             reconcileTransaction={reconcileTransaction}

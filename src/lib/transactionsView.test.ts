@@ -40,11 +40,12 @@ describe("loadTransactionsView", () => {
       filters: noFilters,
     });
 
+    // #244: only top-level rows, so a split counts once (ADR 0016).
     expect(mockFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { accountId: "account-1" } }),
+      expect.objectContaining({ where: { accountId: "account-1", parentTransactionId: null } }),
     );
     expect(mockCount).toHaveBeenCalledWith({
-      where: { accountId: "account-1" },
+      where: { accountId: "account-1", parentTransactionId: null },
     });
   });
 
@@ -61,7 +62,7 @@ describe("loadTransactionsView", () => {
           payee: true,
           category: true,
           transferTransaction: {
-            select: { account: { select: { name: true } } },
+            select: { parentTransactionId: true, account: { select: { name: true } } },
           },
         }),
       }),
@@ -77,6 +78,7 @@ describe("loadTransactionsView", () => {
     const expectedWhere = {
       account: { budgetId: "budget-1" },
       NOT: { payee: { name: STARTING_BALANCE_PAYEE } },
+      parentTransactionId: null,
     };
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expectedWhere }),
@@ -97,7 +99,7 @@ describe("loadTransactionsView", () => {
           category: true,
           account: { select: { name: true, onBudget: true } },
           transferTransaction: {
-            select: { account: { select: { name: true } } },
+            select: { parentTransactionId: true, account: { select: { name: true } } },
           },
         }),
       }),
@@ -113,11 +115,11 @@ describe("loadTransactionsView", () => {
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { accountId: "account-1", amount: { gt: 0 } },
+        where: { accountId: "account-1", amount: { gt: 0 }, parentTransactionId: null },
       }),
     );
     expect(mockCount).toHaveBeenCalledWith({
-      where: { accountId: "account-1" },
+      where: { accountId: "account-1", parentTransactionId: null },
     });
   });
 
@@ -190,5 +192,117 @@ describe("loadTransactionsView", () => {
     });
 
     expect(result.transactions.map((t) => t.flag)).toEqual(["RED", null]);
+  });
+
+  describe("split transactions (#244 / ADR 0016)", () => {
+    it("lists matching lines instead of top-level rows under a category filter", async () => {
+      await loadTransactionsView({
+        budgetId: "budget-1",
+        accountId: "account-1",
+        filters: { ...noFilters, category: "groceries" },
+      });
+
+      expect(mockFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { accountId: "account-1", categoryId: "groceries" } }),
+      );
+    });
+
+    it("never lists a split parent as Uncategorized, but does list uncategorized lines", async () => {
+      await loadTransactionsView({
+        budgetId: "budget-1",
+        accountId: "account-1",
+        filters: { ...noFilters, category: "__uncategorized__" },
+      });
+
+      expect(mockFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { accountId: "account-1", categoryId: null, splitLines: { none: {} } },
+        }),
+      );
+    });
+
+    it("hands a split its lines, with each Transfer line's account", async () => {
+      mockFindMany.mockResolvedValue([
+        {
+          id: "split-1",
+          date: new Date("2026-12-05T00:00:00.000Z"),
+          payee: { name: "Costco" },
+          categoryId: null,
+          memo: null,
+          amount: -100_000,
+          cleared: "UNCLEARED",
+          transferTransactionId: null,
+          transferTransaction: null,
+          flag: null,
+          parentTransactionId: null,
+          parentTransaction: null,
+          splitLines: [
+            { id: "l1", categoryId: "groceries", memo: "Food", amount: -75_000, transferTransaction: null },
+            {
+              id: "l2",
+              categoryId: null,
+              memo: null,
+              amount: -25_000,
+              transferTransaction: { account: { id: "savings", name: "Savings" } },
+            },
+          ],
+        },
+      ] as never);
+
+      const { transactions } = await loadTransactionsView({
+        budgetId: "budget-1",
+        accountId: "account-1",
+        filters: noFilters,
+      });
+
+      expect(transactions[0].splitLines).toEqual([
+        { id: "l1", categoryId: "groceries", memo: "Food", amount: -75_000, transferAccountId: null, transferAccountName: null },
+        { id: "l2", categoryId: null, memo: null, amount: -25_000, transferAccountId: "savings", transferAccountName: "Savings" },
+      ]);
+    });
+
+    it("labels a listed line with its split's payee and flag, and marks a counterpart", async () => {
+      mockFindMany.mockResolvedValue([
+        {
+          id: "l1",
+          date: new Date("2026-12-05T00:00:00.000Z"),
+          payee: null,
+          categoryId: "groceries",
+          memo: "Food",
+          amount: -75_000,
+          cleared: "UNCLEARED",
+          transferTransactionId: null,
+          transferTransaction: null,
+          flag: null,
+          parentTransactionId: "split-1",
+          parentTransaction: { payee: { name: "Costco" }, flag: "RED" },
+          splitLines: [],
+        },
+        {
+          id: "twin",
+          date: new Date("2026-12-05T00:00:00.000Z"),
+          payee: null,
+          categoryId: null,
+          memo: null,
+          amount: 25_000,
+          cleared: "UNCLEARED",
+          transferTransactionId: "l2",
+          transferTransaction: { parentTransactionId: "split-1", account: { name: "Checking" } },
+          flag: null,
+          parentTransactionId: null,
+          parentTransaction: null,
+          splitLines: [],
+        },
+      ] as never);
+
+      const { transactions } = await loadTransactionsView({ budgetId: "budget-1", filters: noFilters });
+
+      expect(transactions[0]).toMatchObject({ payee: { name: "Costco" }, flag: "RED", splitParentId: "split-1" });
+      expect(transactions[1]).toMatchObject({
+        payee: { name: "Transfer: Checking" },
+        splitCounterpartAccountName: "Checking",
+      });
+      expect(transactions[1].splitLines).toBeUndefined();
+    });
   });
 });

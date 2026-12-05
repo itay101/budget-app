@@ -278,6 +278,13 @@ model Transaction {
   // presentational: no balance, Available or Ready to Assign math reads it.
   // Each side of a Transfer carries its own flag; they aren't synced.
   flag       FlagColor?
+  // #244 / ADR 0016: a split's lines are rows pointing at their parent.
+  // The parent has no category and alone moves Account.balance; a line has
+  // the parent's account and date, its own category/memo/amount, and the
+  // lines sum exactly to the parent's amount. Lines don't nest.
+  parentTransactionId String?
+  parentTransaction   Transaction?  @relation("SplitLines", fields: [parentTransactionId], references: [id], onDelete: Cascade)
+  splitLines          Transaction[] @relation("SplitLines")
   // ADR 0007: a Transfer is two rows that each point at the other. Null
   // for ordinary transactions. Unique so a row is the twin of at most one
   // other row; payeeId stays null and the UI labels the row from the link.
@@ -294,6 +301,7 @@ model Transaction {
   @@index([categoryId])
   @@index([payeeId])
   @@index([date])
+  @@index([parentTransactionId])
 }
 
 // Authentication + budget sharing (see #56/#69, CONTEXT.md, and
