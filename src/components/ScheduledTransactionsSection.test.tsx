@@ -72,9 +72,16 @@ function render(rows: ScheduledRow[], acts: ScheduleActions, showAccount = false
 }
 
 function button(label: string, scope: ParentNode = container): HTMLButtonElement {
-  const match = [...scope.querySelectorAll("button")].find(
-    (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label,
-  );
+  // A button's visible label, without its aria-hidden icon (whose text is
+  // the Material Symbols ligature name, e.g. "check").
+  const name = (b: HTMLButtonElement) =>
+    b.getAttribute("aria-label") ??
+    [...b.childNodes]
+      .filter((n) => !(n instanceof HTMLElement && n.getAttribute("aria-hidden") === "true"))
+      .map((n) => n.textContent)
+      .join("")
+      .trim();
+  const match = [...scope.querySelectorAll("button")].find((b) => name(b) === label);
   if (!match) throw new Error(`No button "${label}"`);
   return match as HTMLButtonElement;
 }
