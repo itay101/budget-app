@@ -53,6 +53,7 @@ model Budget {
   memberships    BudgetMembership[]
   invites        Invite[]
   auditEntries   AuditEntry[]
+  flagNames      BudgetFlagName[]
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
   defaultForUsers User[]        @relation("UserDefaultBudget")
@@ -227,6 +228,32 @@ model Payee {
   @@index([budgetId])
 }
 
+// #245: the six fixed flag colors, YNAB's set. A Budget can name a color
+// (BudgetFlagName); otherwise the UI shows the color's own name.
+enum FlagColor {
+  RED
+  ORANGE
+  YELLOW
+  GREEN
+  BLUE
+  PURPLE
+}
+
+// #245: an optional per-Budget name for one flag color (e.g. RED =
+// "Reimburse"), shared by the Owner and Collaborators. No row = unnamed;
+// clearing a name deletes the row. Changes are audited as BUDGET entries
+// with a `flagName.<color>` field diff.
+model BudgetFlagName {
+  budgetId  String
+  budget    Budget    @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  color     FlagColor
+  name      String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@id([budgetId, color])
+}
+
 enum ClearedStatus {
   UNCLEARED
   CLEARED
@@ -247,6 +274,10 @@ model Transaction {
   memo       String?
   cleared    ClearedStatus @default(UNCLEARED)
   approved   Boolean       @default(true)
+  // #245: an optional follow-up marker (reimbursement, dispute…). Purely
+  // presentational: no balance, Available or Ready to Assign math reads it.
+  // Each side of a Transfer carries its own flag; they aren't synced.
+  flag       FlagColor?
   // ADR 0007: a Transfer is two rows that each point at the other. Null
   // for ordinary transactions. Unique so a row is the twin of at most one
   // other row; payeeId stays null and the UI labels the row from the link.
