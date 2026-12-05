@@ -1,0 +1,182 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { auditedCreate, diffFields, recordAuditEntry } from "@/lib/audit";
+import { dueOccurrences, todayUTC } from "@/lib/scheduleOccurrences";
+import { applyBalanceDelta } from "./ledger";
+import { createTransferPair } from "./transfers";
+
+type Tx = Prisma.TransactionClient;
+
+/** The columns entering an occurrence needs, with both accounts' on-budget
+ * flags for ADR 0007's Transfer category rule. */
+export const scheduleForEntrySelect = {
+  id: true,
+  budgetId: true,
+  accountId: true,
+  payeeId: true,
+  categoryId: true,
+  amount: true,
+  memo: true,
+  frequency: true,
+  anchorDate: true,
+  nextDate: true,
+  createdById: true,
+  account: { select: { onBudget: true } },
+  transferAccount: { select: { id: true, name: true, onBudget: true, closed: true } },
+} as const satisfies Prisma.ScheduledTransactionSelect;
+
+export type ScheduleForEntry = Prisma.ScheduledTransactionGetPayload<{
+  select: typeof scheduleForEntrySelect;
+}>;
+
+/**
+ * Moves a schedule from `expected` to `next` (deleting it when `next` is
+ * null), but only if its next date is still `expected`. The compare-and-set
+ * is what makes entry idempotent (ADR 0015): a second request that read
+ * the same date waits on the row lock, then matches nothing.
+ */
+async function advanceSchedule(
+  tx: Tx,
+  scheduleId: string,
+  expected: Date,
+  next: Date | null,
+): Promise<boolean> {
+  const where = { id: scheduleId, nextDate: expected };
+  const { count } = next
+    ? await tx.scheduledTransaction.updateMany({ where, data: { nextDate: next } })
+    : await tx.scheduledTransaction.deleteMany({ where });
+  return count === 1;
+}
+
+/**
+ * Enters one occurrence of `schedule` as a transaction dated `date`, and
+ * advances the schedule from `expected` to `next`, all inside the caller's
+ * `tx`. Returns false, writing nothing, when the schedule had already
+ * moved on (another request entered or skipped it).
+ *
+ * `actorId` is the person entering it (Enter now) or, for automatic
+ * entry, the schedule's creator (ADR 0015). Every audit entry carries
+ * `scheduledTransactionId`, so the new row's history says where it came
+ * from.
+ */
+export async function enterOccurrence(
+  tx: Tx,
+  {
+    schedule,
+    date,
+    expected,
+    next,
+    actorId,
+    action = "entered",
+  }: {
+    schedule: ScheduleForEntry;
+    date: Date;
+    expected: Date;
+    next: Date | null;
+    actorId: string;
+    action?: string;
+  },
+): Promise<boolean> {
+  if (!(await advanceSchedule(tx, schedule.id, expected, next))) return false;
+
+  const { budgetId, accountId, amount, memo, categoryId } = schedule;
+  const marker = { scheduledTransactionId: schedule.id };
+
+  if (schedule.transferAccount) {
+    await createTransferPair(tx, {
+      budgetId,
+      actorId,
+      fromAccountId: accountId,
+      fromOnBudget: schedule.account.onBudget,
+      other: schedule.transferAccount,
+      date,
+      amount,
+      memo,
+      categoryId,
+      linkTransactionId: null,
+      auditExtra: marker,
+    });
+  } else {
+    const payeeId = schedule.payeeId;
+    await auditedCreate({
+      tx,
+      budgetId,
+      entityType: "TRANSACTION",
+      actorId,
+      apply: () =>
+        tx.transaction.create({
+          data: { accountId, payeeId, categoryId, date, amount, memo },
+        }),
+      entityId: (t) => t.id,
+      fields: () => ({ accountId, payeeId, categoryId, date, amount, memo, ...marker }),
+    });
+    await applyBalanceDelta(tx, accountId, amount);
+  }
+
+  await recordAuditEntry(tx, {
+    budgetId,
+    entityType: "SCHEDULED_TRANSACTION",
+    entityId: schedule.id,
+    action,
+    actorId,
+    changes: diffFields({ nextDate: expected }, { nextDate: next }),
+  });
+  return true;
+}
+
+/**
+ * Enters every occurrence of one schedule that's due by `today`, oldest
+ * first, in one database transaction. Stops early, without error, if
+ * another request got there first.
+ */
+async function enterDueForSchedule(schedule: ScheduleForEntry, today: Date): Promise<number> {
+  const { due, next } = dueOccurrences(schedule, today);
+  if (due.length === 0) return 0;
+
+  return prisma.$transaction(async (tx) => {
+    let entered = 0;
+    for (const [i, date] of due.entries()) {
+      const ok = await enterOccurrence(tx, {
+        schedule,
+        date,
+        expected: date,
+        next: due[i + 1] ?? next,
+        actorId: schedule.createdById,
+      });
+      if (!ok) break;
+      entered += 1;
+    }
+    return entered;
+  });
+}
+
+/**
+ * Enters every Scheduled Transaction occurrence in `budgetId` dated today
+ * (UTC) or earlier (ADR 0015). Every page that shows the Budget's money
+ * calls this before reading it, so a due schedule is always entered by
+ * the time anyone sees a balance. Safe to call concurrently.
+ *
+ * One schedule failing (say, a category that no longer fits a Transfer)
+ * is logged and left due rather than breaking the page; the rest are
+ * still entered.
+ */
+export async function enterDueScheduledTransactions(
+  budgetId: string,
+  today: Date = todayUTC(),
+): Promise<number> {
+  const schedules = await prisma.scheduledTransaction.findMany({
+    where: { budgetId, nextDate: { lte: today } },
+    orderBy: { nextDate: "asc" },
+    select: scheduleForEntrySelect,
+  });
+
+  let entered = 0;
+  for (const schedule of schedules) {
+    try {
+      entered += await enterDueForSchedule(schedule, today);
+    } catch (error) {
+      console.error(`Could not enter scheduled transaction ${schedule.id}`, error);
+    }
+  }
+  return entered;
+}

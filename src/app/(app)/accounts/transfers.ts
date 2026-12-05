@@ -125,6 +125,7 @@ export async function createTransferPair(
     memo,
     categoryId,
     linkTransactionId,
+    auditExtra = {},
   }: {
     budgetId: string;
     actorId: string;
@@ -136,6 +137,9 @@ export async function createTransferPair(
     memo: string | null;
     categoryId: string | null;
     linkTransactionId: string | null;
+    /** Extra fields for both rows' "created" audit diffs, e.g. the
+     * `scheduledTransactionId` an entered schedule leaves (ADR 0015). */
+    auditExtra?: Record<string, unknown>;
   },
 ): Promise<{ fromId: string; toId: string }> {
   const { fromCategoryId, toCategoryId } = categoryIdsForPair(
@@ -281,6 +285,7 @@ export async function createTransferPair(
           amount,
           memo,
           transferTransactionId: to.id,
+          ...auditExtra,
         },
       ),
     },
@@ -300,6 +305,7 @@ export async function createTransferPair(
           amount: -amount,
           memo,
           transferTransactionId: from.id,
+          ...auditExtra,
         },
       ),
     },
