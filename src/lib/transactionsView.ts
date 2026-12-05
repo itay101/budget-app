@@ -84,6 +84,7 @@ function toTransactionInput(t: {
   transferTransactionId: string | null;
   transferTransaction: { account: { name: string } } | null;
   account?: { name: string; onBudget?: boolean };
+  flag?: TransactionInput["flag"];
 }): TransactionInput {
   const transferOther =
     t.transferTransaction?.account.name ?? null;
@@ -101,6 +102,8 @@ function toTransactionInput(t: {
     transferTransactionId: t.transferTransactionId,
     transferOtherAccountName: transferOther,
     account: t.account,
+    // #245: each row carries its own flag (a Transfer's twin has its own).
+    flag: t.flag,
   };
 }
 
