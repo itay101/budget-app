@@ -1,11 +1,14 @@
 import {
+  checkImportDuplicates,
   deleteTransaction,
   deleteTransactions,
+  reconcileTransaction,
+  unreconcileTransaction,
   updateTransaction,
 } from "@/app/(app)/accounts/actions";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { requireBudgetAccess } from "@/lib/authorization";
+import { requireBudgetAccess, requireTransactionAccess } from "@/lib/authorization";
 import { assertCategoryUsable } from "@/lib/systemCategories";
 import { applyBalanceDelta } from "./ledger";
 import { deleteSplitLines, moveSplitLinesDate } from "./splitTransactions";
@@ -160,6 +163,33 @@ describe("deleting a split (#244)", () => {
     jest.mocked(prisma.transaction.findMany).mockResolvedValueOnce([{ id: "twin-2", ...counterpart }] as never);
     await expect(deleteTransactions(form({ transactionIds: JSON.stringify(["twin-2"]) }))).rejects.toThrow(
       /part of a split in Checking/,
+    );
+  });
+});
+
+describe("per-row actions skip a split's lines (#244)", () => {
+  it("refuses to reconcile or unreconcile a line: its cleared status is the split's", async () => {
+    jest.mocked(requireTransactionAccess).mockResolvedValue({ user: { id: "user-1" }, budgetId: "budget-1" } as never);
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue({
+      accountId: "checking",
+      cleared: "CLEARED",
+      parentTransactionId: "split-1",
+    } as never);
+
+    await expect(reconcileTransaction(form({ transactionId: "line-1" }))).rejects.toThrow(/from the split/);
+    await expect(unreconcileTransaction(form({ transactionId: "line-1" }))).rejects.toThrow(/from the split/);
+    expect(prisma.transaction.update).not.toHaveBeenCalled();
+  });
+
+  it("checks import duplicates against top-level rows only", async () => {
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([]);
+
+    await checkImportDuplicates(
+      form({ accountId: "checking", rows: JSON.stringify([{ date: "2026-12-01", payeeName: "Costco", memo: "", amount: -100 }]) }),
+    );
+
+    expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ accountId: "checking", parentTransactionId: null }) }),
     );
   });
 });

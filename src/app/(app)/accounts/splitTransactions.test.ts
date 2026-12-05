@@ -4,6 +4,7 @@ import {
   deleteSplitLines,
   moveSplitLinesDate,
 } from "@/app/(app)/accounts/splitTransactions";
+import { findTransferLinkCandidates } from "@/app/(app)/accounts/transfers";
 import { prisma } from "@/lib/prisma";
 import { assertCategoryUsable } from "@/lib/systemCategories";
 
@@ -259,5 +260,19 @@ describe("assertNotOwnedBySplit (#244)", () => {
         transferTransaction: { parentTransactionId: null, account: { name: "Savings" } },
       }),
     ).not.toThrow();
+  });
+});
+
+describe("findTransferLinkCandidates (#244)", () => {
+  it("offers only top-level rows that aren't splits", async () => {
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([]);
+
+    await findTransferLinkCandidates(tx, { otherAccountId: "savings", amount: -25_000, date });
+
+    expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ accountId: "savings", parentTransactionId: null, splitLines: { none: {} } }),
+      }),
+    );
   });
 });

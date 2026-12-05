@@ -127,6 +127,25 @@ describe("saveSplitTransaction: new split (#244 / ADR 0016)", () => {
   });
 });
 
+describe("saveSplitTransaction: Starting Balance (#244)", () => {
+  it("refuses to split a Starting Balance, new or existing", async () => {
+    const fields = { date: "2026-12-01", amount: "-100", lines: groceriesAndHousehold };
+    await expect(
+      saveSplitTransaction(form({ ...fields, accountId: "checking", payeeName: "Starting Balance" })),
+    ).rejects.toThrow("A Starting Balance can't be split.");
+
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValueOnce({
+      ...existing,
+      payee: { name: "Starting Balance" },
+    } as never);
+    await expect(saveSplitTransaction(form({ ...fields, transactionId: "txn-1" }))).rejects.toThrow(
+      "A Starting Balance can't be split.",
+    );
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    expect(prisma.transaction.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("saveSplitTransaction: an existing transaction (#244)", () => {
   it("splits it: replaces any lines, uncategorizes the parent and applies the amount change", async () => {
     jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue({ ...existing, amount: -90_000 } as never);
