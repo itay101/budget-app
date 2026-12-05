@@ -34,6 +34,7 @@ import {
 } from "./transfers";
 import { applyTransactionEdit } from "./applyTransactionEdit";
 import { assertNotOwnedBySplit, assertNotSplitLine, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
+import { deleteSchedulesTouchingAccount } from "./scheduledEntry";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -41,7 +42,12 @@ import {
   startingBalanceCategoryId,
   syncPaymentCategory,
 } from "@/lib/paymentCategories";
-import { ON_BUDGET_LOCKED_MESSAGE, parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
+import {
+  ON_BUDGET_LOCKED_MESSAGE,
+  ON_BUDGET_SCHEDULED_MESSAGE,
+  parseTransferPayeeName,
+  transferPayeeName,
+} from "@/lib/transfers";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -962,6 +968,39 @@ export async function unreconcileTransaction(formData: FormData) {
  * Balance transaction), not a bare field to overwrite.
  */
 // fallow-ignore-next-line complexity
+/** Schedules from the account and Transfer schedules into it (#243). */
+function countSchedulesTouching(accountId: string): Promise<number> {
+  return prisma.scheduledTransaction.count({
+    where: { OR: [{ accountId }, { transferAccountId: accountId }] },
+  });
+}
+
+/**
+ * ADR 0007 / ADR 0010: onBudget and type lock once the Account has any
+ * transaction (a Starting Balance counts). Close it and open a new one.
+ * onBudget also locks while schedules touch it (#243 / ADR 0015).
+ */
+async function assertAccountLocksAllow(
+  accountId: string,
+  before: { type: AccountType; onBudget: boolean },
+  data: { type?: AccountType; onBudget?: boolean },
+) {
+  const newType = data.type !== before.type ? data.type : undefined;
+  const flipsOnBudget = data.onBudget !== undefined && data.onBudget !== before.onBudget;
+  if (!flipsOnBudget && !newType) return;
+  const hasTransactions = (await prisma.transaction.count({ where: { accountId } })) > 0;
+  if (flipsOnBudget) await assertOnBudgetUnlocked(accountId, hasTransactions);
+  const typeLocked = newType && accountTypeChangeError(hasTransactions, newType, before.type);
+  if (typeLocked) throw new Error(typeLocked);
+}
+
+async function assertOnBudgetUnlocked(accountId: string, hasTransactions: boolean) {
+  if (hasTransactions) throw new Error(ON_BUDGET_LOCKED_MESSAGE);
+  if ((await countSchedulesTouching(accountId)) > 0) {
+    throw new Error(ON_BUDGET_SCHEDULED_MESSAGE);
+  }
+}
+
 export async function updateAccount(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
   if (!accountId) {
@@ -1009,20 +1048,7 @@ export async function updateAccount(formData: FormData) {
     select: { name: true, type: true, onBudget: true, closed: true },
   });
 
-  // ADR 0007 / ADR 0010: onBudget and type lock once the Account has any
-  // transaction (a Starting Balance counts). Close it and open a new one.
-  const locksOnBudget = data.onBudget !== undefined && data.onBudget !== before.onBudget;
-  const locksType = data.type !== undefined && data.type !== before.type;
-  if (locksOnBudget || locksType) {
-    const txnCount = await prisma.transaction.count({ where: { accountId } });
-    if (locksOnBudget && txnCount > 0) {
-      throw new Error(ON_BUDGET_LOCKED_MESSAGE);
-    }
-    if (data.type !== undefined) {
-      const typeLocked = accountTypeChangeError(txnCount > 0, data.type, before.type);
-      if (typeLocked) throw new Error(typeLocked);
-    }
-  }
+  await assertAccountLocksAllow(accountId, before, data);
   const after = { ...before, ...data };
 
   await prisma.$transaction(async (tx) => {
@@ -1037,6 +1063,10 @@ export async function updateAccount(formData: FormData) {
       apply: () => tx.account.update({ where: { id: accountId }, data }),
     });
     await syncPaymentCategory(tx, { budgetId, actorId: user.id, accountId, before, after });
+    // #243 / ADR 0015: a closed account gets nothing entered into it.
+    if (after.closed && !before.closed) {
+      await deleteSchedulesTouchingAccount(tx, { budgetId, actorId: user.id, accountId });
+    }
   });
 
   revalidateAccountPaths(accountId);

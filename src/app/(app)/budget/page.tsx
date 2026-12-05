@@ -46,6 +46,7 @@ import {
   autoAssign,
   undoAutoAssign,
 } from "./actions";
+import { enterDueScheduledTransactions } from "../accounts/scheduledEntry";
 
 const targetActions = { setTarget, removeTarget, snoozeTarget, unsnoozeTarget };
 
@@ -69,6 +70,8 @@ export default async function BudgetPage({
 }) {
   const params = await searchParams;
   const budget = await getCurrentBudget();
+  // ADR 0015: enter due Scheduled Transactions before reading any figure.
+  await enterDueScheduledTransactions(budget.id);
   const current = currentBudgetMonth();
   const range = await getBudgetMonthRange(budget.id);
 

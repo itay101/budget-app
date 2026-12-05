@@ -16,6 +16,7 @@ import {
   type Draft,
 } from "@/lib/transactionDraft";
 import { todayISODate } from "@/lib/dateRange";
+import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
 import { MoneyInput } from "@/components/MoneyInput";
 import { CategoryOptions } from "@/components/CategoryOptions";
 import { Icon } from "@/components/Icon";
@@ -34,6 +35,7 @@ import { useTransactionFilters } from "@/components/useTransactionFilters";
 import { useReconciliation } from "@/components/ReconciliationContext";
 import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
 import { useServerAction } from "@/components/useServerAction";
+import { PayeeSuggestions } from "@/components/PayeeSuggestions";
 import type { AccountType } from "@/lib/accountTypes";
 import type { FlagColor } from "@prisma/client";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
@@ -219,6 +221,7 @@ export function TransactionsTable({
   transferAccounts = [],
   accountOnBudget = true,
   createTransaction,
+  createScheduledTransaction,
   updateTransaction,
   deleteTransaction,
   deleteTransactions,
@@ -257,6 +260,10 @@ export function TransactionsTable({
   // (#34) - accounts/all has no single implicit account for a new
   // transaction to land on, so "Add Transaction" doesn't render there.
   createTransaction?: (formData: FormData) => Promise<void>;
+  // #243: the new-transaction row saves a Scheduled Transaction instead
+  // when Repeat isn't "Never" or the date is after today. Single-account
+  // only, like createTransaction.
+  createScheduledTransaction?: (formData: FormData) => Promise<void>;
   updateTransaction: (formData: FormData) => Promise<void>;
   deleteTransaction: (formData: FormData) => Promise<void>;
   // Bulk delete (#41) for the "Delete N selected" action - takes a
@@ -307,6 +314,9 @@ export function TransactionsTable({
   // list (#34). Only meaningful when createTransaction/accountId were
   // passed in - the button that sets this is hidden otherwise.
   const [addingNew, setAddingNew] = useState(false);
+  // #243: the new row's Repeat choice, picked in the toolbar while the row
+  // is open ("" = Never).
+  const [repeat, setRepeat] = useState("");
 
   // Whether the File Import modal (#35) is open. Same gating as
   // addingNew - only meaningful when importTransactions/accountId were
@@ -442,6 +452,9 @@ export function TransactionsTable({
               <Icon name="add" className="text-[1.1em]" />
               Add Transaction
             </button>
+            {addingNew && createScheduledTransaction && (
+              <RepeatSelect value={repeat} onChange={setRepeat} />
+            )}
             {checkImportDuplicates && importTransactions && (
               <button
                 type="button"
@@ -529,21 +542,13 @@ export function TransactionsTable({
       )}
 
       <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
-        <datalist id="payee-suggestions">
-          {payeeNames.map((name) => (
-            <option key={name} value={name} />
-          ))}
-          {/* #138: Transfers section — other open accounts as Transfer: labels. */}
-          {transferAccounts
-            .filter((a) => a.id !== accountId)
-            .map((a) => (
-              <option
-                key={`transfer-${a.id}`}
-                value={transferPayeeName(a.name)}
-                label={`Transfer: ${a.name}`}
-              />
-            ))}
-        </datalist>
+        {/* #138: Transfers section — other open accounts as Transfer: labels. */}
+        <PayeeSuggestions
+          id="payee-suggestions"
+          payeeNames={payeeNames}
+          transferAccounts={transferAccounts}
+          excludeAccountId={accountId}
+        />
 
         <div
           className={`hidden gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 md:grid ${gridCols}`}
@@ -577,10 +582,16 @@ export function TransactionsTable({
             transferAccounts={transferAccounts}
             createTransaction={createTransaction}
             saveSplitTransaction={saveSplitTransaction}
+            createScheduledTransaction={createScheduledTransaction}
+            repeat={repeat}
+            onRepeatChange={setRepeat}
             listTransferLinkCandidates={listTransferLinkCandidates}
             gridCols={gridCols}
             currency={currency}
-            onClose={() => setAddingNew(false)}
+            onClose={() => {
+              setAddingNew(false);
+              setRepeat("");
+            }}
           />
         )}
 
@@ -659,6 +670,37 @@ export function TransactionsTable({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * How often the transaction being added repeats (#243). It sits in the
+ * toolbar beside "Add Transaction" while the new row is open, rather than
+ * inside the row, so the row keeps a single select (its category).
+ */
+function RepeatSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1 text-small text-neutral-600">
+      <span>Repeat</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-sm border border-neutral-200 bg-neutral-0 px-1 py-1 text-small"
+      >
+        <option value="">Never</option>
+        {SCHEDULE_FREQUENCIES.filter((f) => f.value !== "ONCE").map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -1441,6 +1483,9 @@ function NewTransactionRow({
   transferAccounts,
   createTransaction,
   saveSplitTransaction,
+  createScheduledTransaction,
+  repeat,
+  onRepeatChange,
   listTransferLinkCandidates,
   gridCols,
   currency,
@@ -1453,6 +1498,12 @@ function NewTransactionRow({
   transferAccounts: TransferAccountOption[];
   createTransaction: (formData: FormData) => Promise<void>;
   saveSplitTransaction?: (formData: FormData) => Promise<void>;
+  createScheduledTransaction?: (formData: FormData) => Promise<void>;
+  // #243: "" is Never. Any other value, or a date after today, makes Save
+  // create a Scheduled Transaction (a future "Never" is a Once schedule).
+  // The control lives in the toolbar (RepeatSelect), outside this row.
+  repeat: string;
+  onRepeatChange: (value: string) => void;
   listTransferLinkCandidates?: (
     formData: FormData,
   ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
@@ -1462,11 +1513,15 @@ function NewTransactionRow({
 }) {
   const createAction = useServerAction(createTransaction);
   const splitAction = useServerAction(saveSplitTransaction ?? createTransaction);
-  const pending = createAction.pending || splitAction.pending;
-  const error = createAction.error || splitAction.error;
+  const scheduleAction = useServerAction(
+    createScheduledTransaction ?? createTransaction,
+  );
+  const pending = createAction.pending || splitAction.pending || scheduleAction.pending;
+  const error = createAction.error || splitAction.error || scheduleAction.error;
   const [draft, setDraft] = useState<Draft>(blankDraft);
   // #244: the lines while this new transaction is split, else null.
   const [splitLines, setSplitLines] = useState<SplitLineDraft[] | null>(null);
+
   const [linkCandidates, setLinkCandidates] = useState<
     { id: string; date: string; amount: number; memo: string | null }[]
   >([]);
@@ -1527,23 +1582,7 @@ function NewTransactionRow({
     patch({ categoryId: value });
   }
 
-  const canSplit = Boolean(saveSplitTransaction) && !transferOtherName;
-  const saveError = splitSaveError(splitLines, amountFromDraft(draft));
-
-  /** Saves the row: as a split when it has lines, else as one transaction. */
-  function run(fields: ReturnType<typeof fieldsFromDraft>) {
-    if (!splitLines) return createAction.run(fields);
-    return splitAction.run({
-      accountId,
-      date: draft.date,
-      payeeName: draft.payeeName,
-      memo: draft.memo,
-      amount: fields.amount,
-      lines: splitLinesFormValue(splitLines),
-    });
-  }
-
-  function fieldsFromDraft() {
+  function fieldsFromDraft(withLink = true) {
     return {
       accountId,
       date: draft.date,
@@ -1551,13 +1590,42 @@ function NewTransactionRow({
       categoryId: draft.categoryId,
       memo: draft.memo,
       amount: String(draftAmountInput(draft)),
-      ...(linkTransactionId ? { linkTransactionId } : {}),
+      ...(withLink && linkTransactionId ? { linkTransactionId } : {}),
     };
+  }
+
+  // Whether Save creates a Scheduled Transaction rather than a transaction.
+  const scheduling =
+    !!createScheduledTransaction && (repeat !== "" || draft.date > todayISODate());
+
+  // #244: a split saves as one transaction; scheduled splits aren't
+  // supported, so a row that would be scheduled can't be split.
+  const canSplit = Boolean(saveSplitTransaction) && !transferOtherName && !scheduling;
+  const saveError =
+    splitLines && scheduling
+      ? "A scheduled transaction can't be split."
+      : splitSaveError(splitLines, amountFromDraft(draft));
+
+  function run(): Promise<unknown> {
+    if (splitLines) {
+      return splitAction.run({
+        accountId,
+        date: draft.date,
+        payeeName: draft.payeeName,
+        memo: draft.memo,
+        amount: String(draftAmountInput(draft)),
+        lines: splitLinesFormValue(splitLines),
+      });
+    }
+    if (!scheduling) return createAction.run(fieldsFromDraft());
+    // A schedule can't link an existing row: its Transfer pairs are
+    // created fresh each time an occurrence is entered.
+    return scheduleAction.run({ ...fieldsFromDraft(false), frequency: repeat || "ONCE" });
   }
 
   async function handleSave() {
     try {
-      await run(fieldsFromDraft());
+      await run();
       onClose();
     } catch {
       // error is surfaced via `error` below
@@ -1566,9 +1634,10 @@ function NewTransactionRow({
 
   async function handleSaveAndAddAnother() {
     try {
-      await run(fieldsFromDraft());
+      await run();
       setDraft(blankDraft());
       setSplitLines(null);
+      onRepeatChange("");
       setLinkCandidates([]);
       setLinkTransactionId("");
     } catch {
@@ -1690,7 +1759,7 @@ function NewTransactionRow({
       )}
 
       {/* #138: offer to link a matching unlinked row in the other account. */}
-      {transferOtherName && linkCandidates.length > 0 && (
+      {!scheduling && transferOtherName && linkCandidates.length > 0 && (
         <div className="border-t border-neutral-100 px-200 py-2 text-small text-neutral-700">
           <label className="flex flex-wrap items-center gap-2">
             <span>Link existing in {transferOtherName}:</span>
@@ -1722,7 +1791,13 @@ function NewTransactionRow({
       <div
         className={`flex border-t border-neutral-100 px-200 pb-3 pt-2 md:grid md:items-center md:gap-2 md:pb-2 md:pt-1 ${gridCols}`}
       >
-        <div className="flex flex-1 flex-wrap justify-end gap-1 md:flex-none md:col-[1/-2]">
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-1 md:flex-none md:col-[1/-2]">
+          {scheduling && (
+            <span className="mr-auto flex items-center gap-1 text-small text-neutral-600">
+              <Icon name="event_repeat" className="text-[1.1em]" />
+              Saves as scheduled
+            </span>
+          )}
           <button
             type="button"
             onClick={onClose}

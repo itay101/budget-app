@@ -26,6 +26,23 @@ import {
 } from "../actions";
 import { saveSplitTransaction } from "@/app/(app)/accounts/splitActions";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
+import { loadScheduledView } from "@/lib/scheduledView";
+import { ScheduledTransactionsSection } from "@/components/ScheduledTransactionsSection";
+import { enterDueScheduledTransactions } from "../scheduledEntry";
+import {
+  createScheduledTransaction,
+  deleteScheduledTransaction,
+  enterScheduledTransactionNow,
+  skipScheduledTransaction,
+  updateScheduledTransaction,
+} from "../scheduleActions";
+
+const scheduleActions = {
+  updateScheduledTransaction,
+  skipScheduledTransaction,
+  enterScheduledTransactionNow,
+  deleteScheduledTransaction,
+};
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +55,9 @@ export default async function AccountPage({
 }) {
   const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const [budget, user] = await Promise.all([getCurrentBudget(), getCurrentUser()]);
+  // ADR 0015: enter due Scheduled Transactions before anything reads a
+  // balance (the lookup below already does).
+  await enterDueScheduledTransactions(budget.id);
 
   // An account from another of this user's budgets means the current
   // budget changed under this URL (switch/create/delete, #204): land on
@@ -59,6 +79,7 @@ export default async function AccountPage({
   const [
     { transactions, totalCount },
     { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
+    scheduledRows,
   ] = await Promise.all([
     loadTransactionsView({
       budgetId: budget.id,
@@ -66,6 +87,7 @@ export default async function AccountPage({
       filters,
     }),
     getTransactionEditOptions(budget.id),
+    loadScheduledView({ budgetId: budget.id, accountId: account.id }),
   ]);
 
   return (
@@ -107,6 +129,16 @@ export default async function AccountPage({
           </div>
         </div>
 
+        <ScheduledTransactionsSection
+          rows={scheduledRows}
+          categoryGroups={categoryGroups}
+          payeeNames={payeeNames}
+          transferAccounts={transferAccounts}
+          accountId={account.id}
+          currency={budget.currency}
+          actions={scheduleActions}
+        />
+
         <AccountFlagsProvider flagNames={flagNames}>
           <TransactionsTable
             transactions={transactions}
@@ -117,6 +149,7 @@ export default async function AccountPage({
             transferAccounts={transferAccounts}
             accountOnBudget={account.onBudget}
             createTransaction={createTransaction}
+            createScheduledTransaction={createScheduledTransaction}
             updateTransaction={updateTransaction}
             saveSplitTransaction={saveSplitTransaction}
             deleteTransaction={deleteTransaction}
