@@ -22,6 +22,12 @@ import { Icon } from "@/components/Icon";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { FlowFilter } from "@/components/FlowFilter";
+import { FlagFilter } from "@/components/FlagFilter";
+import {
+  BulkFlagButton,
+  FlagMark,
+  TransactionFlagButton,
+} from "@/components/FlagPicker";
 import { MemoFilter } from "@/components/MemoFilter";
 import { usePopover } from "@/components/usePopover";
 import { useTransactionFilters } from "@/components/useTransactionFilters";
@@ -29,6 +35,7 @@ import { useReconciliation } from "@/components/ReconciliationContext";
 import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
 import { useServerAction } from "@/components/useServerAction";
 import type { AccountType } from "@/lib/accountTypes";
+import type { FlagColor } from "@prisma/client";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import {
   parseTransferPayeeName,
@@ -54,6 +61,7 @@ type TransactionRowData = {
   accountOnBudget?: boolean;
   transferTransactionId: string | null;
   transferOtherAccountName: string | null;
+  flag: FlagColor | null;
 };
 
 // The shape TransactionsTable takes each transaction in, close to what a
@@ -73,6 +81,7 @@ export type TransactionInput = {
   transferTransactionId?: string | null;
   transferOtherAccountName?: string | null;
   account?: { name: string; onBudget?: boolean };
+  flag?: FlagColor | null;
 };
 
 function toRowData(t: TransactionInput): TransactionRowData {
@@ -88,6 +97,7 @@ function toRowData(t: TransactionInput): TransactionRowData {
     accountOnBudget: t.account?.onBudget,
     transferTransactionId: t.transferTransactionId ?? null,
     transferOtherAccountName: t.transferOtherAccountName ?? null,
+    flag: t.flag ?? null,
   };
 }
 
@@ -139,8 +149,8 @@ function formatGroupDate(iso: string): string {
 const inputClass =
   "w-full rounded-sm border border-transparent bg-transparent px-1 py-0.5 text-body hover:border-neutral-200 focus:border-brand-700 focus:bg-neutral-0 focus:outline-hidden focus:ring-1 focus:ring-brand-700";
 
-// The trailing column is icon-only actions (reconcile/kebab) rather than a
-// labeled field, so it's sized to just fit those two buttons - not the
+// The trailing column is icon-only actions (flag #245/reconcile/kebab)
+// rather than a labeled field, so it's sized to just fit those three buttons - not the
 // ~150px a labeled column would need - leaving the rest of the row to the
 // fields. A dirty row's Cancel/Save go in a strip below the fields
 // instead of widening this column for that transient case.
@@ -148,8 +158,8 @@ const inputClass =
 // for the input itself, desktop-only (mobile selects from the summary row
 // instead, see TransactionRow).
 const GRID_COLS_WITH_ACCOUNT =
-  "md:grid-cols-[28px_130px_110px_1fr_1fr_1fr_100px_100px_80px]";
-const GRID_COLS = "md:grid-cols-[28px_130px_1fr_1fr_1fr_100px_100px_80px]";
+  "md:grid-cols-[28px_130px_110px_1fr_1fr_1fr_100px_100px_104px]";
+const GRID_COLS = "md:grid-cols-[28px_130px_1fr_1fr_1fr_100px_100px_104px]";
 
 export function TransactionsTable({
   transactions,
@@ -311,6 +321,7 @@ export function TransactionsTable({
     preset: activePreset,
     category: categoryFilter,
     flow: flowFilter,
+    flag: flagFilter,
     memoFilter,
     hasActiveFilters,
     isPending,
@@ -322,6 +333,7 @@ export function TransactionsTable({
     clearDateFilter,
     handleCategoryChange,
     handleFlowChange,
+    handleFlagChange,
   } = useTransactionFilters(searchParams);
 
   // Consecutive transactions sharing a calendar day get one date-group
@@ -405,6 +417,7 @@ export function TransactionsTable({
             onChange={handleCategoryChange}
           />
           <FlowFilter value={flowFilter} onChange={handleFlowChange} />
+          <FlagFilter value={flagFilter ?? ""} onChange={handleFlagChange} />
           <DateRangeFilter
             dateFrom={dateFrom}
             dateTo={dateTo}
@@ -436,6 +449,10 @@ export function TransactionsTable({
             >
               Clear selection
             </button>
+            <BulkFlagButton
+              transactionIds={[...selectedIds]}
+              onDone={() => setSelectedIds(new Set())}
+            />
             <button
               type="button"
               onClick={handleBulkDelete}
@@ -957,6 +974,7 @@ function TransactionRow({
                   (isReconciled ? "text-brand-700" : "text-neutral-400")
                 }
               />
+              <FlagMark flag={transaction.flag} />
               <span className="truncate">
                 {committed.payeeName || "(No payee)"}
               </span>
@@ -1107,6 +1125,10 @@ function TransactionRow({
         </div>
 
         <div className="col-span-2 flex justify-end gap-1 md:col-span-1">
+          <TransactionFlagButton
+            transactionId={transaction.id}
+            flag={transaction.flag}
+          />
           {isReconciled ? (
             <button
               type="button"

@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { lookupAccountForPage } from "@/lib/accountLookup";
 import { formatMilliunits } from "@/lib/money";
 import { getTransactionEditOptions } from "@/lib/transactionOptions";
+import { AccountFlagsProvider } from "../AccountFlagsProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
 import { loadTransactionsView } from "@/lib/transactionsView";
 import { TransactionsTable } from "@/components/TransactionsTable";
@@ -56,7 +57,7 @@ export default async function AccountPage({
 
   const [
     { transactions, totalCount },
-    { categoryGroups, payeeNames, payeeLastCategory, transferAccounts },
+    { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
   ] = await Promise.all([
     loadTransactionsView({
       budgetId: budget.id,
@@ -105,29 +106,31 @@ export default async function AccountPage({
           </div>
         </div>
 
-        <TransactionsTable
-          transactions={transactions}
-          totalCount={totalCount}
-          categoryGroups={categoryGroups}
-          payeeNames={payeeNames}
-          payeeLastCategory={payeeLastCategory}
-          transferAccounts={transferAccounts}
-          accountOnBudget={account.onBudget}
-          createTransaction={createTransaction}
-          updateTransaction={updateTransaction}
-          deleteTransaction={deleteTransaction}
-          deleteTransactions={deleteTransactions}
-          reconcileTransaction={reconcileTransaction}
-          unreconcileTransaction={unreconcileTransaction}
-          listTransferLinkCandidates={listTransferLinkCandidates}
-          checkImportDuplicates={checkImportDuplicates}
-          importTransactions={importTransactions}
-          currency={budget.currency}
-          accountBalance={account.balance}
-          accountId={account.id}
-          accountType={account.type}
-          columnDetection={isColumnDetectionEnabled(process.env)}
-        />
+        <AccountFlagsProvider flagNames={flagNames}>
+          <TransactionsTable
+            transactions={transactions}
+            totalCount={totalCount}
+            categoryGroups={categoryGroups}
+            payeeNames={payeeNames}
+            payeeLastCategory={payeeLastCategory}
+            transferAccounts={transferAccounts}
+            accountOnBudget={account.onBudget}
+            createTransaction={createTransaction}
+            updateTransaction={updateTransaction}
+            deleteTransaction={deleteTransaction}
+            deleteTransactions={deleteTransactions}
+            reconcileTransaction={reconcileTransaction}
+            unreconcileTransaction={unreconcileTransaction}
+            listTransferLinkCandidates={listTransferLinkCandidates}
+            checkImportDuplicates={checkImportDuplicates}
+            importTransactions={importTransactions}
+            currency={budget.currency}
+            accountBalance={account.balance}
+            accountId={account.id}
+            accountType={account.type}
+            columnDetection={isColumnDetectionEnabled(process.env)}
+          />
+        </AccountFlagsProvider>
       </div>
     </ReconciliationProvider>
   );
