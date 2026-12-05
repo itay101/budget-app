@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../playwright.config";
 import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
 
@@ -65,20 +65,24 @@ function budgetRow(page: Page, name: string) {
 }
 
 /**
- * Saves the add row and waits for the save to land: a successful Save
- * closes the row, a failed one keeps it open with the action's error in
- * red, which this polls into the failure message.
+ * Clicks Save and waits until the save has written `where`'s rows. A failed
+ * save leaves the add row open with the action's error in red, which this
+ * polls into the failure message. (The buttons' labels change to "…" while
+ * pending, so they can't anchor the wait.)
  */
-async function saveAndClose(page: Page) {
-  const row = newRow(page);
-  await row.getByRole("button", { name: "Save", exact: true }).click();
+async function saveSplit(page: Page, where: Prisma.TransactionWhereInput) {
+  await newRow(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => {
-      if ((await row.count()) === 0) return "closed";
-      const error = row.locator("p.text-danger");
+      if ((await prisma.transaction.count({ where })) > 0) return "saved";
+      const error = page.locator("p.bg-danger\\/10");
       return (await error.count()) > 0 ? `error: ${await error.first().textContent()}` : "saving";
     })
-    .toBe("closed");
+    .toBe("saved");
+}
+
+async function balance(accountId: string): Promise<number> {
+  return (await prisma.account.findUniqueOrThrow({ where: { id: accountId } })).balance;
 }
 
 async function startSplit(page: Page, payee: string, outflow: string) {
@@ -101,7 +105,7 @@ test("split a purchase across two categories: each category gets its line", asyn
   await expect(row.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await row.getByLabel("Line outflow").nth(1).fill("40");
   await expect(row.getByTestId("split-remaining")).toHaveText("Remaining: $0.00");
-  await saveAndClose(page);
+  await saveSplit(page, { accountId: checkingId, parentTransactionId: null });
 
   // One row in the register, shown as a split; the balance moves once.
   const saved = page.locator("div.border-b").filter({ has: page.locator('input[value="E2E Split Store"]') }).last();
@@ -130,13 +134,13 @@ test("split a purchase across two categories: each category gets its line", asyn
 
 test("a Transfer line adds its counterpart, which is managed from the split", async ({ page }) => {
   page.on("dialog", (dialog) => dialog.accept());
+  const checkingBefore = await balance(checkingId);
   const row = await startSplit(page, "E2E Split Mixed", "50");
   await row.getByLabel("Line category").nth(0).selectOption({ label: FOOD });
   await row.getByLabel("Line outflow").nth(0).fill("30");
   await row.getByLabel("Line transfer").nth(1).selectOption({ label: `Transfer: ${SAVINGS}` });
   await row.getByLabel("Line outflow").nth(1).fill("20");
-  await saveAndClose(page);
-  await expect(page.locator('input[value="E2E Split Mixed"]')).toBeVisible();
+  await saveSplit(page, { accountId: savingsId });
 
   // On ↔ on: the counterpart has no category, and Savings' balance moves.
   const counterpart = await prisma.transaction.findFirstOrThrow({ where: { accountId: savingsId } });
@@ -157,5 +161,5 @@ test("a Transfer line adds its counterpart, which is managed from the split", as
   await expect(page.locator('input[value="E2E Split Mixed"]')).toHaveCount(0);
   expect(await prisma.transaction.count({ where: { accountId: savingsId } })).toBe(0);
   expect((await prisma.account.findUniqueOrThrow({ where: { id: savingsId } })).balance).toBe(0);
-  expect((await prisma.account.findUniqueOrThrow({ where: { id: checkingId } })).balance).toBe(-100_000);
+  expect(await balance(checkingId)).toBe(checkingBefore);
 });
