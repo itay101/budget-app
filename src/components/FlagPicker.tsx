@@ -149,7 +149,9 @@ function FlagPicker({
   disabled,
   renderTrigger,
 }: {
-  value: FlagColor | null;
+  // The current flag, or undefined when there isn't one to mark (the bulk
+  // picker: the selected rows may each carry a different flag).
+  value: FlagColor | null | undefined;
   onSelect: (flag: FlagColor | null) => Promise<unknown>;
   disabled?: boolean;
   renderTrigger: (props: TriggerProps) => React.ReactNode;
@@ -304,7 +306,7 @@ export function BulkFlagButton({
 
   return (
     <FlagPicker
-      value={null}
+      value={undefined}
       disabled={action.pending}
       onSelect={flagAll}
       renderTrigger={({ ref, onClick, disabled }) => (
