@@ -153,4 +153,42 @@ describe("loadTransactionsView", () => {
       }),
     );
   });
+
+  it("passes each row's flag through to the table (#245)", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "t1",
+        date: new Date("2026-11-15T00:00:00.000Z"),
+        payee: { name: "Costco" },
+        categoryId: null,
+        memo: null,
+        amount: -5_000,
+        cleared: "UNCLEARED",
+        transferTransactionId: null,
+        transferTransaction: null,
+        flag: "RED",
+      },
+      {
+        id: "t2",
+        date: new Date("2026-11-14T00:00:00.000Z"),
+        payee: { name: "Netflix" },
+        categoryId: null,
+        memo: null,
+        amount: -1_000,
+        cleared: "UNCLEARED",
+        transferTransactionId: null,
+        transferTransaction: null,
+        flag: null,
+      },
+    ] as never);
+    mockCount.mockResolvedValue(2);
+
+    const result = await loadTransactionsView({
+      budgetId: "budget-1",
+      accountId: "account-1",
+      filters: noFilters,
+    });
+
+    expect(result.transactions.map((t) => t.flag)).toEqual(["RED", null]);
+  });
 });
