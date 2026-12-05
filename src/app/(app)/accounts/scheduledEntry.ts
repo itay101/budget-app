@@ -124,30 +124,42 @@ export async function enterOccurrence(
   return true;
 }
 
+/** Occurrences entered per database transaction. Small enough that a long
+ * catch-up never runs into the interactive transaction's timeout. */
+export const ENTRY_BATCH_SIZE = 25;
+
 /**
  * Enters every occurrence of one schedule that's due by `today`, oldest
- * first, in one database transaction. Stops early, without error, if
- * another request got there first.
+ * first, committing every ENTRY_BATCH_SIZE occurrences. A catch-up cut
+ * short (a timeout, a crash) keeps what it committed, since each batch
+ * leaves the schedule's next date past what it entered; the next load
+ * carries on from there. Stops early, without error, if another request
+ * got there first.
  */
 async function enterDueForSchedule(schedule: ScheduleForEntry, today: Date): Promise<number> {
   const { due, next } = dueOccurrences(schedule, today);
-  if (due.length === 0) return 0;
-
-  return prisma.$transaction(async (tx) => {
-    let entered = 0;
-    for (const [i, date] of due.entries()) {
-      const ok = await enterOccurrence(tx, {
-        schedule,
-        date,
-        expected: date,
-        next: due[i + 1] ?? next,
-        actorId: schedule.createdById,
-      });
-      if (!ok) break;
-      entered += 1;
-    }
-    return entered;
-  });
+  let entered = 0;
+  for (let start = 0; start < due.length; start += ENTRY_BATCH_SIZE) {
+    const batch = due.slice(start, start + ENTRY_BATCH_SIZE);
+    const done = await prisma.$transaction(async (tx) => {
+      let count = 0;
+      for (const date of batch) {
+        const ok = await enterOccurrence(tx, {
+          schedule,
+          date,
+          expected: date,
+          next: due[start + count + 1] ?? next,
+          actorId: schedule.createdById,
+        });
+        if (!ok) break;
+        count += 1;
+      }
+      return count;
+    });
+    entered += done;
+    if (done < batch.length) break;
+  }
+  return entered;
 }
 
 /**
