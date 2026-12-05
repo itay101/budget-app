@@ -30,9 +30,11 @@ points at the split's parent, and deleting the parent deletes its lines.
   Category's re-pointing and recount
   ([ADR 0012](0012-deleting-a-category-is-a-hard-delete-that-merges-into-a-replacement.md)),
   the delete dialog's counts, Payment Category checks
-  ([ADR 0010](0010-credit-cards-get-a-payment-category-funded-cash-first-per-month.md))
-  and the payee's last-category suggestion. Lines count there. Parents never
-  do, because they have no category.
+  ([ADR 0010](0010-credit-cards-get-a-payment-category-funded-cash-first-per-month.md)).
+  Lines count there. Parents never do, because they have no category.
+- **The payee's last-category suggestion** ignores splits: lines have no
+  payee and parents have no category, so a split never becomes a payee's
+  suggested category.
 - **Uncategorized** (the budget row, its "N need a category" count and the
   Uncategorized filter) leaves split parents out. An uncategorized line
   counts like any uncategorized transaction.
