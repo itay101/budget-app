@@ -162,6 +162,13 @@ describe("BulkFlagButton (#245)", () => {
     expect(formData.get("flag")).toBe("PURPLE");
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("marks no option as current, since the selected rows may differ", () => {
+    render(<BulkFlagButton transactionIds={["t-1"]} onDone={onDone} />);
+    act(() => container.querySelector("button")!.click());
+
+    expect(panel()!.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+  });
 });
 
 describe("FlagMark (#245)", () => {
