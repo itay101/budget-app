@@ -5,7 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { DateRangePreset, presetDateRange } from "@/lib/dateRange";
 import {
   FILTER_PARAMS,
+  flagFilterParam,
+  hasActiveTransactionFilters,
   parseTransactionFiltersFromSearchParams,
+  type FlagFilterValue,
 } from "@/lib/transactionFilters";
 import type { FlowFilterValue } from "@/components/FlowFilter";
 
@@ -48,6 +51,7 @@ export function useTransactionFilters(searchParams: URLSearchParams) {
     category,
     direction: flow,
     q: urlQuery,
+    flag,
   } = parseTransactionFiltersFromSearchParams(searchParams);
 
   // The memo/payee text filter keeps its own local state so typing feels
@@ -91,12 +95,17 @@ export function useTransactionFilters(searchParams: URLSearchParams) {
   // Whether any of the four filters above is currently narrowing the list -
   // drives both the "Clear filters" button and the results summary below
   // the table.
-  const hasActiveFilters =
-    dateFrom !== "" ||
-    dateTo !== "" ||
-    category !== "" ||
-    flow !== "all" ||
-    memoFilter !== "";
+  // Reads the local memo text rather than the URL's `q`, so the button
+  // shows as soon as the user types, before the debounce pushes it.
+  const hasActiveFilters = hasActiveTransactionFilters({
+    dateFrom,
+    dateTo,
+    preset,
+    category,
+    direction: flow,
+    q: memoFilter,
+    flag,
+  });
 
   function clearAllFilters() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -108,6 +117,7 @@ export function useTransactionFilters(searchParams: URLSearchParams) {
       [FILTER_PARAMS.category]: null,
       [FILTER_PARAMS.direction]: null,
       [FILTER_PARAMS.q]: null,
+      [FILTER_PARAMS.flag]: null,
     });
   }
 
@@ -152,12 +162,17 @@ export function useTransactionFilters(searchParams: URLSearchParams) {
     });
   }
 
+  function handleFlagChange(value: FlagFilterValue) {
+    updateParams({ [FILTER_PARAMS.flag]: flagFilterParam(value) });
+  }
+
   return {
     dateFrom,
     dateTo,
     preset,
     category,
     flow,
+    flag,
     memoFilter,
     hasActiveFilters,
     isPending,
@@ -169,5 +184,6 @@ export function useTransactionFilters(searchParams: URLSearchParams) {
     clearDateFilter,
     handleCategoryChange,
     handleFlowChange,
+    handleFlagChange,
   };
 }
