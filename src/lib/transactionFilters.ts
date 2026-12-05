@@ -1,6 +1,6 @@
 // Shared query-param scheme + Prisma `where` builder for the transactions
 // list filters (date range #19, category #20, inflow/outflow #21,
-// memo/payee text #22) — used by both accounts/[id]/page.tsx and
+// memo/payee text #22, flag #245) — used by both accounts/[id]/page.tsx and
 // accounts/all/page.tsx so filtering happens in the DB query instead of
 // over the full fetched list (#24), and by TransactionsTable to read/write
 // the same params from the URL.
@@ -9,9 +9,10 @@
 // `where` clause) as well as be imported for the plain constant/type it
 // exports from client components, so it stays a neutral shared module.
 
-import type { Prisma } from "@prisma/client";
+import type { FlagColor, Prisma } from "@prisma/client";
 import { DateRangePreset, todayISODate } from "@/lib/dateRange";
 import type { FlowFilterValue } from "@/components/FlowFilter";
+import { parseFlagColor } from "@/lib/flags";
 
 /** Sentinel value for the "Uncategorized" filter — distinct from "" (all
  * categories) and from any real category id. Doubles as the `category` URL
@@ -27,7 +28,7 @@ const PRESET_KEYS: readonly DateRangePreset[] = [
   "1y",
 ];
 
-// The URL search-param names the four filters are read from / written to.
+// The URL search-param names the filters are read from / written to.
 export const FILTER_PARAMS = {
   dateFrom: "from",
   dateTo: "to",
@@ -35,7 +36,22 @@ export const FILTER_PARAMS = {
   category: "category",
   direction: "direction",
   q: "q",
+  flag: "flag",
 } as const;
+
+/** The flag filter (#245): "" = all, any flag, no flag, or one color. In
+ * the URL a color is written lowercase (`?flag=red`). */
+export type FlagFilterValue = "" | "flagged" | "unflagged" | FlagColor;
+
+function parseFlagFilter(raw: string): FlagFilterValue {
+  if (raw === "flagged" || raw === "unflagged") return raw;
+  return parseFlagColor(raw) ?? "";
+}
+
+/** The `flag` URL param value for a flag filter; null removes the param. */
+export function flagFilterParam(value: FlagFilterValue): string | null {
+  return value === "" ? null : value.toLowerCase();
+}
 
 export type TransactionFilters = {
   dateFrom: string; // "" = no lower bound
@@ -44,6 +60,9 @@ export type TransactionFilters = {
   category: string; // "" = all, UNCATEGORIZED = no category, else a category id
   direction: FlowFilterValue;
   q: string; // "" = no free-text filter
+  // Optional so callers that build a TransactionFilters by hand (e.g.
+  // budget.ts, e2e helpers) keep compiling; absent reads as "" (all).
+  flag?: FlagFilterValue;
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -72,6 +91,7 @@ export function parseTransactionFilters(
     direction:
       direction === "inflow" || direction === "outflow" ? direction : "all",
     q: firstParam(searchParams, FILTER_PARAMS.q),
+    flag: parseFlagFilter(firstParam(searchParams, FILTER_PARAMS.flag)),
   };
 }
 
@@ -103,7 +123,7 @@ function endOfDayUTC(isoDate: string): Date {
 }
 
 /**
- * The `where` fragment for the four transactions-list filters — spread
+ * The `where` fragment for the transactions-list filters — spread
  * into a `prisma.transaction.findMany`/`count` call's `where` alongside
  * whatever scopes the query to an account or budget.
  */
@@ -140,10 +160,18 @@ export function transactionFiltersWhere(
     ];
   }
 
+  if (filters.flag === "flagged") {
+    where.flag = { not: null };
+  } else if (filters.flag === "unflagged") {
+    where.flag = null;
+  } else if (filters.flag) {
+    where.flag = filters.flag;
+  }
+
   return where;
 }
 
-/** Whether any of the four filters is currently narrowing the list. */
+/** Whether any of the filters is currently narrowing the list. */
 export function hasActiveTransactionFilters(
   filters: TransactionFilters,
 ): boolean {
@@ -152,6 +180,7 @@ export function hasActiveTransactionFilters(
     filters.dateTo !== "" ||
     filters.category !== "" ||
     filters.direction !== "all" ||
-    filters.q !== ""
+    filters.q !== "" ||
+    (filters.flag ?? "") !== ""
   );
 }

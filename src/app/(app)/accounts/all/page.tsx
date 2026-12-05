@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { formatMilliunits } from "@/lib/money";
 import { getTransactionEditOptions } from "@/lib/transactionOptions";
+import { AccountFlagsProvider } from "../AccountFlagsProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
 import { loadTransactionsView } from "@/lib/transactionsView";
 import { TransactionsTable } from "@/components/TransactionsTable";
@@ -31,7 +32,7 @@ export default async function AllAccountsPage({
   const [
     accounts,
     { transactions, totalCount },
-    { categoryGroups, payeeNames, payeeLastCategory, transferAccounts },
+    { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
   ] = await Promise.all([
     prisma.account.findMany({
       where: { budgetId: budget.id, closed: false },
@@ -62,21 +63,23 @@ export default async function AllAccountsPage({
         </div>
       </div>
 
-      <TransactionsTable
-        transactions={transactions}
-        totalCount={totalCount}
-        categoryGroups={categoryGroups}
-        payeeNames={payeeNames}
-        payeeLastCategory={payeeLastCategory}
-        transferAccounts={transferAccounts}
-        updateTransaction={updateTransaction}
-        deleteTransaction={deleteTransaction}
-        deleteTransactions={deleteTransactions}
-        reconcileTransaction={reconcileTransaction}
-        unreconcileTransaction={unreconcileTransaction}
-        currency={budget.currency}
-        showAccount
-      />
+      <AccountFlagsProvider flagNames={flagNames}>
+        <TransactionsTable
+          transactions={transactions}
+          totalCount={totalCount}
+          categoryGroups={categoryGroups}
+          payeeNames={payeeNames}
+          payeeLastCategory={payeeLastCategory}
+          transferAccounts={transferAccounts}
+          updateTransaction={updateTransaction}
+          deleteTransaction={deleteTransaction}
+          deleteTransactions={deleteTransactions}
+          reconcileTransaction={reconcileTransaction}
+          unreconcileTransaction={unreconcileTransaction}
+          currency={budget.currency}
+          showAccount
+        />
+      </AccountFlagsProvider>
     </div>
   );
 }

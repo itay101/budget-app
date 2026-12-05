@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { FlagNames } from "@/lib/flags";
 
 /**
  * For each payee in the budget, the categoryId of that payee's most recent
@@ -39,9 +40,10 @@ async function getPayeeLastCategories(
  * per-payee default-category lookup, so the table can auto-fill a row's
  * category as soon as its payee is set. Payment Categories are omitted
  * from the picker (ADR 0010): no transaction can be categorized to one.
+ * `flagNames` is the Budget's optional name per flag color (#245).
  */
 export async function getTransactionEditOptions(budgetId: string) {
-  const [categoryGroups, payees, payeeLastCategory, transferAccounts] =
+  const [categoryGroups, payees, payeeLastCategory, transferAccounts, flagNameRows] =
     await Promise.all([
       prisma.categoryGroup.findMany({
         where: { budgetId },
@@ -65,7 +67,14 @@ export async function getTransactionEditOptions(budgetId: string) {
         orderBy: { name: "asc" },
         select: { id: true, name: true, onBudget: true },
       }),
+      prisma.budgetFlagName.findMany({
+        where: { budgetId },
+        select: { color: true, name: true },
+      }),
     ]);
+  const flagNames: FlagNames = Object.fromEntries(
+    flagNameRows.map((row) => [row.color, row.name]),
+  );
 
   return {
     categoryGroups: categoryGroups
@@ -80,5 +89,6 @@ export async function getTransactionEditOptions(budgetId: string) {
     payeeNames: payees.map((p) => p.name),
     payeeLastCategory,
     transferAccounts,
+    flagNames,
   };
 }

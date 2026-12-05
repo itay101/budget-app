@@ -68,6 +68,16 @@ is off-budget, the on-budget side is categorized like ordinary spending or
 income. Storage and editing rules: [ADR 0007](docs/adr/0007-transfers-are-paired-self-linked-transactions-and-on-budget-locks-once-used.md).
 _Avoid_: Move (that's moving money between categories, not accounts), transfer payee
 
+**Flag**:
+An optional color marker on a transaction, for following it up later (a
+reimbursement, a dispute, a hold). There are six fixed colors (red, orange,
+yellow, green, blue, purple) and a transaction has at most one. A Budget can
+give a color a name (e.g. red = "Reimburse"), shared by its Owner and
+Collaborators; an unnamed color shows its color name. Flags are purely
+presentational: they never affect a balance, Available or Ready to Assign.
+Each side of a Transfer has its own Flag. Introduced in #245.
+_Avoid_: Tag, label (there's one Flag per transaction, not a set of tags).
+
 **Move Money**:
 Shifting assigned money within one Budget Month from one category to
 another, or between a category and Ready to Assign. It changes only what is

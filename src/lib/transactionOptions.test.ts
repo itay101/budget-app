@@ -6,6 +6,7 @@ jest.mock("@/lib/prisma", () => ({
     categoryGroup: { findMany: jest.fn() },
     payee: { findMany: jest.fn() },
     account: { findMany: jest.fn() },
+    budgetFlagName: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
   },
 }));
@@ -13,6 +14,7 @@ jest.mock("@/lib/prisma", () => ({
 const mockCategoryGroupFindMany = jest.mocked(prisma.categoryGroup.findMany);
 const mockPayeeFindMany = jest.mocked(prisma.payee.findMany);
 const mockAccountFindMany = jest.mocked(prisma.account.findMany);
+const mockFlagNameFindMany = jest.mocked(prisma.budgetFlagName.findMany);
 const mockQueryRaw = jest.mocked(prisma.$queryRaw);
 
 describe("getTransactionEditOptions", () => {
@@ -21,6 +23,7 @@ describe("getTransactionEditOptions", () => {
     mockCategoryGroupFindMany.mockResolvedValue([]);
     mockPayeeFindMany.mockResolvedValue([]);
     mockAccountFindMany.mockResolvedValue([]);
+    mockFlagNameFindMany.mockResolvedValue([]);
     mockQueryRaw.mockResolvedValue([]);
   });
 
@@ -37,6 +40,9 @@ describe("getTransactionEditOptions", () => {
       expect.objectContaining({
         where: { budgetId: "budget-1", closed: false },
       }),
+    );
+    expect(mockFlagNameFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { budgetId: "budget-1" } }),
     );
 
     // payeeLastCategory's lookup (#88) is a raw query rather than a
@@ -76,5 +82,16 @@ describe("getTransactionEditOptions", () => {
       Costco: "cat-groceries",
       Netflix: "cat-subscriptions",
     });
+  });
+
+  it("maps the Budget's flag names into a color -> name record (#245)", async () => {
+    mockFlagNameFindMany.mockResolvedValue([
+      { color: "RED", name: "Reimburse" },
+      { color: "BLUE", name: "Disputed" },
+    ] as never);
+
+    const result = await getTransactionEditOptions("budget-1");
+
+    expect(result.flagNames).toEqual({ RED: "Reimburse", BLUE: "Disputed" });
   });
 });
