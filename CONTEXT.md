@@ -68,6 +68,15 @@ is off-budget, the on-budget side is categorized like ordinary spending or
 income. Storage and editing rules: [ADR 0007](docs/adr/0007-transfers-are-paired-self-linked-transactions-and-on-budget-locks-once-used.md).
 _Avoid_: Move (that's moving money between categories, not accounts), transfer payee
 
+**Scheduled Transaction**:
+A transaction set up ahead of time, once or repeating (daily up to every
+other year), including a Transfer. It is listed in the register's Scheduled
+section and has no effect on any balance, Available or Ready to Assign until
+it is **entered**. That happens on its date, automatically, the next time
+the Budget is opened. It can also be entered early ("Enter now", dated
+today) or skipped. A repeating one has no end date. Rules: [ADR 0015](docs/adr/0015-scheduled-transactions-are-entered-lazily-on-read-and-audited-as-their-creator.md).
+_Avoid_: recurring transaction, future transaction (an entered row with a later date is still a transaction).
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,

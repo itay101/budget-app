@@ -13,6 +13,22 @@ import {
   reconcileTransaction,
   unreconcileTransaction,
 } from "../actions";
+import { loadScheduledView } from "@/lib/scheduledView";
+import { ScheduledTransactionsSection } from "@/components/ScheduledTransactionsSection";
+import { enterDueScheduledTransactions } from "../scheduledEntry";
+import {
+  deleteScheduledTransaction,
+  enterScheduledTransactionNow,
+  skipScheduledTransaction,
+  updateScheduledTransaction,
+} from "../scheduleActions";
+
+const scheduleActions = {
+  updateScheduledTransaction,
+  skipScheduledTransaction,
+  enterScheduledTransactionNow,
+  deleteScheduledTransaction,
+};
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +39,8 @@ export default async function AllAccountsPage({
 }) {
   const resolvedSearchParams = await searchParams;
   const budget = await getCurrentBudget();
+  // ADR 0015: enter due Scheduled Transactions before reading balances.
+  await enterDueScheduledTransactions(budget.id);
 
   // The four transactions-list filters (#19-#22) are pushed down into this
   // `where` clause instead of being applied client-side (#24), so only the
@@ -33,12 +51,14 @@ export default async function AllAccountsPage({
     accounts,
     { transactions, totalCount },
     { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
+    scheduledRows,
   ] = await Promise.all([
     prisma.account.findMany({
       where: { budgetId: budget.id, closed: false },
     }),
     loadTransactionsView({ budgetId: budget.id, filters }),
     getTransactionEditOptions(budget.id),
+    loadScheduledView({ budgetId: budget.id }),
   ]);
 
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
@@ -62,6 +82,16 @@ export default async function AllAccountsPage({
           {formatMilliunits(total, budget.currency)}
         </div>
       </div>
+
+      <ScheduledTransactionsSection
+        rows={scheduledRows}
+        categoryGroups={categoryGroups}
+        payeeNames={payeeNames}
+        transferAccounts={transferAccounts}
+        showAccount
+        currency={budget.currency}
+        actions={scheduleActions}
+      />
 
       <AccountFlagsProvider flagNames={flagNames}>
         <TransactionsTable

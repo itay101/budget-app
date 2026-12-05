@@ -3,11 +3,14 @@ import { getCurrentBudget } from "@/lib/budget";
 import { formatMilliunits } from "@/lib/money";
 import { AccountsTable } from "@/components/AccountsTable";
 import { updateAccount } from "./actions";
+import { enterDueScheduledTransactions } from "./scheduledEntry";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPage() {
   const budget = await getCurrentBudget();
+  // ADR 0015: enter due Scheduled Transactions before reading balances.
+  await enterDueScheduledTransactions(budget.id);
 
   // Includes closed accounts too — this page is where you'd reopen one,
   // so it can't filter them out the way the sidebar and budget do.

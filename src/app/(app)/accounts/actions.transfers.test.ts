@@ -45,6 +45,8 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn(),
       count: jest.fn(),
     },
+    category: { findUnique: jest.fn() },
+    scheduledTransaction: { count: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -304,5 +306,36 @@ describe("updateAccount locks onBudget after transactions exist", () => {
         form({ accountId: "checking-1", onBudget: "false" }),
       ),
     ).rejects.toThrow(/On budget can't be changed/);
+  });
+});
+
+describe("updateAccount and Scheduled Transactions (#243 / ADR 0015)", () => {
+  const checking = { name: "Checking", type: "CHECKING", onBudget: true, closed: false };
+
+  it("refuses flipping onBudget while the account has schedules", async () => {
+    accountFindUnique.mockResolvedValue(checking as never);
+    jest.mocked(prisma.transaction.count).mockResolvedValue(0);
+    jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
+
+    await expect(
+      updateAccount(form({ accountId: "checking-1", onBudget: "false" })),
+    ).rejects.toThrow(/scheduled transactions/);
+    expect(prisma.scheduledTransaction.count).toHaveBeenCalledWith({
+      where: { OR: [{ accountId: "checking-1" }, { transferAccountId: "checking-1" }] },
+    });
+    expect(prisma.account.update).not.toHaveBeenCalled();
+  });
+
+  it("deletes the schedules touching an account as it's closed", async () => {
+    accountFindUnique.mockResolvedValue(checking as never);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([
+      { id: "own", accountId: "checking-1", transferAccountId: null },
+    ] as never);
+
+    await updateAccount(form({ accountId: "checking-1", closed: "true" }));
+
+    expect(prisma.scheduledTransaction.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["own"] } },
+    });
   });
 });

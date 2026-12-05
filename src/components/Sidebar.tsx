@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatMilliunits, getCurrencySymbol } from "@/lib/money";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { createAccount } from "@/app/(app)/accounts/actions";
+import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEntry";
 import {
   createBudget,
   deleteBudget,
@@ -30,6 +31,10 @@ export async function Sidebar() {
     listBudgets(),
     getCurrentUser(),
   ]);
+  // ADR 0015: the layout renders alongside the page, so it enters due
+  // Scheduled Transactions too before showing balances. The page's own
+  // call and this one can't both enter an occurrence (compare-and-set).
+  await enterDueScheduledTransactions(budget.id);
   const allAccounts = await prisma.account.findMany({
     where: { budgetId: budget.id },
     orderBy: { createdAt: "asc" },
