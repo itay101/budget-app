@@ -93,6 +93,20 @@ export async function requireTransactionAccess(transactionId: string) {
   return { user, budgetId: transaction.account.budgetId };
 }
 
+/** Authorizes access to a Scheduled Transaction by id (#243), via its
+ * Budget. */
+export async function requireScheduledTransactionAccess(scheduleId: string) {
+  const schedule = await prisma.scheduledTransaction.findUnique({
+    where: { id: scheduleId },
+    select: { budgetId: true },
+  });
+  if (!schedule) {
+    throw new Error("Scheduled transaction not found");
+  }
+  const { user } = await requireBudgetAccess(schedule.budgetId);
+  return { user, budgetId: schedule.budgetId };
+}
+
 /** Authorizes access to a CategoryGroup by id, via its Budget. Also
  * returns its `systemKind`, so an action can refuse to edit the system
  * Inflow group (assertNotSystem, src/lib/systemCategories.ts). */
