@@ -608,6 +608,26 @@ function ReconciliationBar({
     }
   }
 
+  // #242: square the gap up with a balance adjustment, then reconcile. The
+  // server recomputes the gap and refuses if it no longer equals this one.
+  async function handleAdjustAndReconcile() {
+    const confirmed = window.confirm(
+      `Add a Reconciliation Balance Adjustment of ${formatMilliunits(gap, currency)} and reconcile? ` +
+        "On an on-budget account it's categorized Inflow: Ready to Assign.",
+    );
+    if (!confirmed) return;
+    try {
+      await run({
+        accountId,
+        statementAmount: String(statementAmount),
+        expectedAdjustment: String(gap),
+      });
+      cancelReconciling();
+    } catch {
+      // error is surfaced via `error` below
+    }
+  }
+
   function handleCancel() {
     if (window.confirm("Stop reconciling this account? Nothing will change.")) {
       cancelReconciling();
@@ -651,6 +671,16 @@ function ReconciliationBar({
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
             {pending ? "Reconciling…" : "Reconcile"}
+          </button>
+        )}
+        {!matched && (
+          <button
+            type="button"
+            onClick={handleAdjustAndReconcile}
+            disabled={pending}
+            className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+          >
+            {pending ? "Reconciling…" : "Create adjustment & reconcile"}
           </button>
         )}
         <button

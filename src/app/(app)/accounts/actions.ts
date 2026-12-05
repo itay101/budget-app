@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
@@ -32,7 +33,7 @@ import {
   resolveTransferTarget,
 } from "./transfers";
 import { applyTransactionEdit } from "./applyTransactionEdit";
-import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
+import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
   ensurePaymentCategory,
@@ -723,26 +724,62 @@ export async function deleteTransactions(formData: FormData) {
 
 /**
  * Reconciles an account: every transaction on it whose `cleared` isn't
- * already `"RECONCILED"` is flipped to `"RECONCILED"`. This is the
- * happy-path half of the Reconcile flow (#30) — the caller has already
- * confirmed the account's current `balance` is correct, so there's nothing
- * left to adjust, just the cleared status to stamp. The mismatch/gap
- * tracking path (when the proposed amount is wrong) is a follow-up issue
- * and reuses this same action once the balance is squared up first.
+ * already `"RECONCILED"` is flipped to `"RECONCILED"` (#30).
+ *
+ * Without `statementAmount` the caller has confirmed the account's current
+ * `balance` is correct, so there's only the cleared status to stamp.
+ *
+ * With `statementAmount` (milliunits) and the gap the user confirmed as
+ * `expectedAdjustment`, a mismatch is squared up first (#242): a
+ * Reconciliation Balance Adjustment row for `statementAmount - balance`,
+ * already `RECONCILED`, categorized Inflow: Ready to Assign on an on-budget
+ * account and left uncategorized off-budget (ADR 0008). The gap is
+ * recomputed from the balance inside the transaction; if it no longer
+ * equals `expectedAdjustment` (a row changed since the user looked), the
+ * action throws and writes nothing rather than adjust by an amount the user
+ * never saw.
  */
 export async function reconcileAccount(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
   if (!accountId) {
     throw new Error("accountId is required");
   }
+  const statementAmount = optionalMilliunitsField(formData, "statementAmount");
+  const expectedAdjustment = optionalMilliunitsField(formData, "expectedAdjustment");
+  if (statementAmount !== null && expectedAdjustment === null) {
+    throw new Error("expectedAdjustment is required with statementAmount");
+  }
   const { user, budgetId } = await requireAccountAccess(accountId);
 
-  await prisma.$transaction(async (tx) => {
+  const adjusted = await prisma.$transaction(async (tx) => {
+    let adjustment = 0;
+    if (statementAmount !== null) {
+      const account = await tx.account.findUniqueOrThrow({
+        where: { id: accountId },
+        select: { balance: true, onBudget: true },
+      });
+      adjustment = statementAmount - account.balance;
+      if (adjustment !== expectedAdjustment) {
+        throw new Error(
+          "This account changed while you were reconciling. Review the gap and try again.",
+        );
+      }
+      if (adjustment !== 0) {
+        await createReconciliationAdjustment(tx, {
+          budgetId,
+          accountId,
+          actorId: user.id,
+          onBudget: account.onBudget,
+          amount: adjustment,
+        });
+      }
+    }
+
     const toReconcile = await tx.transaction.findMany({
       where: { accountId, cleared: { not: "RECONCILED" } },
       select: { id: true, cleared: true },
     });
-    if (toReconcile.length === 0) return;
+    if (toReconcile.length === 0) return adjustment !== 0;
 
     await tx.transaction.updateMany({
       where: { id: { in: toReconcile.map((t) => t.id) } },
@@ -759,9 +796,58 @@ export async function reconcileAccount(formData: FormData) {
         changes: diffFields({ cleared: t.cleared }, { cleared: "RECONCILED" }),
       })),
     );
+    return adjustment !== 0;
   });
 
-  revalidateAccountPaths(accountId, { budget: false });
+  // An adjustment moves the balance (and Ready to Assign, on-budget); a
+  // plain reconcile only flips `cleared`.
+  revalidateAccountPaths(accountId, { budget: adjusted });
+}
+
+/** Parses an optional milliunits form field; `null` when absent or blank. */
+function optionalMilliunitsField(formData: FormData, name: string): number | null {
+  const raw = formData.get(name);
+  if (raw === null || String(raw).trim() === "") return null;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) {
+    throw new Error(`${name} must be a whole number of milliunits`);
+  }
+  return value;
+}
+
+/**
+ * Writes reconcileAccount's balance adjustment row (#242): already
+ * `RECONCILED`, since it's what makes the account match the statement.
+ */
+async function createReconciliationAdjustment(
+  tx: Prisma.TransactionClient,
+  {
+    budgetId,
+    accountId,
+    actorId,
+    onBudget,
+    amount,
+  }: { budgetId: string; accountId: string; actorId: string; onBudget: boolean; amount: number },
+): Promise<void> {
+  const payeeId = await findOrCreatePayee(tx, budgetId, RECONCILIATION_ADJUSTMENT_PAYEE, actorId);
+  const categoryId = onBudget ? await readyToAssignCategoryId(tx, budgetId) : null;
+  const date = new Date();
+  const memo = "Reconciliation balance adjustment";
+  const cleared = "RECONCILED" as const;
+
+  await auditedCreate({
+    tx,
+    budgetId,
+    entityType: "TRANSACTION",
+    actorId,
+    apply: () =>
+      tx.transaction.create({
+        data: { accountId, payeeId, categoryId, date, amount, memo, cleared },
+      }),
+    entityId: (transaction) => transaction.id,
+    fields: () => ({ accountId, payeeId, categoryId, date, amount, memo, cleared }),
+  });
+  await applyBalanceDelta(tx, accountId, amount);
 }
 
 /**
