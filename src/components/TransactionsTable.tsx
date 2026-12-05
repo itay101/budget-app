@@ -39,7 +39,21 @@ import { PayeeSuggestions } from "@/components/PayeeSuggestions";
 import type { AccountType } from "@/lib/accountTypes";
 import type { FlagColor } from "@prisma/client";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
-import { parseTransferPayeeName, transferCategoryRule } from "@/lib/transfers";
+import {
+  parseTransferPayeeName,
+  transferCategoryRule,
+  transferPayeeName,
+} from "@/lib/transfers";
+import {
+  blankSplitLine,
+  splitLineAmount,
+  splitLineDraftFrom,
+  splitLinesError,
+  splitLinesFormValue,
+  SPLIT_CATEGORY_VALUE,
+  type SplitLineDraft,
+} from "@/lib/splitLines";
+import { SplitLineListRow, SplitLinesEditor } from "@/components/SplitLinesEditor";
 
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -60,6 +74,9 @@ type TransactionRowData = {
   transferTransactionId: string | null;
   transferOtherAccountName: string | null;
   flag: FlagColor | null;
+  splitLines: SplitLineInput[];
+  splitParentId: string | null;
+  splitCounterpartAccountName: string | null;
 };
 
 // The shape TransactionsTable takes each transaction in, close to what a
@@ -80,6 +97,22 @@ export type TransactionInput = {
   transferOtherAccountName?: string | null;
   account?: { name: string; onBudget?: boolean };
   flag?: FlagColor | null;
+  // #244 / ADR 0016. A split's lines, in entry order.
+  splitLines?: SplitLineInput[];
+  // Set on a line listed as its own row (a category filter): its split.
+  splitParentId?: string | null;
+  // Set on a split Transfer line's counterpart: the split's account, which
+  // is where it's edited.
+  splitCounterpartAccountName?: string | null;
+};
+
+export type SplitLineInput = {
+  id: string;
+  categoryId: string | null;
+  memo: string | null;
+  amount: number;
+  transferAccountId: string | null;
+  transferAccountName: string | null;
 };
 
 function toRowData(t: TransactionInput): TransactionRowData {
@@ -96,7 +129,27 @@ function toRowData(t: TransactionInput): TransactionRowData {
     transferTransactionId: t.transferTransactionId ?? null,
     transferOtherAccountName: t.transferOtherAccountName ?? null,
     flag: t.flag ?? null,
+    splitLines: t.splitLines ?? [],
+    splitParentId: t.splitParentId ?? null,
+    splitCounterpartAccountName: t.splitCounterpartAccountName ?? null,
   };
+}
+
+/** A split's saved lines as editor drafts, or null when it isn't split (#244). */
+function splitDraftsFrom(t: TransactionRowData): SplitLineDraft[] | null {
+  return t.splitLines.length > 0 ? t.splitLines.map(splitLineDraftFrom) : null;
+}
+
+/** The first two lines when a transaction is split: what it had, and a blank. */
+function startSplit(draft: Draft): SplitLineDraft[] {
+  const categoryId = draft.categoryId === SPLIT_CATEGORY_VALUE ? "" : draft.categoryId;
+  return [{ ...blankSplitLine(), categoryId, inflow: draft.inflow, outflow: draft.outflow }, blankSplitLine()];
+}
+
+/** Why the split can't be saved yet, or null (lines sum to the total). */
+function splitSaveError(lines: SplitLineDraft[] | null, total: number): string | null {
+  if (!lines) return null;
+  return splitLinesError(total, lines.map((line) => ({ amount: splitLineAmount(line) })));
 }
 
 function draftFrom(t: TransactionRowData): Draft {
@@ -177,6 +230,7 @@ export function TransactionsTable({
   listTransferLinkCandidates,
   checkImportDuplicates,
   importTransactions,
+  saveSplitTransaction,
   columnDetection,
   showAccount = false,
   currency = "USD",
@@ -226,6 +280,9 @@ export function TransactionsTable({
   // implicit destination account.
   checkImportDuplicates?: (formData: FormData) => Promise<boolean[]>;
   importTransactions?: (formData: FormData) => Promise<void>;
+  // Saves a split transaction (#244): offered as "Split" in the category
+  // picker when passed.
+  saveSplitTransaction?: (formData: FormData) => Promise<void>;
   showAccount?: boolean;
   currency?: string;
   // The owning account's live cached balance (#31) - only passed on the
@@ -277,13 +334,17 @@ export function TransactionsTable({
     error: bulkDeleteError,
   } = useServerAction(deleteTransactions);
 
+  // A split line listed under a category filter (#244) isn't a
+  // transaction of its own, so it can't be selected.
+  const selectableRows = useMemo(() => rows.filter((t) => !t.splitParentId), [rows]);
+
   useEffect(() => {
     setSelectedIds((prev) => {
-      const visibleIds = new Set(rows.map((t) => t.id));
+      const visibleIds = new Set(selectableRows.map((t) => t.id));
       const next = new Set([...prev].filter((id) => visibleIds.has(id)));
       return next.size === prev.size ? prev : next;
     });
-  }, [rows]);
+  }, [selectableRows]);
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) => {
@@ -294,10 +355,10 @@ export function TransactionsTable({
     });
   }
 
-  const allSelected = rows.length > 0 && selectedIds.size === rows.length;
+  const allSelected = selectableRows.length > 0 && selectedIds.size === selectableRows.length;
 
   function toggleSelectAll() {
-    setSelectedIds(allSelected ? new Set() : new Set(rows.map((t) => t.id)));
+    setSelectedIds(allSelected ? new Set() : new Set(selectableRows.map((t) => t.id)));
   }
 
   async function handleBulkDelete() {
@@ -497,7 +558,7 @@ export function TransactionsTable({
               type="checkbox"
               checked={allSelected}
               onChange={toggleSelectAll}
-              disabled={rows.length === 0}
+              disabled={selectableRows.length === 0}
               aria-label="Select all transactions"
               className="h-4 w-4 rounded-sm border-neutral-300 text-brand-700 focus:ring-brand-700"
             />
@@ -520,6 +581,7 @@ export function TransactionsTable({
             payeeLastCategory={payeeLastCategory}
             transferAccounts={transferAccounts}
             createTransaction={createTransaction}
+            saveSplitTransaction={saveSplitTransaction}
             createScheduledTransaction={createScheduledTransaction}
             repeat={repeat}
             onRepeatChange={setRepeat}
@@ -545,8 +607,22 @@ export function TransactionsTable({
                   {formatGroupDate(t.date)}
                 </div>
               )}
+              {t.splitParentId ? (
+                <SplitLineListRow
+                  date={t.date}
+                  payeeName={t.payeeName}
+                  accountName={showAccount ? t.accountName : undefined}
+                  categoryName={categoryNameFor(categoryGroups, t.categoryId) ?? "Uncategorized"}
+                  memo={t.memo}
+                  amount={t.amount}
+                  currency={currency}
+                  onShowSplit={() => handleCategoryChange("")}
+                />
+              ) : (
               <TransactionRow
                 transaction={t}
+                ownAccountId={accountId}
+                saveSplitTransaction={saveSplitTransaction}
                 accountOnBudget={accountOnBudget}
                 categoryGroups={categoryGroups}
                 payeeLastCategory={payeeLastCategory}
@@ -562,6 +638,7 @@ export function TransactionsTable({
                 onToggleSelected={() => toggleSelected(t.id)}
                 selectionDisabled={bulkDeletePending}
               />
+              )}
             </Fragment>
           );
         })}
@@ -768,6 +845,8 @@ function transferCategoryMode(
 
 function TransactionRow({
   transaction,
+  ownAccountId,
+  saveSplitTransaction,
   accountOnBudget,
   categoryGroups,
   payeeLastCategory,
@@ -784,6 +863,8 @@ function TransactionRow({
   selectionDisabled,
 }: {
   transaction: TransactionRowData;
+  ownAccountId?: string;
+  saveSplitTransaction?: (formData: FormData) => Promise<void>;
   accountOnBudget: boolean;
   categoryGroups: GroupOption[];
   payeeLastCategory: Record<string, string>;
@@ -802,15 +883,18 @@ function TransactionRow({
   currency: string;
 }) {
   const updateAction = useServerAction(updateTransaction);
+  const splitAction = useServerAction(saveSplitTransaction ?? updateTransaction);
   const deleteAction = useServerAction(deleteTransaction);
   const reconcileAction = useServerAction(reconcileTransaction);
   const unreconcileAction = useServerAction(unreconcileTransaction);
   const pending =
+    splitAction.pending ||
     updateAction.pending ||
     deleteAction.pending ||
     reconcileAction.pending ||
     unreconcileAction.pending;
   const error =
+    splitAction.error ||
     updateAction.error ||
     deleteAction.error ||
     reconcileAction.error ||
@@ -825,8 +909,19 @@ function TransactionRow({
   // and what Cancel reverts to); `draft` is what's currently in the
   // inputs. Editing only ever touches `draft` - nothing is sent to the
   // server until Submit.
-  const [committed, setCommitted] = useState(() => draftFrom(transaction));
+  const [committed, setCommitted] = useState(() => {
+    const saved = draftFrom(transaction);
+    // A split has no category of its own; the picker shows "Split (N)" (#244).
+    return transaction.splitLines.length > 0 ? { ...saved, categoryId: SPLIT_CATEGORY_VALUE } : saved;
+  });
   const [draft, setDraft] = useState(committed);
+
+  // #244: a split's lines as saved, and as being edited (null = not split).
+  const [committedSplit, setCommittedSplit] = useState(() => splitDraftsFrom(transaction));
+  const [splitLines, setSplitLines] = useState(committedSplit);
+  const [linesOpen, setLinesOpen] = useState(false);
+  // A split Transfer line's counterpart is edited from its split (ADR 0016).
+  const locked = transaction.splitCounterpartAccountName !== null;
 
   // The row's "more actions" menu (currently just Delete) - a small popover
   // off the kebab button, same open/position/outside-click pattern as
@@ -848,10 +943,21 @@ function TransactionRow({
     draft.categoryId !== committed.categoryId ||
     draft.memo !== committed.memo ||
     draft.inflow !== committed.inflow ||
-    draft.outflow !== committed.outflow;
+    draft.outflow !== committed.outflow ||
+    JSON.stringify(splitLines) !== JSON.stringify(committedSplit);
 
   function patch(fields: Partial<Draft>) {
     setDraft((d) => ({ ...d, ...fields }));
+  }
+
+  function handleCategoryChange(value: string) {
+    if (value === SPLIT_CATEGORY_VALUE) {
+      setSplitLines((lines) => lines ?? startSplit(draft));
+      setLinesOpen(true);
+    } else {
+      setSplitLines(null);
+    }
+    patch({ categoryId: value });
   }
 
   function handlePayeeChange(name: string) {
@@ -868,6 +974,25 @@ function TransactionRow({
 
   function handleCancel() {
     setDraft(committed);
+    setSplitLines(committedSplit);
+  }
+
+  async function handleSaveSplit(lines: SplitLineDraft[]) {
+    try {
+      await splitAction.run({
+        transactionId: transaction.id,
+        date: draft.date,
+        payeeName: draft.payeeName,
+        memo: draft.memo,
+        amount: String(draftAmountInput(draft)),
+        lines: splitLinesFormValue(lines),
+      });
+      setCommitted(draft);
+      setCommittedSplit(lines);
+      setExpanded(false);
+    } catch {
+      // error is surfaced via splitAction.error
+    }
   }
 
   async function handleSubmit() {
@@ -875,6 +1000,11 @@ function TransactionRow({
       transaction.cleared === "RECONCILED" &&
       !window.confirm("This transaction is reconciled. Save changes anyway?")
     ) {
+      return;
+    }
+
+    if (splitLines) {
+      await handleSaveSplit(splitLines);
       return;
     }
 
@@ -903,6 +1033,7 @@ function TransactionRow({
           : {}),
       });
       setCommitted(draft);
+      setCommittedSplit(null);
       setExpanded(false);
     } catch {
       // error is surfaced via updateAction.error
@@ -960,12 +1091,25 @@ function TransactionRow({
     rowOnBudget,
     transferAccounts,
   );
-  const categoryDisabled = isStartingBalance || categoryMode === "none";
-  const categoryDisabledTitle = isStartingBalance
-    ? "Starting balance can't be categorized"
-    : categoryMode === "none"
-      ? "This transfer can't have a category"
-      : undefined;
+  const categoryDisabled = locked || isStartingBalance || categoryMode === "none";
+  const categoryDisabledTitle = locked
+    ? `Edit it from the split in ${transaction.splitCounterpartAccountName}`
+    : isStartingBalance
+      ? "Starting balance can't be categorized"
+      : categoryMode === "none"
+        ? "This transfer can't have a category"
+        : undefined;
+  // #244: Split is offered for anything but a Transfer or Starting Balance.
+  const canSplit =
+    Boolean(saveSplitTransaction) &&
+    !isStartingBalance &&
+    !transaction.transferTransactionId &&
+    !parseTransferPayeeName(draft.payeeName);
+  const splitLabel = splitLines ? `Split (${splitLines.length})` : "Split…";
+  const lineTransferAccounts = transferAccounts.filter(
+    (a) => a.id !== ownAccountId && a.name !== transaction.accountName,
+  );
+  const saveError = splitSaveError(splitLines, amountFromDraft(draft));
 
   return (
     <div
@@ -1020,7 +1164,7 @@ function TransactionRow({
               </span>
             </div>
             <span className="mt-1 inline-block max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 text-small text-neutral-600">
-              {categoryName ?? "Uncategorized"}
+              {committedSplit ? `Split (${committedSplit.length})` : (categoryName ?? "Uncategorized")}
             </span>
           </div>
           <div className="shrink-0 text-right">
@@ -1086,6 +1230,7 @@ function TransactionRow({
             type="date"
             value={draft.date}
             onChange={(e) => patch({ date: e.target.value })}
+            disabled={locked}
             className={inputClass}
           />
         </div>
@@ -1107,6 +1252,7 @@ function TransactionRow({
             list="payee-suggestions"
             placeholder="Payee"
             onChange={(e) => handlePayeeChange(e.target.value)}
+            disabled={locked}
             className={inputClass}
           />
         </div>
@@ -1115,14 +1261,31 @@ function TransactionRow({
           <label className="mb-1 block text-small text-neutral-600 md:hidden">
             Category
           </label>
-          <CategoryOptions
-            groups={categoryGroups}
-            value={draft.categoryId}
-            onChange={(value) => patch({ categoryId: value })}
-            disabled={categoryDisabled}
-            disabledTitle={categoryDisabledTitle}
-            className={inputClass}
-          />
+          <div className="flex items-center gap-1">
+            <CategoryOptions
+              groups={categoryGroups}
+              value={draft.categoryId}
+              onChange={handleCategoryChange}
+              disabled={categoryDisabled}
+              disabledTitle={categoryDisabledTitle}
+              className={inputClass}
+              splitOption={canSplit || splitLines ? splitLabel : undefined}
+            />
+            {splitLines && (
+              <button
+                type="button"
+                onClick={() => setLinesOpen((open) => !open)}
+                title={linesOpen ? "Hide split lines" : "Show split lines"}
+                className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100"
+              >
+                <Icon
+                  name={linesOpen ? "expand_less" : "expand_more"}
+                  label={linesOpen ? "Hide split lines" : "Show split lines"}
+                  className="text-[1.1em]"
+                />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="col-span-2 md:col-span-1">
@@ -1134,6 +1297,7 @@ function TransactionRow({
             value={draft.memo}
             placeholder="Memo"
             onChange={(e) => patch({ memo: e.target.value })}
+            disabled={locked}
             className={inputClass}
           />
         </div>
@@ -1147,6 +1311,7 @@ function TransactionRow({
             value={draft.inflow}
             placeholder="0.00"
             onChange={(e) => patch({ inflow: e.target.value, outflow: "" })}
+            disabled={locked}
             className={inputClass + " text-right text-success"}
           />
         </div>
@@ -1160,6 +1325,7 @@ function TransactionRow({
             value={draft.outflow}
             placeholder="0.00"
             onChange={(e) => patch({ outflow: e.target.value, inflow: "" })}
+            disabled={locked}
             className={inputClass + " text-right text-danger"}
           />
         </div>
@@ -1224,19 +1390,43 @@ function TransactionRow({
                 }}
                 className="z-50 w-40 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0 py-1 shadow-lg"
               >
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small text-danger hover:bg-danger/10"
-                >
-                  <Icon name="delete" className="text-[1.1em]" />
-                  Delete
-                </button>
+                {locked ? (
+                  <p className="px-3 py-1.5 text-small text-neutral-600">
+                    Delete it from the split in {transaction.splitCounterpartAccountName}
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDelete}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small text-danger hover:bg-danger/10"
+                  >
+                    <Icon name="delete" className="text-[1.1em]" />
+                    Delete
+                  </button>
+                )}
               </div>,
               document.body,
             )}
         </div>
       </div>
+
+      {locked && (
+        <p className="px-200 pb-2 text-small text-neutral-600">
+          Part of a split in {transaction.splitCounterpartAccountName}. Edit it there.
+        </p>
+      )}
+
+      {splitLines && (linesOpen || isDirty) && (
+        <SplitLinesEditor
+          lines={splitLines}
+          onChange={setSplitLines}
+          total={amountFromDraft(draft)}
+          categoryGroups={categoryGroups}
+          transferAccounts={lineTransferAccounts}
+          accountOnBudget={rowOnBudget}
+          currency={currency}
+        />
+      )}
 
       {/* Cancel/Save get their own strip below the fields while the row is
           dirty, rather than joining reconcile/kebab in the 80px trailing
@@ -1262,8 +1452,8 @@ function TransactionRow({
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={pending}
-              title="Save"
+              disabled={pending || saveError !== null}
+              title={saveError ?? "Save"}
               className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
             >
               {pending ? "…" : "Save"}
@@ -1292,6 +1482,7 @@ function NewTransactionRow({
   payeeLastCategory,
   transferAccounts,
   createTransaction,
+  saveSplitTransaction,
   createScheduledTransaction,
   repeat,
   onRepeatChange,
@@ -1306,6 +1497,7 @@ function NewTransactionRow({
   payeeLastCategory: Record<string, string>;
   transferAccounts: TransferAccountOption[];
   createTransaction: (formData: FormData) => Promise<void>;
+  saveSplitTransaction?: (formData: FormData) => Promise<void>;
   createScheduledTransaction?: (formData: FormData) => Promise<void>;
   // #243: "" is Never. Any other value, or a date after today, makes Save
   // create a Scheduled Transaction (a future "Never" is a Once schedule).
@@ -1320,12 +1512,15 @@ function NewTransactionRow({
   onClose: () => void;
 }) {
   const createAction = useServerAction(createTransaction);
+  const splitAction = useServerAction(saveSplitTransaction ?? createTransaction);
   const scheduleAction = useServerAction(
     createScheduledTransaction ?? createTransaction,
   );
-  const pending = createAction.pending || scheduleAction.pending;
-  const error = createAction.error ?? scheduleAction.error;
+  const pending = createAction.pending || splitAction.pending || scheduleAction.pending;
+  const error = createAction.error || splitAction.error || scheduleAction.error;
   const [draft, setDraft] = useState<Draft>(blankDraft);
+  // #244: the lines while this new transaction is split, else null.
+  const [splitLines, setSplitLines] = useState<SplitLineDraft[] | null>(null);
 
   const [linkCandidates, setLinkCandidates] = useState<
     { id: string; date: string; amount: number; memo: string | null }[]
@@ -1381,6 +1576,12 @@ function NewTransactionRow({
     listTransferLinkCandidates,
   ]);
 
+  function handleCategoryChange(value: string) {
+    if (value === SPLIT_CATEGORY_VALUE) setSplitLines((lines) => lines ?? startSplit(draft));
+    else setSplitLines(null);
+    patch({ categoryId: value });
+  }
+
   function fieldsFromDraft(withLink = true) {
     return {
       accountId,
@@ -1397,7 +1598,25 @@ function NewTransactionRow({
   const scheduling =
     !!createScheduledTransaction && (repeat !== "" || draft.date > todayISODate());
 
+  // #244: a split saves as one transaction; scheduled splits aren't
+  // supported, so a row that would be scheduled can't be split.
+  const canSplit = Boolean(saveSplitTransaction) && !transferOtherName && !scheduling;
+  const saveError =
+    splitLines && scheduling
+      ? "A scheduled transaction can't be split."
+      : splitSaveError(splitLines, amountFromDraft(draft));
+
   function run(): Promise<unknown> {
+    if (splitLines) {
+      return splitAction.run({
+        accountId,
+        date: draft.date,
+        payeeName: draft.payeeName,
+        memo: draft.memo,
+        amount: String(draftAmountInput(draft)),
+        lines: splitLinesFormValue(splitLines),
+      });
+    }
     if (!scheduling) return createAction.run(fieldsFromDraft());
     // A schedule can't link an existing row: its Transfer pairs are
     // created fresh each time an occurrence is entered.
@@ -1417,6 +1636,7 @@ function NewTransactionRow({
     try {
       await run();
       setDraft(blankDraft());
+      setSplitLines(null);
       onRepeatChange("");
       setLinkCandidates([]);
       setLinkTransactionId("");
@@ -1474,7 +1694,8 @@ function NewTransactionRow({
           <CategoryOptions
             groups={categoryGroups}
             value={draft.categoryId}
-            onChange={(value) => patch({ categoryId: value })}
+            onChange={handleCategoryChange}
+            splitOption={canSplit ? (splitLines ? `Split (${splitLines.length})` : "Split…") : undefined}
             disabled={categoryMode === "none"}
             disabledTitle={
               categoryMode === "none"
@@ -1524,6 +1745,18 @@ function NewTransactionRow({
           />
         </div>
       </div>
+
+      {splitLines && (
+        <SplitLinesEditor
+          lines={splitLines}
+          onChange={setSplitLines}
+          total={amountFromDraft(draft)}
+          categoryGroups={categoryGroups}
+          transferAccounts={transferAccounts.filter((a) => a.id !== accountId)}
+          accountOnBudget={accountOnBudget}
+          currency={currency}
+        />
+      )}
 
       {/* #138: offer to link a matching unlinked row in the other account. */}
       {!scheduling && transferOtherName && linkCandidates.length > 0 && (
@@ -1577,8 +1810,8 @@ function NewTransactionRow({
           <button
             type="button"
             onClick={handleSaveAndAddAnother}
-            disabled={pending}
-            title="Save and add another"
+            disabled={pending || saveError !== null}
+            title={saveError ?? "Save and add another"}
             className="rounded-sm border border-brand-700 px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
           >
             {pending ? "…" : "Save and add another"}
@@ -1586,8 +1819,8 @@ function NewTransactionRow({
           <button
             type="button"
             onClick={handleSave}
-            disabled={pending}
-            title="Save"
+            disabled={pending || saveError !== null}
+            title={saveError ?? "Save"}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
             {pending ? "…" : "Save"}

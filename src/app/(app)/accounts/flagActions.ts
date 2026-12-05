@@ -16,6 +16,7 @@ import {
   requireTransactionAccess,
 } from "@/lib/authorization";
 import { auditedUpdate, diffFields, recordAuditEntries } from "@/lib/audit";
+import { assertNotSplitLine } from "./splitTransactions";
 import {
   flagNameAuditField,
   normalizeFlagName,
@@ -48,8 +49,9 @@ export async function setTransactionFlag(formData: FormData) {
   const { user, budgetId } = await requireTransactionAccess(transactionId);
   const transaction = await prisma.transaction.findUniqueOrThrow({
     where: { id: transactionId },
-    select: { accountId: true, flag: true },
+    select: { accountId: true, flag: true, parentTransactionId: true },
   });
+  assertNotSplitLine(transaction);
   if (transaction.flag === flag) return;
 
   await prisma.$transaction((tx) =>
@@ -94,6 +96,8 @@ export async function setTransactionsFlag(formData: FormData) {
   const changed = await prisma.transaction.findMany({
     where: {
       id: { in: transactionIds.map(String) },
+      // A split's lines carry no flag of their own (ADR 0016).
+      parentTransactionId: null,
       ...(flag === null
         ? { flag: { not: null } }
         : { OR: [{ flag: null }, { flag: { not: flag } }] }),

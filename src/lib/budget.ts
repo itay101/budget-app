@@ -50,7 +50,7 @@ import {
   type BudgetMonthRange,
 } from "@/lib/budgetMonth";
 import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters";
-import { allAccountsTransactionWhere } from "@/lib/transactionsView";
+import { allAccountsTransactionWhere, splitScopeWhere } from "@/lib/transactionsView";
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
 import { monthSummaryFor, nextMonthCostToBeMe, type MonthSummary } from "@/lib/monthSummary";
 
@@ -615,6 +615,11 @@ async function loadReadyToAssignTotals(
           (t."categoryId" IS NULL AND t."transferTransactionId" IS NULL)
           OR c."systemKind" = 'READY_TO_ASSIGN'
         )
+        -- #244 / ADR 0016: a split parent has no category, but its lines
+        -- carry the money; it isn't Uncategorized.
+        AND NOT EXISTS (
+          SELECT 1 FROM "Transaction" line WHERE line."parentTransactionId" = t.id
+        )
         AND t."date" < ${`${formatBudgetMonth(incomeUntil)}-01`}::timestamp
       GROUP BY 1, 2, 4, 5
     `,
@@ -656,17 +661,21 @@ async function loadReadyToAssignTotals(
  */
 async function countUncategorizedInMonth(budgetId: string, month: Date): Promise<number> {
   const { from, to } = monthDateRange(month);
+  const filters = {
+    dateFrom: from,
+    dateTo: to,
+    preset: null,
+    category: UNCATEGORIZED,
+    direction: "all" as const,
+    q: "",
+  };
   return prisma.transaction.count({
     where: {
       ...allAccountsTransactionWhere(budgetId),
-      ...transactionFiltersWhere({
-        dateFrom: from,
-        dateTo: to,
-        preset: null,
-        category: UNCATEGORIZED,
-        direction: "all",
-        q: "",
-      }),
+      ...transactionFiltersWhere(filters),
+      // #244: the same split scope as the list, so a split parent is never
+      // counted and an uncategorized line is (ADR 0016).
+      ...splitScopeWhere(filters),
     },
   });
 }
