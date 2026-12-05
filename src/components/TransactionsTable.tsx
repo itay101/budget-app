@@ -257,6 +257,9 @@ export function TransactionsTable({
   // list (#34). Only meaningful when createTransaction/accountId were
   // passed in - the button that sets this is hidden otherwise.
   const [addingNew, setAddingNew] = useState(false);
+  // #243: the new row's Repeat choice, picked in the toolbar while the row
+  // is open ("" = Never).
+  const [repeat, setRepeat] = useState("");
 
   // Whether the File Import modal (#35) is open. Same gating as
   // addingNew - only meaningful when importTransactions/accountId were
@@ -388,6 +391,9 @@ export function TransactionsTable({
               <Icon name="add" className="text-[1.1em]" />
               Add Transaction
             </button>
+            {addingNew && createScheduledTransaction && (
+              <RepeatSelect value={repeat} onChange={setRepeat} />
+            )}
             {checkImportDuplicates && importTransactions && (
               <button
                 type="button"
@@ -515,10 +521,15 @@ export function TransactionsTable({
             transferAccounts={transferAccounts}
             createTransaction={createTransaction}
             createScheduledTransaction={createScheduledTransaction}
+            repeat={repeat}
+            onRepeatChange={setRepeat}
             listTransferLinkCandidates={listTransferLinkCandidates}
             gridCols={gridCols}
             currency={currency}
-            onClose={() => setAddingNew(false)}
+            onClose={() => {
+              setAddingNew(false);
+              setRepeat("");
+            }}
           />
         )}
 
@@ -582,6 +593,37 @@ export function TransactionsTable({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * How often the transaction being added repeats (#243). It sits in the
+ * toolbar beside "Add Transaction" while the new row is open, rather than
+ * inside the row, so the row keeps a single select (its category).
+ */
+function RepeatSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-1 text-small text-neutral-600">
+      <span>Repeat</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="rounded-sm border border-neutral-200 bg-neutral-0 px-1 py-1 text-small"
+      >
+        <option value="">Never</option>
+        {SCHEDULE_FREQUENCIES.filter((f) => f.value !== "ONCE").map((f) => (
+          <option key={f.value} value={f.value}>
+            {f.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -1251,6 +1293,8 @@ function NewTransactionRow({
   transferAccounts,
   createTransaction,
   createScheduledTransaction,
+  repeat,
+  onRepeatChange,
   listTransferLinkCandidates,
   gridCols,
   currency,
@@ -1263,6 +1307,11 @@ function NewTransactionRow({
   transferAccounts: TransferAccountOption[];
   createTransaction: (formData: FormData) => Promise<void>;
   createScheduledTransaction?: (formData: FormData) => Promise<void>;
+  // #243: "" is Never. Any other value, or a date after today, makes Save
+  // create a Scheduled Transaction (a future "Never" is a Once schedule).
+  // The control lives in the toolbar (RepeatSelect), outside this row.
+  repeat: string;
+  onRepeatChange: (value: string) => void;
   listTransferLinkCandidates?: (
     formData: FormData,
   ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
@@ -1277,9 +1326,7 @@ function NewTransactionRow({
   const pending = createAction.pending || scheduleAction.pending;
   const error = createAction.error ?? scheduleAction.error;
   const [draft, setDraft] = useState<Draft>(blankDraft);
-  // #243: "" is Never. Any other value, or a date after today, makes Save
-  // create a Scheduled Transaction (a future "Never" is a Once schedule).
-  const [repeat, setRepeat] = useState("");
+
   const [linkCandidates, setLinkCandidates] = useState<
     { id: string; date: string; amount: number; memo: string | null }[]
   >([]);
@@ -1370,7 +1417,7 @@ function NewTransactionRow({
     try {
       await run();
       setDraft(blankDraft());
-      setRepeat("");
+      onRepeatChange("");
       setLinkCandidates([]);
       setLinkTransactionId("");
     } catch {
@@ -1512,23 +1559,11 @@ function NewTransactionRow({
         className={`flex border-t border-neutral-100 px-200 pb-3 pt-2 md:grid md:items-center md:gap-2 md:pb-2 md:pt-1 ${gridCols}`}
       >
         <div className="flex flex-1 flex-wrap items-center justify-end gap-1 md:flex-none md:col-[1/-2]">
-          {createScheduledTransaction && (
-            <label className="mr-auto flex items-center gap-1 text-small text-neutral-600">
-              <span>Repeat</span>
-              <select
-                value={repeat}
-                onChange={(e) => setRepeat(e.target.value)}
-                className="rounded-sm border border-neutral-200 bg-neutral-0 px-1 py-0.5 text-small"
-              >
-                <option value="">Never</option>
-                {SCHEDULE_FREQUENCIES.filter((f) => f.value !== "ONCE").map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-              {scheduling && <span className="text-neutral-500">· saves as scheduled</span>}
-            </label>
+          {scheduling && (
+            <span className="mr-auto flex items-center gap-1 text-small text-neutral-600">
+              <Icon name="event_repeat" className="text-[1.1em]" />
+              Saves as scheduled
+            </span>
           )}
           <button
             type="button"

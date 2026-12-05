@@ -61,7 +61,7 @@ test("create a monthly schedule, enter it now, then delete it", async ({ page })
   // Inflow then Outflow in the new row.
   await visible(page, "0.00").nth(1).fill("30");
   await page.getByLabel("Repeat").selectOption("MONTHLY");
-  await expect(page.getByText("saves as scheduled")).toBeVisible();
+  await expect(page.getByText("Saves as scheduled")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   // Listed as scheduled; nothing entered, the balance is untouched.
