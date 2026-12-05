@@ -399,7 +399,9 @@ export function TransactionsTable({
         ) : (
           <div />
         )}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Left-aligned below md, where the filters wrap onto their own
+            lines under the toolbar; right-aligned beside it on desktop. */}
+        <div className="flex flex-wrap items-center justify-start gap-2 md:justify-end">
           {hasActiveFilters && (
             <button
               type="button"
