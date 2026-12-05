@@ -225,3 +225,47 @@ describe("deleteCategory with a replacement", () => {
     expect(prisma.category.delete).not.toHaveBeenCalled();
   });
 });
+
+describe("deleteCategory and Scheduled Transactions (#243 / ADR 0015)", () => {
+  beforeEach(() => {
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([{ id: "s-1" }] as never);
+  });
+
+  it("re-points schedules to the replacement, audited", async () => {
+    transactions.mockResolvedValue([{ id: "t-1" }] as never);
+
+    await deleteCategory(form("old", "rent"));
+
+    expect(prisma.scheduledTransaction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s-1"] } },
+      data: { categoryId: "rent" },
+    });
+    expect(auditEntries()).toContainEqual(
+      expect.objectContaining({
+        entityType: "SCHEDULED_TRANSACTION",
+        entityId: "s-1",
+        action: "updated",
+        changes: { categoryId: ["old", "rent"] },
+      }),
+    );
+    expect(prisma.category.delete).toHaveBeenCalled();
+  });
+
+  it("makes schedules Uncategorized when there's no replacement (no transactions)", async () => {
+    await deleteCategory(form("old"));
+
+    expect(prisma.scheduledTransaction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s-1"] } },
+      data: { categoryId: null },
+    });
+    expect(auditEntries()).toContainEqual(
+      expect.objectContaining({ entityType: "SCHEDULED_TRANSACTION", changes: { categoryId: ["old", null] } }),
+    );
+  });
+
+  it("refuses, rolling back, when a schedule was added during the delete", async () => {
+    jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
+    await expect(deleteCategory(form("old"))).rejects.toThrow(DELETE_CATEGORY_CHANGED);
+    expect(prisma.category.delete).not.toHaveBeenCalled();
+  });
+});
