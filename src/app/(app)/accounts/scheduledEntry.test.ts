@@ -1,4 +1,5 @@
 import {
+  ENTRY_BATCH_SIZE,
   deleteSchedulesTouchingAccount,
   enterDueScheduledTransactions,
   enterOccurrence,
@@ -109,6 +110,44 @@ describe("enterDueScheduledTransactions (#243 / ADR 0015)", () => {
       expect(entry.changes.scheduledTransactionId).toEqual([null, "s-1"]);
     }
     expect(auditEntries().filter((e) => e.entityType === "SCHEDULED_TRANSACTION")).toHaveLength(3);
+  });
+
+  it("commits a long catch-up in batches, each leaving the schedule past what it entered", async () => {
+    const total = ENTRY_BATCH_SIZE * 2 + 3;
+    const start = d("2026-01-01");
+    const today = new Date(start.getTime() + (total - 1) * 86_400_000);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([
+      schedule({ frequency: "DAILY", anchorDate: start, nextDate: start }),
+    ] as never);
+
+    const entered = await enterDueScheduledTransactions("budget-1", today);
+
+    expect(entered).toBe(total);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(3);
+    expect(transactionCreate).toHaveBeenCalledTimes(total);
+    const lastOfFirstBatch = updateMany.mock.calls[ENTRY_BATCH_SIZE - 1][0];
+    const firstOfSecondBatch = updateMany.mock.calls[ENTRY_BATCH_SIZE][0];
+    expect(firstOfSecondBatch.where).toEqual({ id: "s-1", nextDate: lastOfFirstBatch.data.nextDate });
+  });
+
+  it("keeps the batches already committed when a later one fails", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const start = d("2026-01-01");
+    const today = new Date(start.getTime() + (ENTRY_BATCH_SIZE + 4) * 86_400_000);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([
+      schedule({ frequency: "DAILY", anchorDate: start, nextDate: start }),
+    ] as never);
+    jest
+      .mocked(prisma.$transaction)
+      .mockImplementationOnce(((fn: (tx: unknown) => unknown) => fn(prisma)) as never)
+      .mockRejectedValueOnce(new Error("Transaction timed out"));
+
+    const entered = await enterDueScheduledTransactions("budget-1", today);
+
+    expect(entered).toBe(0);
+    expect(transactionCreate).toHaveBeenCalledTimes(ENTRY_BATCH_SIZE);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it("enters nothing when another request already advanced the schedule", async () => {
