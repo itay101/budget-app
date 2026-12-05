@@ -237,18 +237,6 @@ export async function setCategoryHidden(formData: FormData) {
 }
 
 /**
- * Delete Category (ADR 0012): a hard delete. With no transactions, its
- * assignments in every month go with it, back to Ready to Assign. With
- * transactions, `replacementCategoryId` is required: every transaction is
- * re-pointed to it and each month's assignment is moved, or added onto the
- * replacement's row for that month. Targets and snoozes are dropped.
- *
- * Transactions are counted again inside the database transaction, so a
- * dialog opened before one was added can't drop money that should move.
- * `Transaction.categoryId` is SetNull by default, so the transactions are
- * re-pointed explicitly before the category row is deleted.
- */
-/**
  * #243 / ADR 0015: a deleted category's schedules follow the replacement,
  * like its transactions. Without one (no transactions, ADR 0012) they're
  * made Uncategorized explicitly rather than left to the relation's
@@ -290,6 +278,18 @@ async function assertNothingPointsAt(tx: Prisma.TransactionClient, categoryId: s
   }
 }
 
+/**
+ * Delete Category (ADR 0012): a hard delete. With no transactions, its
+ * assignments in every month go with it, back to Ready to Assign. With
+ * transactions, `replacementCategoryId` is required: every transaction is
+ * re-pointed to it and each month's assignment is moved, or added onto the
+ * replacement's row for that month. Targets and snoozes are dropped.
+ *
+ * Transactions are counted again inside the database transaction, so a
+ * dialog opened before one was added can't drop money that should move.
+ * `Transaction.categoryId` is SetNull by default, so the transactions are
+ * re-pointed explicitly before the category row is deleted.
+ */
 export async function deleteCategory(formData: FormData) {
   const categoryId = String(formData.get("categoryId") ?? "");
   const replacementCategoryId = String(formData.get("replacementCategoryId") ?? "") || null;
