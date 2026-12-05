@@ -16,6 +16,7 @@ import {
   type Draft,
 } from "@/lib/transactionDraft";
 import { todayISODate } from "@/lib/dateRange";
+import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
 import { MoneyInput } from "@/components/MoneyInput";
 import { CategoryOptions } from "@/components/CategoryOptions";
 import { Icon } from "@/components/Icon";
@@ -34,14 +35,11 @@ import { useTransactionFilters } from "@/components/useTransactionFilters";
 import { useReconciliation } from "@/components/ReconciliationContext";
 import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
 import { useServerAction } from "@/components/useServerAction";
+import { PayeeSuggestions } from "@/components/PayeeSuggestions";
 import type { AccountType } from "@/lib/accountTypes";
 import type { FlagColor } from "@prisma/client";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
-import {
-  parseTransferPayeeName,
-  transferCategoryRule,
-  transferPayeeName,
-} from "@/lib/transfers";
+import { parseTransferPayeeName, transferCategoryRule } from "@/lib/transfers";
 
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -170,6 +168,7 @@ export function TransactionsTable({
   transferAccounts = [],
   accountOnBudget = true,
   createTransaction,
+  createScheduledTransaction,
   updateTransaction,
   deleteTransaction,
   deleteTransactions,
@@ -207,6 +206,10 @@ export function TransactionsTable({
   // (#34) - accounts/all has no single implicit account for a new
   // transaction to land on, so "Add Transaction" doesn't render there.
   createTransaction?: (formData: FormData) => Promise<void>;
+  // #243: the new-transaction row saves a Scheduled Transaction instead
+  // when Repeat isn't "Never" or the date is after today. Single-account
+  // only, like createTransaction.
+  createScheduledTransaction?: (formData: FormData) => Promise<void>;
   updateTransaction: (formData: FormData) => Promise<void>;
   deleteTransaction: (formData: FormData) => Promise<void>;
   // Bulk delete (#41) for the "Delete N selected" action - takes a
@@ -472,21 +475,13 @@ export function TransactionsTable({
       )}
 
       <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
-        <datalist id="payee-suggestions">
-          {payeeNames.map((name) => (
-            <option key={name} value={name} />
-          ))}
-          {/* #138: Transfers section — other open accounts as Transfer: labels. */}
-          {transferAccounts
-            .filter((a) => a.id !== accountId)
-            .map((a) => (
-              <option
-                key={`transfer-${a.id}`}
-                value={transferPayeeName(a.name)}
-                label={`Transfer: ${a.name}`}
-              />
-            ))}
-        </datalist>
+        {/* #138: Transfers section — other open accounts as Transfer: labels. */}
+        <PayeeSuggestions
+          id="payee-suggestions"
+          payeeNames={payeeNames}
+          transferAccounts={transferAccounts}
+          excludeAccountId={accountId}
+        />
 
         <div
           className={`hidden gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 md:grid ${gridCols}`}
@@ -519,6 +514,7 @@ export function TransactionsTable({
             payeeLastCategory={payeeLastCategory}
             transferAccounts={transferAccounts}
             createTransaction={createTransaction}
+            createScheduledTransaction={createScheduledTransaction}
             listTransferLinkCandidates={listTransferLinkCandidates}
             gridCols={gridCols}
             currency={currency}
@@ -1254,6 +1250,7 @@ function NewTransactionRow({
   payeeLastCategory,
   transferAccounts,
   createTransaction,
+  createScheduledTransaction,
   listTransferLinkCandidates,
   gridCols,
   currency,
@@ -1265,6 +1262,7 @@ function NewTransactionRow({
   payeeLastCategory: Record<string, string>;
   transferAccounts: TransferAccountOption[];
   createTransaction: (formData: FormData) => Promise<void>;
+  createScheduledTransaction?: (formData: FormData) => Promise<void>;
   listTransferLinkCandidates?: (
     formData: FormData,
   ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
@@ -1272,8 +1270,16 @@ function NewTransactionRow({
   currency: string;
   onClose: () => void;
 }) {
-  const { run, pending, error } = useServerAction(createTransaction);
+  const createAction = useServerAction(createTransaction);
+  const scheduleAction = useServerAction(
+    createScheduledTransaction ?? createTransaction,
+  );
+  const pending = createAction.pending || scheduleAction.pending;
+  const error = createAction.error ?? scheduleAction.error;
   const [draft, setDraft] = useState<Draft>(blankDraft);
+  // #243: "" is Never. Any other value, or a date after today, makes Save
+  // create a Scheduled Transaction (a future "Never" is a Once schedule).
+  const [repeat, setRepeat] = useState("");
   const [linkCandidates, setLinkCandidates] = useState<
     { id: string; date: string; amount: number; memo: string | null }[]
   >([]);
@@ -1328,7 +1334,7 @@ function NewTransactionRow({
     listTransferLinkCandidates,
   ]);
 
-  function fieldsFromDraft() {
+  function fieldsFromDraft(withLink = true) {
     return {
       accountId,
       date: draft.date,
@@ -1336,13 +1342,24 @@ function NewTransactionRow({
       categoryId: draft.categoryId,
       memo: draft.memo,
       amount: String(draftAmountInput(draft)),
-      ...(linkTransactionId ? { linkTransactionId } : {}),
+      ...(withLink && linkTransactionId ? { linkTransactionId } : {}),
     };
+  }
+
+  // Whether Save creates a Scheduled Transaction rather than a transaction.
+  const scheduling =
+    !!createScheduledTransaction && (repeat !== "" || draft.date > todayISODate());
+
+  function run(): Promise<unknown> {
+    if (!scheduling) return createAction.run(fieldsFromDraft());
+    // A schedule can't link an existing row: its Transfer pairs are
+    // created fresh each time an occurrence is entered.
+    return scheduleAction.run({ ...fieldsFromDraft(false), frequency: repeat || "ONCE" });
   }
 
   async function handleSave() {
     try {
-      await run(fieldsFromDraft());
+      await run();
       onClose();
     } catch {
       // error is surfaced via `error` below
@@ -1351,8 +1368,9 @@ function NewTransactionRow({
 
   async function handleSaveAndAddAnother() {
     try {
-      await run(fieldsFromDraft());
+      await run();
       setDraft(blankDraft());
+      setRepeat("");
       setLinkCandidates([]);
       setLinkTransactionId("");
     } catch {
@@ -1461,7 +1479,7 @@ function NewTransactionRow({
       </div>
 
       {/* #138: offer to link a matching unlinked row in the other account. */}
-      {transferOtherName && linkCandidates.length > 0 && (
+      {!scheduling && transferOtherName && linkCandidates.length > 0 && (
         <div className="border-t border-neutral-100 px-200 py-2 text-small text-neutral-700">
           <label className="flex flex-wrap items-center gap-2">
             <span>Link existing in {transferOtherName}:</span>
@@ -1493,7 +1511,25 @@ function NewTransactionRow({
       <div
         className={`flex border-t border-neutral-100 px-200 pb-3 pt-2 md:grid md:items-center md:gap-2 md:pb-2 md:pt-1 ${gridCols}`}
       >
-        <div className="flex flex-1 flex-wrap justify-end gap-1 md:flex-none md:col-[1/-2]">
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-1 md:flex-none md:col-[1/-2]">
+          {createScheduledTransaction && (
+            <label className="mr-auto flex items-center gap-1 text-small text-neutral-600">
+              <span>Repeat</span>
+              <select
+                value={repeat}
+                onChange={(e) => setRepeat(e.target.value)}
+                className="rounded-sm border border-neutral-200 bg-neutral-0 px-1 py-0.5 text-small"
+              >
+                <option value="">Never</option>
+                {SCHEDULE_FREQUENCIES.filter((f) => f.value !== "ONCE").map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              {scheduling && <span className="text-neutral-500">· saves as scheduled</span>}
+            </label>
+          )}
           <button
             type="button"
             onClick={onClose}
