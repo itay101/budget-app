@@ -10,6 +10,7 @@ import { requireAccountAccess, requireBudgetAccess } from "@/lib/authorization";
 import { auditedCreate, auditedUpdate } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
 import { parseSplitLines, splitLinesError, type SplitLine } from "@/lib/splitLines";
+import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { parseTransferPayeeName } from "@/lib/transfers";
 import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
 import {
@@ -20,6 +21,7 @@ import {
 } from "./splitTransactions";
 
 const SPLIT_TRANSFER_MESSAGE = "A split can't be a Transfer. Put the Transfer on one of its lines instead.";
+const SPLIT_STARTING_BALANCE_MESSAGE = "A Starting Balance can't be split.";
 
 type SplitInput = {
   date: Date;
@@ -61,6 +63,7 @@ function requiredDate(formData: FormData): Date {
 function splitPayeeName(formData: FormData): string {
   const payeeName = String(formData.get("payeeName") ?? "").trim();
   if (parseTransferPayeeName(payeeName)) throw new Error(SPLIT_TRANSFER_MESSAGE);
+  if (payeeName === STARTING_BALANCE_PAYEE) throw new Error(SPLIT_STARTING_BALANCE_MESSAGE);
   return payeeName;
 }
 
@@ -129,6 +132,7 @@ async function resplitTransaction(transactionId: string, input: SplitInput): Pro
       categoryId: true,
       memo: true,
       transferTransactionId: true,
+      payee: { select: { name: true } },
       account: { select: { budgetId: true, onBudget: true } },
       ...splitOwnershipSelect,
     },
@@ -136,6 +140,7 @@ async function resplitTransaction(transactionId: string, input: SplitInput): Pro
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
   assertNotOwnedBySplit(transaction);
   if (transaction.transferTransactionId) throw new Error(SPLIT_TRANSFER_MESSAGE);
+  if (transaction.payee?.name === STARTING_BALANCE_PAYEE) throw new Error(SPLIT_STARTING_BALANCE_MESSAGE);
   const budgetId = transaction.account.budgetId;
   const { accountId } = transaction;
 

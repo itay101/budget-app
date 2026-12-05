@@ -21,11 +21,20 @@ function splitCounterpartMessage(splitAccountName: string): string {
  * Refuses a direct edit or delete of a row the split owns (ADR 0016): one
  * of its lines, or the other account's row of a split Transfer line.
  */
+/**
+ * Refuses a split's line: its flag and cleared status belong to the split
+ * (ADR 0016), so per-row flag and reconcile actions don't apply to it. A
+ * split Transfer's counterpart is a row of its own account and passes.
+ */
+export function assertNotSplitLine(row: { parentTransactionId: string | null }): void {
+  if (row.parentTransactionId) throw new Error(SPLIT_LINE_EDIT_MESSAGE);
+}
+
 export function assertNotOwnedBySplit(row: {
   parentTransactionId: string | null;
   transferTransaction: { parentTransactionId: string | null; account: { name: string } } | null;
 }): void {
-  if (row.parentTransactionId) throw new Error(SPLIT_LINE_EDIT_MESSAGE);
+  assertNotSplitLine(row);
   if (row.transferTransaction?.parentTransactionId) {
     throw new Error(splitCounterpartMessage(row.transferTransaction.account.name));
   }

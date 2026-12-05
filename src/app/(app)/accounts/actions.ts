@@ -33,7 +33,7 @@ import {
   resolveTransferTarget,
 } from "./transfers";
 import { applyTransactionEdit } from "./applyTransactionEdit";
-import { assertNotOwnedBySplit, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
+import { assertNotOwnedBySplit, assertNotSplitLine, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -890,8 +890,9 @@ export async function reconcileTransaction(formData: FormData) {
   const { user, budgetId } = await requireTransactionAccess(transactionId);
   const transaction = await prisma.transaction.findUniqueOrThrow({
     where: { id: transactionId },
-    select: { accountId: true, cleared: true },
+    select: { accountId: true, cleared: true, parentTransactionId: true },
   });
+  assertNotSplitLine(transaction);
 
   await prisma.$transaction((tx) =>
     auditedUpdate({
@@ -929,8 +930,9 @@ export async function unreconcileTransaction(formData: FormData) {
   const { user, budgetId } = await requireTransactionAccess(transactionId);
   const transaction = await prisma.transaction.findUniqueOrThrow({
     where: { id: transactionId },
-    select: { accountId: true, cleared: true },
+    select: { accountId: true, cleared: true, parentTransactionId: true },
   });
+  assertNotSplitLine(transaction);
 
   await prisma.$transaction((tx) =>
     auditedUpdate({
