@@ -14,6 +14,11 @@ export const TRANSFER_PAYEE_PREFIX = "Transfer: ";
 export const ON_BUDGET_LOCKED_MESSAGE =
   "On budget can't be changed once an account has transactions. Close this account and open a new one.";
 
+/** #243 / ADR 0015: a schedule was made for the account's on/off budget
+ * side (its category, or a Transfer's category rule), so it locks too. */
+export const ON_BUDGET_SCHEDULED_MESSAGE =
+  "On budget can't be changed while this account has scheduled transactions. Delete them first.";
+
 /**
  * How far apart (calendar days) an unlinked opposite-amount row in the
  * other account may be from the transfer's date and still be offered as a
