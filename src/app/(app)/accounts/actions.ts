@@ -33,6 +33,7 @@ import {
   resolveTransferTarget,
 } from "./transfers";
 import { applyTransactionEdit } from "./applyTransactionEdit";
+import { assertNotOwnedBySplit, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -336,6 +337,8 @@ export async function checkImportDuplicates(
   const existing = await prisma.transaction.findMany({
     where: {
       accountId,
+      // A split's lines aren't rows of the statement; its parent is (ADR 0016).
+      parentTransactionId: null,
       date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) },
     },
     select: { date: true, amount: true, payee: { select: { name: true } } },
@@ -458,9 +461,12 @@ export async function updateTransaction(formData: FormData) {
       memo: true,
       transferTransactionId: true,
       account: { select: { budgetId: true, onBudget: true } },
+      ...splitOwnershipSelect,
+      _count: { select: { splitLines: true } },
     },
   });
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
+  assertNotOwnedBySplit(transaction);
   const budgetId = transaction.account.budgetId;
 
   const data: {
@@ -550,11 +556,22 @@ export async function deleteTransaction(formData: FormData) {
       memo: true,
       transferTransactionId: true,
       account: { select: { budgetId: true } },
+      ...splitOwnershipSelect,
+      _count: { select: { splitLines: true } },
     },
   });
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
+  assertNotOwnedBySplit(transaction);
 
   const accountIds = await prisma.$transaction(async (tx) => {
+    // ADR 0016: a split's lines (and their Transfer counterparts) go first.
+    const splitAccountIds = transaction._count?.splitLines
+      ? await deleteSplitLines(tx, {
+          budgetId: transaction.account.budgetId,
+          actorId: user.id,
+          parentId: transactionId,
+        })
+      : [];
     if (transaction.transferTransactionId) {
       const twin = await tx.transaction.findUniqueOrThrow({
         where: { id: transaction.transferTransactionId },
@@ -594,7 +611,7 @@ export async function deleteTransaction(formData: FormData) {
       apply: () => tx.transaction.delete({ where: { id: transactionId } }),
     });
     await applyBalanceDelta(tx, transaction.accountId, -transaction.amount);
-    return [transaction.accountId];
+    return [transaction.accountId, ...splitAccountIds];
   });
 
   revalidateAccountPaths(accountIds);
@@ -638,8 +655,11 @@ export async function deleteTransactions(formData: FormData) {
       memo: true,
       transferTransactionId: true,
       account: { select: { budgetId: true } },
+      ...splitOwnershipSelect,
+      _count: { select: { splitLines: true } },
     },
   });
+  transactions.forEach(assertNotOwnedBySplit);
 
   // Deleting either side of a Transfer deletes both (#138). Expand the
   // selection with any missing twins so we don't leave orphans, and
@@ -688,6 +708,11 @@ export async function deleteTransactions(formData: FormData) {
   }
 
   await prisma.$transaction(async (tx) => {
+    // ADR 0016: a split's lines (and their Transfer counterparts) go first.
+    for (const t of transactions.filter((row) => row._count?.splitLines)) {
+      const others = await deleteSplitLines(tx, { budgetId: t.account.budgetId, actorId: user.id, parentId: t.id });
+      for (const id of others) deltaByAccount.set(id, deltaByAccount.get(id) ?? 0);
+    }
     // Clear self-links first so the bulk delete doesn't trip the FK.
     await tx.transaction.updateMany({
       where: { id: { in: authorizedIds } },
@@ -776,7 +801,8 @@ export async function reconcileAccount(formData: FormData) {
     }
 
     const toReconcile = await tx.transaction.findMany({
-      where: { accountId, cleared: { not: "RECONCILED" } },
+      // Lines carry no cleared status of their own (ADR 0016).
+      where: { accountId, parentTransactionId: null, cleared: { not: "RECONCILED" } },
       select: { id: true, cleared: true },
     });
     if (toReconcile.length === 0) return adjustment !== 0;
