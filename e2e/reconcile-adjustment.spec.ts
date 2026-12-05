@@ -74,10 +74,13 @@ test("a mismatched statement amount is squared up with a Ready to Assign balance
   await expect(page.getByRole("button", { name: "Create adjustment & reconcile" })).toBeHidden();
   expect(dialogs[2]).toContain("$25.50");
 
-  // Each row renders twice (a md:hidden mobile card and the desktop grid
-  // row), so pick whichever copy the viewport shows.
+  // On desktop the payee is an editable input (the plain-text payee is the
+  // md:hidden mobile card), so match its value like transactions.spec does.
   await expect(
-    page.getByText(RECONCILIATION_ADJUSTMENT_PAYEE).filter({ visible: true }).first(),
+    page
+      .locator(`input[value="${RECONCILIATION_ADJUSTMENT_PAYEE}"]`)
+      .filter({ visible: true })
+      .first(),
   ).toBeVisible();
 
   const adjustment = await prisma.transaction.findFirstOrThrow({
