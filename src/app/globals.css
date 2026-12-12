@@ -155,10 +155,14 @@ body {
   line-height: 1;
   vertical-align: middle;
   display: inline-block;
-  /* Google's font CSS sets direction: ltr, which turns an icon's start-* or
-     end-* position into left/right and lands it on the wrong side of a
-     Hebrew field (#199). The glyph names are Latin, so the ligatures still
-     form in a right-to-left page. */
+}
+
+/* Google's font CSS sets direction: ltr, which turns an icon's start-* or
+   end-* position into left/right and lands it on the wrong side of a Hebrew
+   field (#199). Its stylesheet loads after this one, so the html prefix is
+   what lets this rule win. The glyph names are Latin, so the ligatures still
+   form in a right-to-left page. */
+html .material-symbols-outlined {
   direction: inherit;
 }
 
