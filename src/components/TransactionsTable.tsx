@@ -53,7 +53,7 @@ import {
   SPLIT_CATEGORY_VALUE,
   type SplitLineDraft,
 } from "@/lib/splitLines";
-import { SplitLineListRow, SplitLinesEditor } from "@/components/SplitLinesEditor";
+import { SplitLineListRow, SplitLinesEditor, SplitLinesToggle } from "@/components/SplitLinesEditor";
 
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -975,6 +975,7 @@ function TransactionRow({
   function handleCancel() {
     setDraft(committed);
     setSplitLines(committedSplit);
+    setLinesOpen(false);
   }
 
   async function handleSaveSplit(lines: SplitLineDraft[]) {
@@ -989,6 +990,8 @@ function TransactionRow({
       });
       setCommitted(draft);
       setCommittedSplit(lines);
+      // #258: a saved split folds its lines away; the toggle reopens them.
+      setLinesOpen(false);
       setExpanded(false);
     } catch {
       // error is surfaced via splitAction.error
@@ -1271,19 +1274,13 @@ function TransactionRow({
               className={inputClass}
               splitOption={canSplit || splitLines ? splitLabel : undefined}
             />
-            {splitLines && (
-              <button
-                type="button"
-                onClick={() => setLinesOpen((open) => !open)}
-                title={linesOpen ? "Hide split lines" : "Show split lines"}
-                className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100"
-              >
-                <Icon
-                  name={linesOpen ? "expand_less" : "expand_more"}
-                  label={linesOpen ? "Hide split lines" : "Show split lines"}
-                  className="text-[1.1em]"
-                />
-              </button>
+            {/* While the split is being edited its lines stay open. */}
+            {splitLines && !isDirty && (
+              <SplitLinesToggle
+                count={splitLines.length}
+                open={linesOpen}
+                onToggle={() => setLinesOpen((open) => !open)}
+              />
             )}
           </div>
         </div>

@@ -155,6 +155,33 @@ export function SplitLinesEditor({
 }
 
 /**
+ * Shows or hides a saved split's lines under its row (#258). Labelled
+ * rather than a bare chevron, so it reads as the way to open the lines.
+ */
+export function SplitLinesToggle({
+  count,
+  open,
+  onToggle,
+}: {
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const label = open ? "Hide lines" : `Show ${count} lines`;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm px-1 py-0.5 text-small font-medium text-brand-700 hover:bg-brand-700/10"
+    >
+      <Icon name={open ? "expand_less" : "expand_more"} className="text-[1.1em]" />
+      {label}
+    </button>
+  );
+}
+
+/**
  * A split line listed as its own row under a category filter (ADR 0016):
  * read-only, with its split's date, payee and account, so the filtered
  * list adds up to the category's Activity. "Show split" drops the
