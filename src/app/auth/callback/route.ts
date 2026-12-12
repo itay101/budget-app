@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import type { User } from "@prisma/client";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { acceptPendingInvites } from "@/lib/invites";
 import { safeRedirectPath } from "@/lib/safeRedirect";
+import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from "@/lib/locale";
 
 // Always run this on request — it exchanges a one-time code for a
 // session, never something to prerender or cache.
@@ -45,6 +47,17 @@ const JUST_CREATED_SLACK_MS = 5_000;
  * invite, matched by email and linked to the same auth.users row rather
  * than creating a new one), so `created_at` won't match `last_sign_in_at`.
  */
+/**
+ * Copies the User's saved language into the locale cookie (#199, ADR
+ * 0016), so a language picked on another device follows them here.
+ */
+function withSavedLocale(response: NextResponse, user: User | null): NextResponse {
+  if (isLocale(user?.locale)) {
+    response.cookies.set(LOCALE_COOKIE, user.locale, LOCALE_COOKIE_OPTIONS);
+  }
+  return response;
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -82,7 +95,7 @@ export async function GET(request: Request) {
       if (user) {
         await acceptPendingInvites(user);
       }
-      return NextResponse.redirect(`${origin}${next}`);
+      return withSavedLocale(NextResponse.redirect(`${origin}${next}`), user);
     }
   }
 
