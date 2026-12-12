@@ -2,6 +2,9 @@ import en from "@/i18n/messages/en.json";
 import he from "@/i18n/messages/he.json";
 import { testTranslator } from "@/i18n/testTranslator";
 import { ACCOUNT_TYPES } from "@/lib/accountTypes";
+import { DATE_RANGE_PRESETS } from "@/lib/dateRange";
+import { FLAG_COLORS } from "@/lib/flags";
+import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
 
 type Messages = { [key: string]: string | Messages };
 
@@ -69,5 +72,24 @@ describe("account type messages", () => {
   // account type needs a name here or the picker shows a raw key.
   it("names every account type", () => {
     expect(Object.keys(en.accountTypes).sort()).toEqual([...ACCOUNT_TYPES].sort());
+  });
+
+  // The register reads these by value too (frequencies.<value>,
+  // flags.colors.<color>, filters.presets.<key>), so each list needs a name
+  // for every entry.
+  it("names every schedule frequency", () => {
+    expect(Object.keys(en.frequencies).sort()).toEqual(
+      SCHEDULE_FREQUENCIES.map((f) => f.value).sort(),
+    );
+  });
+
+  it("names every flag color", () => {
+    expect(Object.keys(en.flags.colors).sort()).toEqual([...FLAG_COLORS].sort());
+  });
+
+  it("names every date range preset", () => {
+    expect(Object.keys(en.filters.presets).sort()).toEqual(
+      DATE_RANGE_PRESETS.map((p) => p.key).sort(),
+    );
   });
 });
