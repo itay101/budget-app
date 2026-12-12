@@ -50,6 +50,12 @@ describe("spendingWhere (#246)", () => {
     ]);
   });
 
+  it("counts only money out as Uncategorized, so unassigned income isn't negative spending", () => {
+    const where = spendingWhere("b1", parseReflectFilters({}, current));
+    const [, uncategorizedClause] = where.OR as Record<string, unknown>[];
+    expect(uncategorizedClause.amount).toEqual({ lt: 0 });
+  });
+
   it("leaves split parents out of Uncategorized but keeps every split line (ADR 0016)", () => {
     const where = spendingWhere("b1", parseReflectFilters({}, current));
     const [, uncategorizedClause] = where.OR as Record<string, unknown>[];
