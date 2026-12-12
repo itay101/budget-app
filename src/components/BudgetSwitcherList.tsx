@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { useServerAction } from "@/components/useServerAction";
+import type { CurrencyCode } from "@/lib/currencies";
 import { CollaboratorManager, type CollaboratorActions } from "@/components/CollaboratorManager";
 import { BudgetTemplateDialog } from "@/components/BudgetTemplateDialog";
 
@@ -21,7 +22,7 @@ type BudgetOption = {
   collaborators: Collaborator[];
   pendingInvites: PendingInvite[];
 };
-type CurrencyOption = { code: string; name: string };
+type CurrencyOption = { code: CurrencyCode; name: string };
 
 /** The inline form that renames the current budget, in place of the sidebar's budget button. */
 function BudgetRenameForm({
@@ -72,6 +73,79 @@ function BudgetRenameForm({
       </form>
       {error && <p className="mt-1 text-small text-danger">{error}</p>}
     </div>
+  );
+}
+
+/** The new-budget form: a name and a currency no budget has yet, then on to the template picker. */
+function NewBudgetForm({
+  availableCurrencies,
+  pending,
+  onSubmit,
+  onCancel,
+}: {
+  availableCurrencies: CurrencyOption[];
+  pending: boolean;
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations();
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="space-y-2 rounded-sm border border-neutral-200 p-2"
+    >
+      <div>
+        <label
+          className="block text-small text-neutral-600"
+          htmlFor="new-budget-name"
+        >
+          {t("common.name")}
+        </label>
+        <input
+          id="new-budget-name"
+          name="name"
+          required
+          autoFocus
+          className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        />
+      </div>
+      <div>
+        <label
+          className="block text-small text-neutral-600"
+          htmlFor="new-budget-currency"
+        >
+          {t("budgetSwitcher.currency")}
+        </label>
+        <select
+          id="new-budget-currency"
+          name="currency"
+          defaultValue={availableCurrencies[0]?.code}
+          className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        >
+          {availableCurrencies.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.code} — {t(`currencies.${c.code}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex justify-end gap-2 pt-1">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+        >
+          {t("common.cancel")}
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+        >
+          {t("budgetSwitcher.chooseTemplate")}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -163,6 +237,7 @@ export function BudgetSwitcherList({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const t = useTranslations();
   const switchAction = useServerAction(switchBudget);
   const defaultAction = useServerAction(setDefaultBudget);
   const renameAction = useServerAction(renameBudget);
@@ -188,7 +263,6 @@ export function BudgetSwitcherList({
       setExpandedId(null);
     },
   });
-  const formRef = useRef<HTMLFormElement>(null);
   // Name + currency from the new-budget form, held while the template
   // dialog (outside the popover) is open.
   const [newBudget, setNewBudget] = useState<{ name: string; currency: string } | null>(null);
@@ -234,8 +308,8 @@ export function BudgetSwitcherList({
 
   function defaultToggle(budget: BudgetOption) {
     const label = budget.isDefault
-      ? `${budget.name} is your default budget. Click to clear it.`
-      : `Set ${budget.name} as your default budget`;
+      ? t("budgetSwitcher.isDefault", { name: budget.name })
+      : t("budgetSwitcher.setDefault", { name: budget.name });
     return (
       <button
         type="button"
@@ -346,7 +420,7 @@ export function BudgetSwitcherList({
 
             <div className="mb-2">
               <p className="mb-1 px-2 text-small font-medium uppercase tracking-wide text-neutral-600">
-                Your budgets
+                {t("budgetSwitcher.yourBudgets")}
               </p>
 
               {!adding && availableCurrencies.length > 0 && (
@@ -355,74 +429,23 @@ export function BudgetSwitcherList({
                   onClick={() => setAdding(true)}
                   className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
                 >
-                  <Icon name="add" /> New budget
+                  <Icon name="add" /> {t("budgetSwitcher.newBudget")}
                 </button>
               )}
 
               {!adding && availableCurrencies.length === 0 && (
                 <p className="px-2 text-small text-neutral-600">
-                  Every supported currency already has a budget.
+                  {t("budgetSwitcher.allCurrenciesTaken")}
                 </p>
               )}
 
               {adding && (
-                <form
-                  ref={formRef}
+                <NewBudgetForm
+                  availableCurrencies={availableCurrencies}
+                  pending={pending}
                   onSubmit={handleChooseTemplate}
-                  className="space-y-2 rounded-sm border border-neutral-200 p-2"
-                >
-                  <div>
-                    <label
-                      className="block text-small text-neutral-600"
-                      htmlFor="new-budget-name"
-                    >
-                      Name
-                    </label>
-                    <input
-                      id="new-budget-name"
-                      name="name"
-                      required
-                      autoFocus
-                      className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      className="block text-small text-neutral-600"
-                      htmlFor="new-budget-currency"
-                    >
-                      Currency
-                    </label>
-                    <select
-                      id="new-budget-currency"
-                      name="currency"
-                      defaultValue={availableCurrencies[0]?.code}
-                      className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-                    >
-                      {availableCurrencies.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.code} — {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setAdding(false)}
-                      className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={pending}
-                      className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
-                    >
-                      Choose template
-                    </button>
-                  </div>
-                </form>
+                  onCancel={() => setAdding(false)}
+                />
               )}
 
               <ul className="mt-1 space-y-0.5">
@@ -433,16 +456,17 @@ export function BudgetSwitcherList({
                       className="space-y-1.5 rounded-sm border border-danger/40 bg-danger/5 p-2"
                     >
                       <p className="text-small text-neutral-800">
-                        Type <span className="font-semibold">{b.name}</span> to
-                        delete it. Its accounts will be closed; nothing is
-                        removed from the database yet.
+                        {t.rich("budgetSwitcher.deletePrompt", {
+                          name: b.name,
+                          strong: (chunks) => <span className="font-semibold">{chunks}</span>,
+                        })}
                       </p>
                       <input
                         value={confirmText}
                         onChange={(e) => setConfirmText(e.target.value)}
                         autoFocus
                         placeholder={b.name}
-                        aria-label={`Type "${b.name}" to confirm deletion`}
+                        aria-label={t("budgetSwitcher.deleteConfirmLabel", { name: b.name })}
                         className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-small focus:border-danger focus:outline-hidden focus:ring-1 focus:ring-danger"
                       />
                       <div className="flex justify-end gap-2">
@@ -454,7 +478,7 @@ export function BudgetSwitcherList({
                           }}
                           className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
                         >
-                          Cancel
+                          {t("common.cancel")}
                         </button>
                         <button
                           type="button"
@@ -462,7 +486,7 @@ export function BudgetSwitcherList({
                           onClick={() => handleDelete(b.id)}
                           className="rounded-sm bg-danger px-2 py-1 text-small font-medium text-white hover:bg-danger/90 disabled:opacity-50"
                         >
-                          Delete
+                          {t("budgetSwitcher.delete")}
                         </button>
                       </div>
                     </li>
@@ -488,7 +512,7 @@ export function BudgetSwitcherList({
                         {b.collaborators.length > 0 && (
                           <span
                             className="flex shrink-0 items-center gap-0.5 text-neutral-600"
-                            title={`${b.collaborators.length} collaborator(s)`}
+                            title={t("budgetSwitcher.collaboratorCount", { count: b.collaborators.length })}
                           >
                             <Icon name="group" className="text-[16px]" />
                             {b.collaborators.length}
@@ -496,18 +520,18 @@ export function BudgetSwitcherList({
                         )}
                         {b.pendingInvites.length > 0 && (
                           <span className="shrink-0 rounded-full bg-warning/15 px-1.5 text-[10px] font-medium text-warning">
-                            {b.pendingInvites.length} pending
+                            {t("budgetSwitcher.pendingCount", { count: b.pendingInvites.length })}
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => toggleExpanded(b.id)}
-                          title="Manage collaborators"
+                          title={t("budgetSwitcher.manageCollaborators")}
                           className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
                         >
                           <Icon
                             name={expandedId === b.id ? "expand_less" : "person_add"}
-                            label="Manage collaborators"
+                            label={t("budgetSwitcher.manageCollaborators")}
                           />
                         </button>
                         <button
@@ -516,10 +540,10 @@ export function BudgetSwitcherList({
                             setDeletingId(b.id);
                             setConfirmText("");
                           }}
-                          title="Delete budget"
+                          title={t("budgetSwitcher.deleteBudget")}
                           className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-danger/10 hover:text-danger"
                         >
-                          <Icon name="delete" label="Delete budget" />
+                          <Icon name="delete" label={t("budgetSwitcher.deleteBudget")} />
                         </button>
                       </div>
 
@@ -544,7 +568,7 @@ export function BudgetSwitcherList({
             {shared.length > 0 && (
               <div>
                 <p className="mb-1 px-2 text-small font-medium uppercase tracking-wide text-neutral-600">
-                  Shared with you
+                  {t("budgetSwitcher.sharedWithYou")}
                 </p>
                 <ul className="space-y-0.5">
                   {shared.map((b) => (
@@ -577,7 +601,7 @@ export function BudgetSwitcherList({
                         onClick={() => handleLeave(b.id)}
                         className="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-danger hover:bg-danger/10"
                       >
-                        Leave
+                        {t("budgetSwitcher.leave")}
                       </button>
                     </li>
                   ))}
