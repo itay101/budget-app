@@ -1,7 +1,5 @@
-import type { ReactNode } from "react";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
-import { axisTicks, formatAxisMilliunits } from "@/lib/chartAxis";
 import {
   roundDiv,
   SPENDING_UNCATEGORIZED_ID,
@@ -9,66 +7,12 @@ import {
   type SpendingLine,
   type SpendingReport,
 } from "@/lib/spendingReport";
-
-function shortMonth(key: string): string {
-  return monthLabel(parseBudgetMonth(key)!, "short");
-}
-
-/** Just the month's short name ("Jul"), for the chart's month axis. */
-function monthName(key: string): string {
-  return parseBudgetMonth(key)!.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-}
+import { Amount, Card, percentOf, shortMonth, StatTile } from "@/components/reflect/ReportParts";
+import { MonthColumnChart } from "@/components/reflect/MonthColumnChart";
 
 /** A group's category rows; Uncategorized is one row, so it isn't repeated under itself. */
 function categoryRows(group: SpendingGroup): SpendingLine[] {
   return group.id === SPENDING_UNCATEGORIZED_ID ? [] : group.categories;
-}
-
-/** A bar's length as a whole percent of the largest value; zero for no spending or a net refund. */
-function percentOf(value: number, max: number): number {
-  return value <= 0 || max <= 0 ? 0 : Math.max(1, roundDiv(value * 100, max));
-}
-
-function Amount({ value, currency }: { value: number; currency: string }) {
-  return <span className={value < 0 ? "text-success" : undefined}>{formatMilliunitsLtr(value, currency)}</span>;
-}
-
-/** The report's panels share one look: a white card with a hairline border. */
-function Card({
-  id,
-  title,
-  subtitle,
-  children,
-}: {
-  id: string;
-  title: string;
-  subtitle?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0 shadow-sm"
-    >
-      <header className="px-300 pt-300 pb-200">
-        <h2 id={id} className="text-h3 text-neutral-800">
-          {title}
-        </h2>
-        {subtitle && <p className="mt-1 text-body text-neutral-600">{subtitle}</p>}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function StatTile({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-0 px-300 py-200 shadow-sm">
-      <dt className="text-small font-medium text-neutral-600">{label}</dt>
-      <dd className="mt-1 text-h2 text-neutral-800">{value}</dd>
-      {note && <dd className="text-small text-neutral-600">{note}</dd>}
-    </div>
-  );
 }
 
 function Summary({ report, currency }: { report: SpendingReport; currency: string }) {
@@ -93,112 +37,20 @@ function Summary({ report, currency }: { report: SpendingReport; currency: strin
   );
 }
 
-/**
- * Spending per month as columns on a value axis with round gridlines and a
- * dashed average line. Hovering or focusing a month shows its amount; the
- * table below carries every figure.
- */
+/** Spending per month, with a dashed average line. */
 function MonthlyTrend({ report, currency }: { report: SpendingReport; currency: string }) {
-  const max = Math.max(0, ...report.monthTotals);
-  const ticks = axisTicks(max);
-  const top = ticks[ticks.length - 1];
-  const at = (value: number) => (top > 0 ? percentOf(value, top) : 0);
-  const peak = report.monthTotals.indexOf(max);
-  const average = report.averagePerMonth;
-
   return (
     <Card
       id="spending-trend"
       title="Spending by month"
-      subtitle={`Average ${formatMilliunitsLtr(average, currency)} a month`}
+      subtitle={`Average ${formatMilliunitsLtr(report.averagePerMonth, currency)} a month`}
     >
-      <div className="flex gap-200 px-300 pb-300">
-        {/* Value axis */}
-        <div aria-hidden className="relative mb-300 h-64 w-12 shrink-0">
-          {ticks.map((tick) => (
-            <span
-              key={tick}
-              className="absolute end-0 translate-y-1/2 text-small text-neutral-600"
-              style={{ bottom: `${at(tick)}%` }}
-            >
-              {formatAxisMilliunits(tick, currency)}
-            </span>
-          ))}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="relative h-64">
-            {/* Gridlines; the zero line is the baseline */}
-            {ticks.map((tick) => (
-              <div
-                key={tick}
-                aria-hidden
-                className={`absolute inset-x-0 border-t ${tick === 0 ? "border-neutral-600/40" : "border-neutral-200"}`}
-                style={{ bottom: `${at(tick)}%` }}
-              />
-            ))}
-
-            {average > 0 && (
-              <div aria-hidden className="absolute inset-x-0 z-10" style={{ bottom: `${at(average)}%` }}>
-                <div className="border-t border-dashed border-neutral-600" />
-                <span className="absolute end-0 -translate-y-full bg-neutral-0 ps-1 text-small text-neutral-600">
-                  Avg {formatAxisMilliunits(average, currency)}
-                </span>
-              </div>
-            )}
-
-            <ol className="absolute inset-0 flex">
-              {report.months.map((month, i) => {
-                const value = report.monthTotals[i];
-                const height = at(value);
-                return (
-                  <li
-                    key={month}
-                    tabIndex={0}
-                    aria-label={`${shortMonth(month)}: ${formatMilliunitsLtr(value, currency)}`}
-                    className="group relative flex h-full flex-1 items-end justify-center rounded-t-md outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-brand-700"
-                  >
-                    <div
-                      aria-hidden
-                      className="relative z-0 w-full max-w-6 rounded-t bg-brand-700 transition-colors group-hover:bg-brand-800"
-                      style={{ height: `${height}%` }}
-                    />
-                    {i === peak && value > 0 && (
-                      <span
-                        aria-hidden
-                        className="absolute left-1/2 -translate-x-1/2 pb-1 text-small font-medium whitespace-nowrap text-neutral-800 group-hover:invisible group-focus-visible:invisible"
-                        style={{ bottom: `${height}%` }}
-                      >
-                        {formatAxisMilliunits(value, currency)}
-                      </span>
-                    )}
-                    <span
-                      aria-hidden
-                      className="pointer-events-none invisible absolute left-1/2 z-20 mb-100 -translate-x-1/2 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible"
-                      style={{ bottom: `${height}%` }}
-                    >
-                      <span className="block text-neutral-200">{shortMonth(month)}</span>
-                      <span className="block font-medium">{formatMilliunitsLtr(value, currency)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
-          {/* Month axis */}
-          <ol aria-hidden className="mt-100 flex h-200">
-            {report.months.map((month, i) => (
-              <li key={month} className="flex-1 text-center text-small text-neutral-600">
-                {monthName(month)}
-                {(i === 0 || month.endsWith("-01")) && (
-                  <span className="ms-1 text-neutral-600/70">’{month.slice(2, 4)}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
+      <MonthColumnChart
+        months={report.months}
+        series={[{ label: "Spending", values: report.monthTotals, barClassName: "bg-brand-700" }]}
+        currency={currency}
+        reference={{ label: "Avg", value: report.averagePerMonth }}
+      />
     </Card>
   );
 }
