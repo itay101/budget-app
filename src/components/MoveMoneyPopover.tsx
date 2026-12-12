@@ -111,7 +111,7 @@ export function MoveMoneyPopover({
             role="dialog"
             aria-label={`Move money for ${categoryName}`}
             style={{ position: "fixed", top: position.top, left: position.left }}
-            className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-left shadow-lg"
+            className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-start shadow-lg"
           >
             <DirectionSwitch direction={direction} categoryName={categoryName} onChange={setDirection} />
             <MoveMoneyForm
@@ -138,9 +138,9 @@ export function MoveMoneyPopover({
  * category names, #226). `availableClass` is the row's cash/credit colour. */
 function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string {
   if (asLink) {
-    return "text-left font-medium text-target-overspent-fg underline-offset-2 hover:underline";
+    return "text-start font-medium text-target-overspent-fg underline-offset-2 hover:underline";
   }
-  return "w-full rounded-sm px-1 py-0.5 text-right font-medium hover:bg-neutral-100 " + availableClass;
+  return "w-full rounded-sm px-1 py-0.5 text-end font-medium hover:bg-neutral-100 " + availableClass;
 }
 
 /** "Out of" moves from this category to `other`; "Into" the reverse. */

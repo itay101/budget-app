@@ -50,15 +50,15 @@ export function UncategorizedSection({
         {/* No target cell below `lg`: an empty one would open a blank row.
             From `lg` the column has to be present so Budgeted stays put. */}
         <div className="hidden lg:block" />
-        <div className="col-span-2 text-neutral-600 sm:col-span-1 sm:text-right">
+        <div className="col-span-2 text-neutral-600 sm:col-span-1 sm:text-end">
           <div className="mb-1 text-small text-neutral-600 sm:hidden">Budgeted</div>
           <span title={BUDGETED_TOOLTIP}>—</span>
         </div>
-        <div className="text-neutral-800 sm:col-span-1 sm:text-right">
+        <div className="text-neutral-800 sm:col-span-1 sm:text-end">
           <div className="text-small text-neutral-600 sm:hidden">Activity</div>
           <ActivityLink categoryId={UNCATEGORIZED} month={month} amount={row.activity} currency={currency} />
         </div>
-        <div className="sm:col-span-1 sm:text-right">
+        <div className="sm:col-span-1 sm:text-end">
           <div className="text-small text-neutral-600 sm:hidden">Available</div>
           <span className={`font-medium ${uncategorizedAvailableClass(row.available, row.cashOverspending, row.creditOverspending)}`}>
             {formatMilliunits(row.available, currency)}

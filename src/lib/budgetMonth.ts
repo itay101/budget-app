@@ -70,9 +70,20 @@ export function clampMonth(month: Date, range: BudgetMonthRange): Date {
   return month;
 }
 
-/** "October 2026", or "Oct 2026" with `"short"`. */
-export function monthLabel(month: Date, style: "long" | "short" = "long"): string {
-  return month.toLocaleString("en-US", { month: style, year: "numeric", timeZone: "UTC" });
+/** "October 2026", or "Oct 2026" with `"short"`; `intlLocale` (a BCP 47
+ * tag, see intlLocale in src/lib/locale.ts) picks the language (#199). */
+export function monthLabel(
+  month: Date,
+  style: "long" | "short" = "long",
+  intlLocale: string = "en-US",
+): string {
+  return month.toLocaleString(intlLocale, { month: style, year: "numeric", timeZone: "UTC" });
+}
+
+/** The twelve short month names, January first: "Jan" … "Dec" in English. */
+export function shortMonthNames(intlLocale: string = "en-US"): string[] {
+  const format = new Intl.DateTimeFormat(intlLocale, { month: "short", timeZone: "UTC" });
+  return Array.from({ length: 12 }, (_, i) => format.format(new Date(Date.UTC(2000, i, 1))));
 }
 
 /** The month's first and last day as `YYYY-MM-DD`, for the transactions

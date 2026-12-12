@@ -151,7 +151,7 @@ export function AutoAssignMenu({
             disabled={reason !== null}
             title={reason ?? undefined}
             onClick={() => setPreviewing(option)}
-            className="flex w-full items-baseline justify-between gap-2 rounded-sm px-2 py-1 text-left text-body text-neutral-800 hover:bg-neutral-100 disabled:cursor-default disabled:text-neutral-600 disabled:hover:bg-transparent"
+            className="flex w-full items-baseline justify-between gap-2 rounded-sm px-2 py-1 text-start text-body text-neutral-800 hover:bg-neutral-100 disabled:cursor-default disabled:text-neutral-600 disabled:hover:bg-transparent"
           >
             <span>{AUTO_ASSIGN_LABELS[option]}</span>
             <span className="tabular-nums">

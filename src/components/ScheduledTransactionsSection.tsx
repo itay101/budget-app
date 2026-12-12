@@ -208,7 +208,7 @@ function ScheduledRowSummary({
         <Icon name="repeat" className="text-[1em]" />
         {frequencyLabel(row.frequency)}
       </span>
-      <span className={"w-24 text-right font-medium " + (row.amount < 0 ? "text-danger" : "text-success")}>
+      <span className={"w-24 text-end font-medium " + (row.amount < 0 ? "text-danger" : "text-success")}>
         {formatMilliunits(row.amount, currency)}
       </span>
     </>
@@ -348,7 +348,7 @@ function ScheduleEditor({
           value={draft.inflow}
           placeholder="Inflow"
           onChange={(e) => patch({ inflow: e.target.value, outflow: "" })}
-          className={inputClass + " text-right text-success"}
+          className={inputClass + " text-end text-success"}
         />
         <MoneyInput
           aria-label="Outflow"
@@ -356,7 +356,7 @@ function ScheduleEditor({
           value={draft.outflow}
           placeholder="Outflow"
           onChange={(e) => patch({ outflow: e.target.value, inflow: "" })}
-          className={inputClass + " text-right text-danger"}
+          className={inputClass + " text-end text-danger"}
         />
       </div>
       <div className="mt-2 flex justify-end gap-1">

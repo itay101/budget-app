@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { sendSignInLink, signInWithGoogle } from "@/app/sign-in/actions";
 
 export function SignInForm({ next }: { next?: string }) {
+  const t = useTranslations("signIn");
   const [isPending, startTransition] = useTransition();
   const [isGooglePending, startGoogleTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function SignInForm({ next }: { next?: string }) {
   if (sent) {
     return (
       <p className="text-body text-neutral-800">
-        Check your email for a sign-in link.
+        {t("checkEmail")}
       </p>
     );
   }
@@ -47,7 +49,7 @@ export function SignInForm({ next }: { next?: string }) {
         {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-col gap-1">
           <span className="text-small font-medium text-neutral-700">
-            Email
+            {t("email")}
           </span>
           <input
             type="email"
@@ -63,13 +65,13 @@ export function SignInForm({ next }: { next?: string }) {
           disabled={isPending}
           className="rounded-sm bg-brand px-3 py-2 text-body font-medium text-neutral-0 disabled:opacity-60"
         >
-          {isPending ? "Sending…" : "Send sign-in link"}
+          {isPending ? t("sending") : t("sendLink")}
         </button>
       </form>
 
       <div className="flex items-center gap-200 text-small text-neutral-500">
         <span className="h-px flex-1 bg-neutral-200" />
-        or
+        {t("or")}
         <span className="h-px flex-1 bg-neutral-200" />
       </div>
 
@@ -80,7 +82,7 @@ export function SignInForm({ next }: { next?: string }) {
           disabled={isGooglePending}
           className="w-full rounded-sm border border-neutral-300 px-3 py-2 text-body font-medium text-neutral-800 disabled:opacity-60"
         >
-          {isGooglePending ? "Redirecting…" : "Continue with Google"}
+          {isGooglePending ? t("redirecting") : t("continueWithGoogle")}
         </button>
       </form>
     </div>

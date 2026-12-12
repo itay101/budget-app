@@ -107,7 +107,7 @@ export function HiddenCategoriesSection({
   return (
     <details>
       <summary className="flex cursor-pointer list-none items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
-        <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90" />
+        <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90 rtl:[details[open]_&]:-rotate-90" />
         <span>Hidden ({categories.length})</span>
         <span
           title="Hidden categories keep their spot in their real group — unhide one to bring it back"

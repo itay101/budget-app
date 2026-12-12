@@ -14,6 +14,13 @@ removal) while truly deleting the underlying Supabase credentials; exact
 schema and mirroring trigger: [ADR 0005](docs/adr/0005-user-invite-budgetmembership-schema-is-locked-users-deactivate-not-delete.md).
 _Avoid_: implying account deletion removes the User row — it doesn't.
 
+**Locale**:
+The UI language a User reads the app in, currently English (`en`) or
+Hebrew (`he`, right to left). Chosen per User, never per Budget, and stored
+on the User; until they pick one it follows the browser. A Budget's
+currency is separate. See [ADR 0018](docs/adr/0018-ui-language-is-a-per-user-locale-read-from-a-cookie.md).
+_Avoid_: Language setting "of the budget" (there isn't one).
+
 **Owner**:
 The single User a Budget belongs to (`Budget.ownerId`), with exclusive
 rights to invite/remove Collaborators, transfer ownership, and delete the

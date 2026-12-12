@@ -6,6 +6,7 @@ import {
   isInRange,
   monthDateRange,
   monthLabel,
+  shortMonthNames,
   navigableRange,
   parseBudgetMonth,
   resolveViewedMonth,
@@ -128,6 +129,23 @@ describe("monthLabel", () => {
   it("names the UTC month", () => {
     expect(monthLabel(utc(2026, 10))).toBe("October 2026");
     expect(monthLabel(utc(2026, 10), "short")).toBe("Oct 2026");
+  });
+
+  it("names the month in the reader's language (#199)", () => {
+    expect(monthLabel(utc(2026, 10), "long", "he-IL")).toBe("אוקטובר 2026");
+  });
+});
+
+describe("shortMonthNames", () => {
+  it("lists January to December in English by default", () => {
+    expect(shortMonthNames()).toEqual(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+  });
+
+  it("lists twelve Hebrew names, starting with January (#199)", () => {
+    const names = shortMonthNames("he-IL");
+    expect(names).toHaveLength(12);
+    expect(names[2]).toBe("מרץ");
+    expect(names[4]).toBe("מאי");
   });
 });
 

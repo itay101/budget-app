@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget, listBudgets } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
@@ -23,13 +24,16 @@ import { AddAccountPopover } from "@/components/AddAccountPopover";
 import { BudgetSwitcherList } from "@/components/BudgetSwitcherList";
 import { DeactivateAccountControl } from "@/components/DeactivateAccountControl";
 import { deactivateAccount, signOut } from "@/app/auth/actions";
+import { setLocale } from "@/app/locale/actions";
+import { LanguagePicker } from "@/components/LanguagePicker";
 import { SidebarNav } from "./SidebarNav";
 
 export async function Sidebar() {
-  const [budget, budgets, user] = await Promise.all([
+  const [budget, budgets, user, t] = await Promise.all([
     getCurrentBudget(),
     listBudgets(),
     getCurrentUser(),
+    getTranslations(),
   ]);
   // ADR 0015: the layout renders alongside the page, so it enters due
   // Scheduled Transactions too before showing balances. The page's own
@@ -49,8 +53,8 @@ export async function Sidebar() {
   );
 
   return (
-    <nav className="min-h-full w-72 max-w-[85vw] shrink-0 overflow-y-auto border-r border-neutral-200 bg-neutral-0 p-200 md:h-auto md:w-56 md:max-w-none">
-      <div className="mb-300 text-h3 text-neutral-800">Budget App</div>
+    <nav className="min-h-full w-72 max-w-[85vw] shrink-0 overflow-y-auto border-e border-neutral-200 bg-neutral-0 p-200 md:h-auto md:w-56 md:max-w-none">
+      <div className="mb-300 text-h3 text-neutral-800">{t("app.name")}</div>
 
       <div className="mb-300">
         <BudgetSwitcherList
@@ -76,7 +80,7 @@ export async function Sidebar() {
 
       <div className="mt-300">
         <div className="px-3 text-small font-medium uppercase tracking-wide text-neutral-600">
-          Accounts
+          {t("sidebar.accounts")}
         </div>
         <ul className="mt-1 space-y-0.5">
           <li>
@@ -84,7 +88,7 @@ export async function Sidebar() {
               href="/accounts/all"
               className="flex items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-small font-medium hover:bg-neutral-100"
             >
-              <span className="text-neutral-800">All Accounts</span>
+              <span className="text-neutral-800">{t("sidebar.allAccounts")}</span>
               <span
                 className={
                   "shrink-0 " +
@@ -117,7 +121,7 @@ export async function Sidebar() {
           ))}
           {accounts.length === 0 && (
             <li className="px-3 py-1.5 text-small text-neutral-600">
-              No accounts yet
+              {t("sidebar.noAccounts")}
             </li>
           )}
         </ul>
@@ -129,7 +133,7 @@ export async function Sidebar() {
         {closedAccounts.length > 0 && (
           <>
             <div className="mt-300 px-3 text-small font-medium uppercase tracking-wide text-neutral-600">
-              Closed
+              {t("sidebar.closed")}
             </div>
             <ul className="mt-1 space-y-0.5">
               {closedAccounts.map((account) => (
@@ -156,11 +160,12 @@ export async function Sidebar() {
         <form action={signOut}>
           <button
             type="submit"
-            className="w-full rounded-sm px-3 py-1.5 text-left text-small text-neutral-600 hover:bg-neutral-100"
+            className="w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-neutral-100"
           >
-            Sign out
+            {t("sidebar.signOut")}
           </button>
         </form>
+        <LanguagePicker setLocale={setLocale} />
         <DeactivateAccountControl
           email={user.email}
           deactivateAccount={deactivateAccount}

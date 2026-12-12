@@ -113,7 +113,7 @@ export function SplitLinesEditor({
               placeholder="0.00"
               value={line.inflow}
               onChange={(e) => patch(index, { inflow: e.target.value, outflow: "" })}
-              className={lineInputClass + " text-right text-success"}
+              className={lineInputClass + " text-end text-success"}
             />
             <MoneyInput
               aria-label="Line outflow"
@@ -121,7 +121,7 @@ export function SplitLinesEditor({
               placeholder="0.00"
               value={line.outflow}
               onChange={(e) => patch(index, { outflow: e.target.value, inflow: "" })}
-              className={lineInputClass + " text-right text-danger"}
+              className={lineInputClass + " text-end text-danger"}
             />
             <button
               type="button"
@@ -214,7 +214,7 @@ export function SplitLineListRow({
     >
       <span className="text-neutral-600">{date.slice(0, 10)}</span>
       <span className="text-neutral-800">{details.join(" · ")}</span>
-      <span className={"ml-auto font-medium " + amountClass(amount)}>
+      <span className={"ms-auto font-medium " + amountClass(amount)}>
         {formatMilliunits(amount, currency)}
       </span>
       <button

@@ -16,7 +16,7 @@ export function MoneyInput({
 }: InputHTMLAttributes<HTMLInputElement> & { currency?: string }) {
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-neutral-600">
+      <span className="pointer-events-none absolute inset-y-0 end-2 flex items-center text-neutral-600">
         {getCurrencySymbol(currency)}
       </span>
       <input

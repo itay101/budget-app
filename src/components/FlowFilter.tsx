@@ -35,7 +35,7 @@ export function FlowFilter({
           aria-pressed={value === option.key}
           className={
             "px-2 py-1 " +
-            (i > 0 ? "border-l border-neutral-200 " : "") +
+            (i > 0 ? "border-s border-neutral-200 " : "") +
             (value === option.key
               ? "bg-brand-700 text-white"
               : "text-neutral-600 hover:bg-neutral-100")

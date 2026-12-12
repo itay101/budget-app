@@ -25,14 +25,14 @@ export function FlagFilter({
     <div className="relative">
       <Icon
         name="flag"
-        className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[1.1em] text-inherit"
+        className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-[1.1em] text-inherit"
       />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as FlagFilterValue)}
         aria-label="Filter by flag"
         className={
-          "appearance-none rounded-sm border py-1 pl-8 pr-6 text-small " +
+          "appearance-none rounded-sm border py-1 ps-8 pe-6 text-small " +
           (hasFilter
             ? "border-brand-700 bg-brand-700/10 text-brand-700"
             : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
@@ -49,7 +49,7 @@ export function FlagFilter({
       </select>
       <Icon
         name="expand_more"
-        className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[1.1em] text-inherit"
+        className="pointer-events-none absolute end-1 top-1/2 -translate-y-1/2 text-[1.1em] text-inherit"
       />
     </div>
   );
