@@ -39,7 +39,7 @@ describe("incomeWhere (#246)", () => {
 });
 
 describe("loadIncomeExpenseReport (#246)", () => {
-  it("names income by its payee, or by the parent's payee for a split line", async () => {
+  it("names income by its payee, the parent's payee for a split line, or the account a transfer came from", async () => {
     const findMany = prisma.transaction.findMany as jest.Mock;
     findMany.mockImplementation(({ where }) =>
       Promise.resolve(
@@ -52,7 +52,14 @@ describe("loadIncomeExpenseReport (#246)", () => {
                 payee: null,
                 parentTransaction: { payee: { name: "Employer" } },
               },
-              { date: new Date(Date.UTC(2026, 11, 4)), amount: 500, payee: null, parentTransaction: null },
+              {
+                date: new Date(Date.UTC(2026, 11, 4)),
+                amount: 2_000_000,
+                payee: null,
+                parentTransaction: null,
+                transferTransaction: { account: { name: "Brokerage" } },
+              },
+              { date: new Date(Date.UTC(2026, 11, 5)), amount: 500, payee: null, parentTransaction: null },
             ]
           : [],
       ),
@@ -63,9 +70,10 @@ describe("loadIncomeExpenseReport (#246)", () => {
 
     expect(report.income.lines.map((l) => [l.name, l.total])).toEqual([
       ["Employer", 10_000_000],
+      ["Transfer from Brokerage", 2_000_000],
       ["No payee", 500],
     ]);
     expect(report.expenses.groups).toEqual([]);
-    expect(report.net).toBe(10_000_500);
+    expect(report.net).toBe(12_000_500);
   });
 });
