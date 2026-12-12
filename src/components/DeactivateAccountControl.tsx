@@ -89,7 +89,7 @@ export function DeactivateAccountControl({
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="w-full rounded-sm px-3 py-1.5 text-left text-small text-neutral-600 hover:bg-danger/10 hover:text-danger"
+        className="w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-danger/10 hover:text-danger"
       >
         Delete account
       </button>

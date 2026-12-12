@@ -8,6 +8,18 @@
  * sits in already carries a `title` or visible label) — pass `label` for
  * the rare case where the icon *is* the entire accessible name.
  */
+/**
+ * Glyphs that point along the reading direction, so they mirror in a
+ * right-to-left page (#199): "previous" points right in Hebrew.
+ */
+const MIRRORED_IN_RTL: ReadonlySet<string> = new Set([
+  "arrow_back",
+  "arrow_forward",
+  "chevron_left",
+  "chevron_right",
+  "send",
+]);
+
 export function Icon({
   name,
   filled = false,
@@ -24,7 +36,7 @@ export function Icon({
 }) {
   return (
     <span
-      className={`material-symbols-outlined ${className}`}
+      className={`material-symbols-outlined ${MIRRORED_IN_RTL.has(name) ? "rtl:-scale-x-100 " : ""}${className}`}
       style={filled ? { fontVariationSettings: "'FILL' 1" } : undefined}
       aria-hidden={label ? undefined : true}
       role={label ? "img" : undefined}

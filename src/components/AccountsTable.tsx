@@ -43,7 +43,7 @@ export function AccountsTable({
         <div>Type</div>
         <div className="text-center">On budget</div>
         <div className="text-center">Closed</div>
-        <div className="text-right">Balance</div>
+        <div className="text-end">Balance</div>
       </div>
 
       {anyOnBudgetLocked && (
@@ -198,7 +198,7 @@ function AccountRow({
       <Link
         href={`/accounts/${account.id}`}
         className={
-          "col-span-2 text-right font-medium hover:underline md:col-span-1 " +
+          "col-span-2 text-end font-medium hover:underline md:col-span-1 " +
           (account.balance < 0 ? "text-danger" : "text-success")
         }
       >

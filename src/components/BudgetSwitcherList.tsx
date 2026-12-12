@@ -271,7 +271,7 @@ export function BudgetSwitcherList({
             ref={triggerRef}
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="flex min-w-0 flex-1 items-center rounded-sm border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-left text-small font-medium hover:bg-neutral-100"
+            className="flex min-w-0 flex-1 items-center rounded-sm border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-start text-small font-medium hover:bg-neutral-100"
           >
             <span className="truncate text-neutral-800">
               {currentBudget.name}{" "}
@@ -298,7 +298,7 @@ export function BudgetSwitcherList({
           <div
             ref={panelRef}
             style={{ position: "fixed", top: position.top, left: position.left }}
-            className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-left shadow-lg"
+            className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-start shadow-lg"
           >
             {actionError && (
               <p className="mb-2 rounded-sm bg-danger/10 px-2 py-1 text-small text-danger">
@@ -315,7 +315,7 @@ export function BudgetSwitcherList({
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-left text-small font-medium text-brand-700 hover:bg-brand-700/10"
+                  className="flex w-full items-center gap-1 rounded-sm px-2 py-1 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
                 >
                   <Icon name="add" /> New budget
                 </button>
@@ -442,7 +442,7 @@ export function BudgetSwitcherList({
                           type="button"
                           disabled={pending}
                           onClick={() => handleSwitch(b.id)}
-                          className="min-w-0 flex-1 text-left"
+                          className="min-w-0 flex-1 text-start"
                         >
                           <span className="block truncate">{b.name}</span>
                         </button>
@@ -523,7 +523,7 @@ export function BudgetSwitcherList({
                         type="button"
                         disabled={pending}
                         onClick={() => handleSwitch(b.id)}
-                        className="min-w-0 flex-1 text-left"
+                        className="min-w-0 flex-1 text-start"
                       >
                         <span className="block truncate">
                           {b.name}{" "}

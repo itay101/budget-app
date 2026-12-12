@@ -507,8 +507,8 @@ export function TransactionsTable({
           <div>Payee</div>
           <div>Category</div>
           <div>Memo</div>
-          <div className="text-right">Inflow</div>
-          <div className="text-right">Outflow</div>
+          <div className="text-end">Inflow</div>
+          <div className="text-end">Outflow</div>
           <div />
         </div>
 
@@ -1002,7 +1002,7 @@ function TransactionRow({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex flex-1 items-start justify-between gap-3 text-left"
+          className="flex flex-1 items-start justify-between gap-3 text-start"
         >
           <div className="min-w-0">
             <div className="flex items-center gap-1 truncate font-semibold text-neutral-800">
@@ -1023,7 +1023,7 @@ function TransactionRow({
               {categoryName ?? "Uncategorized"}
             </span>
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 text-end">
             <div
               className={
                 "font-medium " +
@@ -1092,7 +1092,7 @@ function TransactionRow({
 
         {showAccount && (
           <div className="col-span-2 truncate text-neutral-600 md:col-span-1 md:px-1">
-            <span className="mr-1 text-small md:hidden">Account:</span>
+            <span className="me-1 text-small md:hidden">Account:</span>
             {transaction.accountName}
           </div>
         )}
@@ -1147,7 +1147,7 @@ function TransactionRow({
             value={draft.inflow}
             placeholder="0.00"
             onChange={(e) => patch({ inflow: e.target.value, outflow: "" })}
-            className={inputClass + " text-right text-success"}
+            className={inputClass + " text-end text-success"}
           />
         </div>
 
@@ -1160,7 +1160,7 @@ function TransactionRow({
             value={draft.outflow}
             placeholder="0.00"
             onChange={(e) => patch({ outflow: e.target.value, inflow: "" })}
-            className={inputClass + " text-right text-danger"}
+            className={inputClass + " text-end text-danger"}
           />
         </div>
 
@@ -1227,7 +1227,7 @@ function TransactionRow({
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-small text-danger hover:bg-danger/10"
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-small text-danger hover:bg-danger/10"
                 >
                   <Icon name="delete" className="text-[1.1em]" />
                   Delete
@@ -1507,7 +1507,7 @@ function NewTransactionRow({
             value={draft.inflow}
             placeholder="0.00"
             onChange={(e) => patch({ inflow: e.target.value, outflow: "" })}
-            className={inputClass + " text-right text-success"}
+            className={inputClass + " text-end text-success"}
           />
         </div>
 
@@ -1520,7 +1520,7 @@ function NewTransactionRow({
             value={draft.outflow}
             placeholder="0.00"
             onChange={(e) => patch({ outflow: e.target.value, inflow: "" })}
-            className={inputClass + " text-right text-danger"}
+            className={inputClass + " text-end text-danger"}
           />
         </div>
       </div>
@@ -1560,7 +1560,7 @@ function NewTransactionRow({
       >
         <div className="flex flex-1 flex-wrap items-center justify-end gap-1 md:flex-none md:col-[1/-2]">
           {scheduling && (
-            <span className="mr-auto flex items-center gap-1 text-small text-neutral-600">
+            <span className="me-auto flex items-center gap-1 text-small text-neutral-600">
               <Icon name="event_repeat" className="text-[1.1em]" />
               Saves as scheduled
             </span>

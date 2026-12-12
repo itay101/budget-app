@@ -249,7 +249,7 @@ function ReadyToAssignDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="ready-to-assign-title"
-        className="absolute inset-x-0 bottom-0 max-h-sheet overflow-y-auto rounded-t-lg border border-neutral-200 bg-neutral-0 p-300 shadow-lg md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-96 md:rounded-none md:rounded-l-lg"
+        className="absolute inset-x-0 bottom-0 max-h-sheet overflow-y-auto rounded-t-lg border border-neutral-200 bg-neutral-0 p-300 shadow-lg md:inset-y-0 md:start-auto md:end-0 md:max-h-none md:w-96 md:rounded-none md:rounded-s-lg"
       >
         <div className="mb-200 flex items-center justify-between">
           <h2 id="ready-to-assign-title" className="text-h3 text-neutral-800">

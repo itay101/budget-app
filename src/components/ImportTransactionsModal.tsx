@@ -457,7 +457,7 @@ export function ImportTransactionsModal({
                   const file = e.target.files?.[0];
                   if (file) handleFile(file);
                 }}
-                className="block w-full text-body file:mr-3 file:rounded-sm file:border-0 file:bg-brand-700 file:px-3 file:py-1.5 file:text-small file:font-medium file:text-white hover:file:bg-brand-800"
+                className="block w-full text-body file:me-3 file:rounded-sm file:border-0 file:bg-brand-700 file:px-3 file:py-1.5 file:text-small file:font-medium file:text-white hover:file:bg-brand-800"
               />
               <p className="text-small text-neutral-600">
                 Legacy .xls files aren&#39;t supported yet - re-save as .xlsx or
@@ -694,10 +694,10 @@ export function ImportTransactionsModal({
                   <thead className="bg-neutral-100 text-neutral-600">
                     <tr>
                       <th className="w-8 px-2 py-1" />
-                      <th className="px-2 py-1 text-left font-medium">Date</th>
-                      <th className="px-2 py-1 text-left font-medium">Payee</th>
-                      <th className="px-2 py-1 text-left font-medium">Memo</th>
-                      <th className="px-2 py-1 text-right font-medium">Amount</th>
+                      <th className="px-2 py-1 text-start font-medium">Date</th>
+                      <th className="px-2 py-1 text-start font-medium">Payee</th>
+                      <th className="px-2 py-1 text-start font-medium">Memo</th>
+                      <th className="px-2 py-1 text-end font-medium">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -737,7 +737,7 @@ export function ImportTransactionsModal({
                         </td>
                         <td
                           className={
-                            "px-2 py-1 text-right " +
+                            "px-2 py-1 text-end " +
                             (r.error
                               ? ""
                               : r.amount < 0

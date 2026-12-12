@@ -53,7 +53,7 @@ export function CategoryAmountCells({
             name="amount"
             currency={currency}
             defaultValue={milliunitsToNumber(category.budgeted)}
-            className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-right text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700 sm:w-24"
+            className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-end text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700 sm:w-24"
           />
           <button
             type="submit"
@@ -64,7 +64,7 @@ export function CategoryAmountCells({
           </button>
         </div>
       </form>
-      <div className="text-neutral-800 sm:col-span-1 sm:text-right">
+      <div className="text-neutral-800 sm:col-span-1 sm:text-end">
         <div className="text-small text-neutral-600 sm:hidden">Activity</div>
         <ActivityLink
           categoryId={category.id}
@@ -73,7 +73,7 @@ export function CategoryAmountCells({
           currency={currency}
         />
       </div>
-      <div className="sm:col-span-1 sm:text-right">
+      <div className="sm:col-span-1 sm:text-end">
         <div className="text-small text-neutral-600 sm:hidden">Available</div>
         <MoveMoneyPopover
           categoryId={category.id}
