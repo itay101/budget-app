@@ -1,6 +1,7 @@
 "use client";
 
-import { formatMilliunits, numberToMilliunits } from "@/lib/money";
+import { useTranslations } from "next-intl";
+import { formatMilliunitsLtr, numberToMilliunits } from "@/lib/money";
 import { useReconciliation } from "@/components/ReconciliationContext";
 import { useServerAction } from "@/components/useServerAction";
 
@@ -15,6 +16,7 @@ import { useServerAction } from "@/components/useServerAction";
  *   `TransactionsTable` takes over from here, via `ReconciliationContext`.
  */
 export function ReconcileButton({ balance }: { balance: number }) {
+  const t = useTranslations("reconcile");
   const reconciliation = useReconciliation();
   const { run, pending, error } = useServerAction(
     reconciliation?.reconcileAccount ?? (async () => {}),
@@ -27,10 +29,8 @@ export function ReconcileButton({ balance }: { balance: number }) {
     reconciliation;
 
   function handleClick() {
-    const proposed = formatMilliunits(balance, currency);
-    const confirmed = window.confirm(
-      `Is ${proposed} the correct balance for this account? Reconciling will mark every transaction as reconciled.`,
-    );
+    const proposed = formatMilliunitsLtr(balance, currency);
+    const confirmed = window.confirm(t("confirmBalance", { balance: proposed }));
 
     if (confirmed) {
       run({ accountId }).catch(() => {
@@ -39,14 +39,12 @@ export function ReconcileButton({ balance }: { balance: number }) {
       return;
     }
 
-    const input = window.prompt(
-      "Enter the correct statement amount for this account:",
-    );
+    const input = window.prompt(t("promptAmount"));
     if (input === null || input.trim() === "") return;
 
     const parsed = Number(input);
     if (Number.isNaN(parsed)) {
-      window.alert("Please enter a valid amount.");
+      window.alert(t("invalidAmount"));
       return;
     }
 
@@ -65,7 +63,7 @@ export function ReconcileButton({ balance }: { balance: number }) {
         disabled={pending}
         className="rounded-sm border border-neutral-200 px-2 py-1 text-small font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50"
       >
-        {pending ? "Reconciling…" : "Reconcile"}
+        {pending ? t("pending") : t("button")}
       </button>
       {error && <p className="text-small text-danger">{error}</p>}
     </div>

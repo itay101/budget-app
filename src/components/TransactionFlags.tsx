@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import type { FlagColor } from "@prisma/client";
 import type { FlagNames } from "@/lib/flags";
 
 /**
@@ -35,4 +37,13 @@ export function TransactionFlagsProvider({
 
 export function useTransactionFlags() {
   return useContext(TransactionFlagsContext);
+}
+
+/**
+ * What a flag reads as in the UI language (#199): the Budget's name for
+ * it, else its color's name. The client-side twin of `flagLabel`.
+ */
+export function useFlagLabel() {
+  const t = useTranslations("flags.colors");
+  return (color: FlagColor, names: FlagNames) => names[color] ?? t(color);
 }

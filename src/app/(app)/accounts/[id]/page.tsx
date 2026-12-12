@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getCurrentBudget } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { lookupAccountForPage } from "@/lib/accountLookup";
@@ -80,6 +81,7 @@ export default async function AccountPage({
     { transactions, totalCount },
     { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
     scheduledRows,
+    t,
   ] = await Promise.all([
     loadTransactionsView({
       budgetId: budget.id,
@@ -88,7 +90,13 @@ export default async function AccountPage({
     }),
     getTransactionEditOptions(budget.id),
     loadScheduledView({ budgetId: budget.id, accountId: account.id }),
+    getTranslations(),
   ]);
+  const accountDetails = [
+    t(`accountTypes.${account.type}`),
+    !account.onBudget && t("accounts.offBudget"),
+    account.closed && t("accounts.closed"),
+  ].filter(Boolean);
 
   return (
     <ReconciliationProvider
@@ -102,7 +110,7 @@ export default async function AccountPage({
             href="/accounts"
             className="flex w-fit items-center gap-0.5 text-small font-medium text-brand-700 hover:underline"
           >
-            <Icon name="arrow_back" /> Accounts
+            <Icon name="arrow_back" /> {t("nav.accounts")}
           </Link>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <div>
@@ -110,9 +118,7 @@ export default async function AccountPage({
                 {account.name}
               </h1>
               <p className="text-body text-neutral-600">
-                {account.type.replace(/_/g, " ")}
-                {!account.onBudget && " · off budget"}
-                {account.closed && " · closed"}
+                {accountDetails.join(" · ")}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -121,6 +127,7 @@ export default async function AccountPage({
                   "text-h3 font-semibold sm:text-h2 " +
                   (account.balance < 0 ? "text-danger" : "text-success")
                 }
+                dir="ltr"
               >
                 {formatMilliunits(account.balance, budget.currency)}
               </div>

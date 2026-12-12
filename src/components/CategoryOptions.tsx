@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { SPLIT_CATEGORY_VALUE } from "@/lib/splitLines";
 
 type CategoryOption = { id: string; name: string };
@@ -20,7 +21,7 @@ export function CategoryOptions({
   value,
   onChange,
   disabled = false,
-  disabledLabel = "Uncategorized",
+  disabledLabel,
   disabledTitle,
   className,
   splitOption,
@@ -37,10 +38,12 @@ export function CategoryOptions({
   splitOption?: string;
   ariaLabel?: string;
 }) {
+  const t = useTranslations("budget.uncategorized");
+  const uncategorized = t("name");
   if (disabled) {
     return (
       <div className={className + " text-neutral-400"} title={disabledTitle}>
-        {disabledLabel}
+        {disabledLabel ?? uncategorized}
       </div>
     );
   }
@@ -52,7 +55,7 @@ export function CategoryOptions({
       className={className}
       aria-label={ariaLabel}
     >
-      <option value="">Uncategorized</option>
+      <option value="">{uncategorized}</option>
       {splitOption && <option value={SPLIT_CATEGORY_VALUE}>{splitOption}</option>}
       <CategoryOptgroups groups={groups} />
     </select>

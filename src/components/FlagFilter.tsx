@@ -1,8 +1,9 @@
 "use client";
 
 import { Icon } from "@/components/Icon";
-import { useTransactionFlags } from "@/components/TransactionFlags";
-import { FLAG_COLORS, flagLabel } from "@/lib/flags";
+import { useTranslations } from "next-intl";
+import { useFlagLabel, useTransactionFlags } from "@/components/TransactionFlags";
+import { FLAG_COLORS } from "@/lib/flags";
 import type { FlagFilterValue } from "@/lib/transactionFilters";
 
 /**
@@ -17,6 +18,8 @@ export function FlagFilter({
   value: FlagFilterValue;
   onChange: (value: FlagFilterValue) => void;
 }) {
+  const t = useTranslations("filters");
+  const flagLabel = useFlagLabel();
   const flags = useTransactionFlags();
   if (!flags) return null;
   const hasFilter = value !== "";
@@ -30,7 +33,7 @@ export function FlagFilter({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as FlagFilterValue)}
-        aria-label="Filter by flag"
+        aria-label={t("flagLabel")}
         className={
           "appearance-none rounded-sm border py-1 ps-8 pe-6 text-small " +
           (hasFilter
@@ -38,9 +41,9 @@ export function FlagFilter({
             : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
         }
       >
-        <option value="">All flags</option>
-        <option value="flagged">Flagged</option>
-        <option value="unflagged">Unflagged</option>
+        <option value="">{t("allFlags")}</option>
+        <option value="flagged">{t("flagged")}</option>
+        <option value="unflagged">{t("unflagged")}</option>
         {FLAG_COLORS.map((color) => (
           <option key={color} value={color}>
             {flagLabel(color, flags.flagNames)}

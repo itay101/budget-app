@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
 import {
   blankSplitLine,
@@ -44,6 +45,7 @@ export function SplitLinesEditor({
   accountOnBudget: boolean;
   currency: string;
 }) {
+  const t = useTranslations();
   const remaining = splitRemaining(total, lines.map(splitLineAmount));
 
   function patch(index: number, fields: Partial<SplitLineDraft>) {
@@ -77,15 +79,15 @@ export function SplitLinesEditor({
             className="grid grid-cols-2 items-center gap-2 md:grid-cols-[1fr_1fr_1fr_100px_100px_28px]"
           >
             <select
-              aria-label="Line transfer"
+              aria-label={t("splits.lineTransfer")}
               value={line.transferAccountId}
               onChange={(e) => changeTransfer(index, e.target.value)}
               className={lineInputClass}
             >
-              <option value="">No transfer</option>
+              <option value="">{t("splits.noTransfer")}</option>
               {transferAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  Transfer: {a.name}
+                  {t("splits.transferTo", { account: a.name })}
                 </option>
               ))}
             </select>
@@ -94,21 +96,21 @@ export function SplitLinesEditor({
               value={line.categoryId}
               onChange={(categoryId) => patch(index, { categoryId })}
               disabled={categoryNone}
-              disabledLabel="No category"
-              disabledTitle="This transfer can't have a category"
+              disabledLabel={t("splits.noCategory")}
+              disabledTitle={t("transactions.transferNoCategory")}
               className={lineInputClass}
-              ariaLabel="Line category"
+              ariaLabel={t("splits.lineCategory")}
             />
             <input
               type="text"
-              aria-label="Line memo"
-              placeholder="Memo"
+              aria-label={t("splits.lineMemo")}
+              placeholder={t("transactions.columns.memo")}
               value={line.memo}
               onChange={(e) => patch(index, { memo: e.target.value })}
               className={lineInputClass}
             />
             <MoneyInput
-              aria-label="Line inflow"
+              aria-label={t("splits.lineInflow")}
               currency={currency}
               placeholder="0.00"
               value={line.inflow}
@@ -116,7 +118,7 @@ export function SplitLinesEditor({
               className={lineInputClass + " text-end text-success"}
             />
             <MoneyInput
-              aria-label="Line outflow"
+              aria-label={t("splits.lineOutflow")}
               currency={currency}
               placeholder="0.00"
               value={line.outflow}
@@ -126,10 +128,10 @@ export function SplitLinesEditor({
             <button
               type="button"
               onClick={() => onChange(lines.filter((_, i) => i !== index))}
-              title="Remove line"
+              title={t("splits.removeLine")}
               className="justify-self-end rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
             >
-              <Icon name="close" label="Remove line" className="text-[1.1em]" />
+              <Icon name="close" label={t("splits.removeLine")} className="text-[1.1em]" />
             </button>
           </div>
         );
@@ -141,13 +143,16 @@ export function SplitLinesEditor({
           className="flex items-center gap-1 rounded-sm px-2 py-1 font-medium text-brand-700 hover:bg-brand-700/10"
         >
           <Icon name="add" className="text-[1.1em]" />
-          Add line
+          {t("splits.addLine")}
         </button>
         <span
           data-testid="split-remaining"
           className={remaining === 0 ? "text-neutral-600" : "font-medium text-danger"}
         >
-          Remaining: {formatMilliunits(remaining, currency)}
+          {t.rich("splits.remaining", {
+            amount: formatMilliunits(remaining, currency),
+            ltr: (chunks) => <span dir="ltr">{chunks}</span>,
+          })}
         </span>
       </div>
     </div>
@@ -167,7 +172,8 @@ export function SplitLinesToggle({
   open: boolean;
   onToggle: () => void;
 }) {
-  const label = open ? "Hide lines" : `Show ${count} lines`;
+  const t = useTranslations("splits");
+  const label = open ? t("hideLines") : t("showLines", { count });
   return (
     <button
       type="button"
@@ -206,7 +212,14 @@ export function SplitLineListRow({
   currency: string;
   onShowSplit: () => void;
 }) {
-  const details = [accountName, payeeName || "(No payee)", categoryName, "Split line", memo].filter(Boolean);
+  const t = useTranslations();
+  const details = [
+    accountName,
+    payeeName || t("transactions.noPayee"),
+    categoryName,
+    t("splits.splitLine"),
+    memo,
+  ].filter(Boolean);
   return (
     <div
       data-testid="split-line-row"
@@ -215,14 +228,14 @@ export function SplitLineListRow({
       <span className="text-neutral-600">{date.slice(0, 10)}</span>
       <span className="text-neutral-800">{details.join(" · ")}</span>
       <span className={"ms-auto font-medium " + amountClass(amount)}>
-        {formatMilliunits(amount, currency)}
+        <bdi dir="ltr">{formatMilliunits(amount, currency)}</bdi>
       </span>
       <button
         type="button"
         onClick={onShowSplit}
         className="rounded-sm px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10"
       >
-        Show split
+        {t("splits.showSplit")}
       </button>
     </div>
   );

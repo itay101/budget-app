@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { formatMilliunits } from "@/lib/money";
@@ -8,7 +9,7 @@ import { enterDueScheduledTransactions } from "./scheduledEntry";
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPage() {
-  const budget = await getCurrentBudget();
+  const [budget, t] = await Promise.all([getCurrentBudget(), getTranslations()]);
   // ADR 0015: enter due Scheduled Transactions before reading balances.
   await enterDueScheduledTransactions(budget.id);
 
@@ -28,9 +29,12 @@ export default async function AccountsPage() {
   return (
     <div className="space-y-300">
       <div>
-        <h1 className="text-h2 text-neutral-800 sm:text-h1">Accounts</h1>
+        <h1 className="text-h2 text-neutral-800 sm:text-h1">{t("nav.accounts")}</h1>
         <p className="text-body text-neutral-600">
-          On-budget total: {formatMilliunits(totalOnBudget, budget.currency)}
+          {t.rich("accounts.onBudgetTotal", {
+            amount: formatMilliunits(totalOnBudget, budget.currency),
+            ltr: (chunks) => <span dir="ltr">{chunks}</span>,
+          })}
         </p>
       </div>
 

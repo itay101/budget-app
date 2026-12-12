@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { CategoryOptgroups } from "@/components/CategoryOptions";
 // The canonical definition lives in @/lib/transactionFilters since it's
@@ -25,6 +26,7 @@ export function CategoryFilter({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations();
   const hasFilter = value !== "";
 
   return (
@@ -36,7 +38,7 @@ export function CategoryFilter({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-label="Filter by category"
+        aria-label={t("filters.categoryLabel")}
         className={
           "appearance-none rounded-sm border py-1 ps-8 pe-6 text-small " +
           (hasFilter
@@ -44,8 +46,8 @@ export function CategoryFilter({
             : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
         }
       >
-        <option value="">All categories</option>
-        <option value={UNCATEGORIZED}>Uncategorized</option>
+        <option value="">{t("filters.allCategories")}</option>
+        <option value={UNCATEGORIZED}>{t("budget.uncategorized.name")}</option>
         <CategoryOptgroups groups={categoryGroups} />
       </select>
       <Icon

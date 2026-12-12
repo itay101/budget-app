@@ -1,12 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 export type FlowFilterValue = "all" | "inflow" | "outflow";
 
-const OPTIONS: { key: FlowFilterValue; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "inflow", label: "Inflow" },
-  { key: "outflow", label: "Outflow" },
-];
+const OPTIONS: FlowFilterValue[] = ["all", "inflow", "outflow"];
 
 /**
  * The Inflow/Outflow filter shown above the transactions table (see
@@ -21,27 +19,28 @@ export function FlowFilter({
   value: FlowFilterValue;
   onChange: (value: FlowFilterValue) => void;
 }) {
+  const t = useTranslations("filters");
   return (
     <div
       role="group"
-      aria-label="Filter by inflow or outflow"
+      aria-label={t("flowLabel")}
       className="flex overflow-hidden rounded-sm border border-neutral-200 text-small"
     >
       {OPTIONS.map((option, i) => (
         <button
-          key={option.key}
+          key={option}
           type="button"
-          onClick={() => onChange(option.key)}
-          aria-pressed={value === option.key}
+          onClick={() => onChange(option)}
+          aria-pressed={value === option}
           className={
             "px-2 py-1 " +
             (i > 0 ? "border-s border-neutral-200 " : "") +
-            (value === option.key
+            (value === option
               ? "bg-brand-700 text-white"
               : "text-neutral-600 hover:bg-neutral-100")
           }
         >
-          {option.label}
+          {t(`flow.${option}`)}
         </button>
       ))}
     </div>

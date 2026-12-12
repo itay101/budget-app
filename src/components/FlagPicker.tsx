@@ -1,19 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 import type { FlagColor } from "@prisma/client";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { formatError, useServerAction } from "@/components/useServerAction";
-import { useTransactionFlags } from "@/components/TransactionFlags";
-import {
-  FLAG_COLORS,
-  FLAG_NAME_MAX_LENGTH,
-  flagColorName,
-  flagLabel,
-  type FlagNames,
-} from "@/lib/flags";
+import { useFlagLabel, useTransactionFlags } from "@/components/TransactionFlags";
+import { FLAG_COLORS, FLAG_NAME_MAX_LENGTH, type FlagNames } from "@/lib/flags";
 
 // Display colors for the six flags (#245). Inline rather than theme tokens:
 // they're only ever used for the flag glyph itself.
@@ -38,9 +33,11 @@ function FlagSwatch({ color, label }: { color: FlagColor; label?: string }) {
 /** A flag labelled with its name (e.g. the mobile summary row). Renders
  * nothing for no flag or outside a TransactionFlagsProvider. */
 export function FlagMark({ flag }: { flag: FlagColor | null }) {
+  const t = useTranslations("flags");
+  const flagLabel = useFlagLabel();
   const flags = useTransactionFlags();
   if (!flag || !flags) return null;
-  return <FlagSwatch color={flag} label={`Flag: ${flagLabel(flag, flags.flagNames)}`} />;
+  return <FlagSwatch color={flag} label={t("flag", { name: flagLabel(flag, flags.flagNames) })} />;
 }
 
 /** "Edit names" mode: one input per color, each saved on blur/Enter. */
@@ -53,6 +50,7 @@ function FlagNameEditor({
   setFlagName: (formData: FormData) => Promise<void>;
   onDone: () => void;
 }) {
+  const t = useTranslations("flags");
   const nameAction = useServerAction(setFlagName);
 
   async function save(color: FlagColor, name: string) {
@@ -72,9 +70,9 @@ function FlagNameEditor({
           <input
             type="text"
             defaultValue={names[color] ?? ""}
-            placeholder={flagColorName(color)}
+            placeholder={t(`colors.${color}`)}
             maxLength={FLAG_NAME_MAX_LENGTH}
-            aria-label={`Name for ${flagColorName(color)} flag`}
+            aria-label={t("nameFor", { color: t(`colors.${color}`) })}
             onBlur={(e) => save(color, e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
@@ -91,7 +89,7 @@ function FlagNameEditor({
           disabled={nameAction.pending}
           className="rounded-sm px-2 py-1 font-medium text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
         >
-          Done
+          {t("done")}
         </button>
       </div>
     </div>
@@ -110,6 +108,8 @@ function FlagOption({
   names: FlagNames;
   onChoose: () => void;
 }) {
+  const t = useTranslations("flags");
+  const flagLabel = useFlagLabel();
   return (
     <button
       type="button"
@@ -123,7 +123,7 @@ function FlagOption({
         <Icon name="block" className="text-base text-neutral-400" />
       )}
       <span className="flex-1 truncate">
-        {color ? flagLabel(color, names) : "No flag"}
+        {color ? flagLabel(color, names) : t("noFlag")}
       </span>
       {selected && <Icon name="check" className="text-base text-brand-700" />}
     </button>
@@ -156,6 +156,7 @@ function FlagPicker({
   disabled?: boolean;
   renderTrigger: (props: TriggerProps) => React.ReactNode;
 }) {
+  const t = useTranslations("flags");
   const flags = useTransactionFlags();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -205,7 +206,7 @@ function FlagPicker({
           className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-neutral-600 hover:bg-neutral-100"
         >
           <Icon name="edit" className="text-base" />
-          Edit names
+          {t("editNames")}
         </button>
       </div>
     </>
@@ -225,7 +226,7 @@ function FlagPicker({
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Flag"
+            aria-label={t("dialog")}
             style={{ position: "fixed", top: position.top, left: position.left }}
             className="z-50 w-56 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0 py-1 text-small shadow-lg"
           >
@@ -237,9 +238,6 @@ function FlagPicker({
   );
 }
 
-function rowFlagLabel(flag: FlagColor | null, names: FlagNames): string {
-  return flag ? `Flag: ${flagLabel(flag, names)}` : "Add flag";
-}
 
 /** A row's flag button: shows the current flag, opens the picker. */
 export function TransactionFlagButton({
@@ -249,6 +247,8 @@ export function TransactionFlagButton({
   transactionId: string;
   flag: FlagColor | null;
 }) {
+  const t = useTranslations("flags");
+  const flagLabel = useFlagLabel();
   const flags = useTransactionFlags();
   const action = useServerAction(
     flags?.setTransactionFlag ?? (() => Promise.resolve()),
@@ -260,7 +260,7 @@ export function TransactionFlagButton({
       disabled={action.pending}
       onSelect={(next) => action.run({ transactionId, flag: next ?? "" })}
       renderTrigger={({ ref, onClick, disabled, names }) => {
-        const label = rowFlagLabel(flag, names);
+        const label = flag ? t("flag", { name: flagLabel(flag, names) }) : t("addFlag");
         return (
           <button
             ref={ref}
@@ -291,6 +291,7 @@ export function BulkFlagButton({
   transactionIds: string[];
   onDone: () => void;
 }) {
+  const t = useTranslations("flags");
   const flags = useTransactionFlags();
   const action = useServerAction(
     flags?.setTransactionsFlag ?? (() => Promise.resolve()),
@@ -318,7 +319,7 @@ export function BulkFlagButton({
           className="flex items-center gap-1 rounded-sm border border-neutral-200 px-2 py-1 text-small font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-50"
         >
           <Icon name="flag" className="text-[1.1em]" />
-          {action.pending ? "Flagging…" : "Flag…"}
+          {action.pending ? t("flagging") : t("bulk")}
         </button>
       )}
     />

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { transferPayeeName } from "@/lib/transfers";
 
 /**
@@ -17,6 +18,7 @@ export function PayeeSuggestions({
   transferAccounts: { id: string; name: string }[];
   excludeAccountId?: string;
 }) {
+  const t = useTranslations("splits");
   return (
     <datalist id={id}>
       {payeeNames.map((name) => (
@@ -25,7 +27,7 @@ export function PayeeSuggestions({
       {transferAccounts
         .filter((a) => a.id !== excludeAccountId)
         .map((a) => (
-          <option key={`transfer-${a.id}`} value={transferPayeeName(a.name)} label={`Transfer: ${a.name}`} />
+          <option key={`transfer-${a.id}`} value={transferPayeeName(a.name)} label={t("transferTo", { account: a.name })} />
         ))}
     </datalist>
   );
