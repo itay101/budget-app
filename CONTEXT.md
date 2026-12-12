@@ -18,7 +18,7 @@ _Avoid_: implying account deletion removes the User row — it doesn't.
 The UI language a User reads the app in, currently English (`en`) or
 Hebrew (`he`, right to left). Chosen per User, never per Budget, and stored
 on the User; until they pick one it follows the browser. A Budget's
-currency is separate. See [ADR 0016](docs/adr/0016-ui-language-is-a-per-user-locale-read-from-a-cookie.md).
+currency is separate. See [ADR 0017](docs/adr/0017-ui-language-is-a-per-user-locale-read-from-a-cookie.md).
 _Avoid_: Language setting "of the budget" (there isn't one).
 
 **Owner**:
@@ -83,6 +83,14 @@ it is **entered**. That happens on its date, automatically, the next time
 the Budget is opened. It can also be entered early ("Enter now", dated
 today) or skipped. A repeating one has no end date. Rules: [ADR 0015](docs/adr/0015-scheduled-transactions-are-entered-lazily-on-read-and-audited-as-their-creator.md).
 _Avoid_: recurring transaction, future transaction (an entered row with a later date is still a transaction).
+
+**Split Transaction**:
+A transaction divided into **lines**, each with its own category, memo and
+amount, which add up exactly to the transaction's amount. A line can also be
+a Transfer to another Account. The split shows as one transaction in the
+register and moves the Account's balance once; Activity and Available are
+counted line by line. Introduced in #244. Rules: [ADR 0016](docs/adr/0016-split-transactions-are-child-transaction-rows-and-only-the-parent-moves-the-balance.md).
+_Avoid_: Sub-transaction (fine informally; "line" is the term in the UI).
 
 **Flag**:
 An optional color marker on a transaction, for following it up later (a

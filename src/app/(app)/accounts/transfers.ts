@@ -70,6 +70,9 @@ export async function findTransferLinkCandidates(
       accountId: otherAccountId,
       amount: -amount,
       transferTransactionId: null,
+      // Neither a split nor one of its lines can be a Transfer's twin (ADR 0016).
+      parentTransactionId: null,
+      splitLines: { none: {} },
       date: { gte: window.gte, lte: window.lte },
     },
     orderBy: { date: "desc" },
@@ -111,6 +114,11 @@ function categoryIdsForPair(
  * `linkTransactionId`, when set, must be an unlinked candidate in the
  * other account with the opposite amount; its date/memo are overwritten
  * with the mirrored shared fields.
+ *
+ * `parentTransactionId`, when set, makes the from row a line of that split
+ * (ADR 0016): it's created under the parent and doesn't move the from
+ * account's balance, which the parent already carries. Lines never link
+ * an existing row.
  */
 export async function createTransferPair(
   tx: Tx,
@@ -125,6 +133,7 @@ export async function createTransferPair(
     memo,
     categoryId,
     linkTransactionId,
+    parentTransactionId = null,
     auditExtra = {},
   }: {
     budgetId: string;
@@ -137,6 +146,7 @@ export async function createTransferPair(
     memo: string | null;
     categoryId: string | null;
     linkTransactionId: string | null;
+    parentTransactionId?: string | null;
     /** Extra fields for both rows' "created" audit diffs, e.g. the
      * `scheduledTransactionId` an entered schedule leaves (ADR 0015). */
     auditExtra?: Record<string, unknown>;
@@ -148,6 +158,10 @@ export async function createTransferPair(
     categoryId,
   );
 
+  if (linkTransactionId && parentTransactionId) {
+    throw new Error("A split line can't link an existing transaction");
+  }
+
   if (linkTransactionId) {
     const candidate = await tx.transaction.findFirst({
       where: {
@@ -155,6 +169,8 @@ export async function createTransferPair(
         accountId: other.id,
         amount: -amount,
         transferTransactionId: null,
+        parentTransactionId: null,
+        splitLines: { none: {} },
       },
       select: {
         id: true,
@@ -239,6 +255,7 @@ export async function createTransferPair(
 
   // Create both rows first (links null), then wire the self-link. Creating
   // with a forward reference isn't possible until both ids exist.
+  const line = parentTransactionId ? { parentTransactionId } : {};
   const from = await tx.transaction.create({
     data: {
       accountId: fromAccountId,
@@ -247,6 +264,7 @@ export async function createTransferPair(
       date,
       amount,
       memo,
+      ...line,
     },
   });
   const to = await tx.transaction.create({
@@ -285,6 +303,7 @@ export async function createTransferPair(
           amount,
           memo,
           transferTransactionId: to.id,
+          ...line,
           ...auditExtra,
         },
       ),
@@ -314,7 +333,8 @@ export async function createTransferPair(
   await applyBalanceDeltas(
     tx,
     new Map([
-      [fromAccountId, amount],
+      // A split line's amount is already in its parent's (ADR 0016).
+      [fromAccountId, parentTransactionId ? 0 : amount],
       [other.id, -amount],
     ]),
   );

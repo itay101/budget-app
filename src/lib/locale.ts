@@ -1,6 +1,6 @@
 /**
  * The app's UI languages (#199). A Locale is chosen per User, not per
- * Budget (ADR 0016): it's the reader's language, so two people sharing a
+ * Budget (ADR 0017): it's the reader's language, so two people sharing a
  * Budget can each read it in their own. A User who never picked one gets
  * their browser's language when it's supported, and English otherwise.
  *

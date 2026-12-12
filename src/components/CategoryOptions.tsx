@@ -1,5 +1,7 @@
 "use client";
 
+import { SPLIT_CATEGORY_VALUE } from "@/lib/splitLines";
+
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
@@ -21,6 +23,8 @@ export function CategoryOptions({
   disabledLabel = "Uncategorized",
   disabledTitle,
   className,
+  splitOption,
+  ariaLabel,
 }: {
   groups: GroupOption[];
   value: string;
@@ -29,6 +33,9 @@ export function CategoryOptions({
   disabledLabel?: string;
   disabledTitle?: string;
   className?: string;
+  // The label of a "split this transaction" choice (#244), when offered.
+  splitOption?: string;
+  ariaLabel?: string;
 }) {
   if (disabled) {
     return (
@@ -43,8 +50,10 @@ export function CategoryOptions({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={className}
+      aria-label={ariaLabel}
     >
       <option value="">Uncategorized</option>
+      {splitOption && <option value={SPLIT_CATEGORY_VALUE}>{splitOption}</option>}
       <CategoryOptgroups groups={groups} />
     </select>
   );
