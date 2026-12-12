@@ -42,7 +42,7 @@ const mockCardTransfers = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(prisma.budget.findUniqueOrThrow).mockResolvedValue({ currency: "USD" } as never);
+  jest.mocked(prisma.budget.findUniqueOrThrow).mockResolvedValue({ currency: "USD", expectedIncomes: [] } as never);
   mockAssignments.mockResolvedValue([]);
   mockAssignedLater.mockResolvedValue({ _sum: { budgeted: null } } as never);
   mockActivityByMonth.mockResolvedValue([]);
@@ -991,6 +991,8 @@ describe("getBudgetMonthRows' Month Summary (#227)", () => {
       underfunded: totals.underfunded,
       costToBeMe: totals.costToBeMe,
       nextMonthCostToBeMe: null,
+      expectedIncome: null,
+      expectedIncomeLeftOver: null,
     });
     expect(totals.underfunded).toBe(3_000);
   });
@@ -1021,5 +1023,50 @@ describe("getBudgetMonthRows' Month Summary (#227)", () => {
 
     expect(monthSummary.costToBeMe).toBe(100_000);
     expect(monthSummary.nextMonthCostToBeMe).toBe(130_000);
+  });
+
+  it("compares the Expected Income in effect with Cost to Be Me (#184, ADR 0016)", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "group-1",
+        name: "Bills",
+        systemKind: null,
+        categories: [
+          category("rent", {
+            targets: [
+              {
+                kind: "SET_ASIDE",
+                cadence: "MONTHLY",
+                amount: 100_000,
+                weekday: null,
+                dueDay: null,
+                dueDate: null,
+                startMonth: month,
+              },
+            ],
+          }),
+        ],
+      },
+    ] as never);
+    jest
+      .mocked(prisma.budget.findUniqueOrThrow)
+      .mockResolvedValue({ currency: "USD", expectedIncomes: [{ startMonth: month, amount: 80_000 }] } as never);
+
+    const { monthSummary } = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(monthSummary).toMatchObject({ costToBeMe: 100_000, expectedIncome: 80_000, expectedIncomeLeftOver: -20_000 });
+    // Only the row in effect is loaded, with the currency.
+    expect(prisma.budget.findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: "budget-1" },
+      select: {
+        currency: true,
+        expectedIncomes: {
+          where: { startMonth: { lte: month } },
+          orderBy: { startMonth: "desc" },
+          take: 1,
+          select: { startMonth: true, amount: true },
+        },
+      },
+    });
   });
 });
