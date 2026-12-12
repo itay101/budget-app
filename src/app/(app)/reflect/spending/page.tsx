@@ -1,11 +1,9 @@
-import { getCurrentBudget } from "@/lib/budget";
-import { currentBudgetMonth } from "@/lib/budgetMonth";
-import { getReflectOptions, loadSpendingReport } from "@/lib/reflect";
-import { parseReflectFilters, reflectQuery } from "@/lib/reflectFilters";
+import { loadSpendingReport } from "@/lib/reflect";
+import { reflectQuery } from "@/lib/reflectFilters";
 import { ReflectFilterBar } from "@/components/ReflectFilterBar";
 import { ReflectTabs } from "@/components/ReflectTabs";
 import { SpendingReportView } from "@/components/SpendingReportView";
-import { enterDueScheduledTransactions } from "../../accounts/scheduledEntry";
+import { loadReflectPage } from "../reflectPage";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +18,10 @@ export default async function SpendingPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const params = await searchParams;
-  const budget = await getCurrentBudget();
-  // ADR 0015: enter due Scheduled Transactions before reading any figure.
-  await enterDueScheduledTransactions(budget.id);
-
-  const filters = parseReflectFilters(params, currentBudgetMonth());
-  const [options, report] = await Promise.all([
-    getReflectOptions(budget.id),
-    loadSpendingReport(budget.id, filters),
-  ]);
+  const { budget, filters, options, report } = await loadReflectPage(
+    searchParams,
+    loadSpendingReport,
+  );
 
   return (
     <div className="space-y-300">
