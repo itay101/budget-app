@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/budget", label: "Budget" },
   { href: "/accounts", label: "Accounts" },
+  { href: "/reflect", label: "Reflect" },
 ];
 
 export function SidebarNav() {
