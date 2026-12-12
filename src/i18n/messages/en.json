@@ -5,7 +5,8 @@
   },
   "nav": {
     "budget": "Budget",
-    "accounts": "Accounts"
+    "accounts": "Accounts",
+    "reflect": "Reflect"
   },
   "sidebar": {
     "accounts": "Accounts",

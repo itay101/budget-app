@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 const links = [
   { href: "/budget", label: "budget" },
   { href: "/accounts", label: "accounts" },
+  { href: "/reflect", label: "reflect" },
 ] as const;
 
 export function SidebarNav() {
