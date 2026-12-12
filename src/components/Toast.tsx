@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 
 /**
  * A message at the bottom of the screen with an optional action, e.g.
@@ -25,6 +26,7 @@ export function Toast({
   duration?: number;
 }) {
   const hasAction = Boolean(actionLabel && onAction);
+  const t = useTranslations("common");
   // The latest onClose, so a parent's fresh inline function each render
   // doesn't restart the timer.
   const onCloseRef = useRef(onClose);
@@ -56,7 +58,7 @@ export function Toast({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Dismiss"
+        aria-label={t("dismiss")}
         className="rounded-sm px-1 text-neutral-0/80 hover:bg-neutral-0/10 hover:text-neutral-0"
       >
         ×

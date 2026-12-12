@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -90,6 +91,7 @@ export function MoveMoneyPopover({
   }
 
   const availableClass = availableClassName(available, cashOverspending, creditOverspending);
+  const t = useTranslations("budget.moveMoney");
 
   return (
     <>
@@ -97,7 +99,7 @@ export function MoveMoneyPopover({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        title="Move money"
+        title={t("title")}
         className={moveMoneyTriggerClass(Boolean(children), availableClass)}
       >
         {children ?? formatMilliunits(available, currency)}
@@ -109,7 +111,7 @@ export function MoveMoneyPopover({
           <div
             ref={panelRef}
             role="dialog"
-            aria-label={`Move money for ${categoryName}`}
+            aria-label={t("dialogLabel", { category: categoryName })}
             style={{ position: "fixed", top: position.top, left: position.left }}
             className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-start shadow-lg"
           >
@@ -119,7 +121,7 @@ export function MoveMoneyPopover({
               month={month}
               currency={currency}
               groups={groups}
-              selectLabel={direction === "out" ? "To" : "From"}
+              selectLabel={direction === "out" ? t("to") : t("from")}
               pending={pending}
               onSubmit={handleSubmit}
               onCancel={() => {
@@ -158,10 +160,11 @@ function DirectionSwitch({
   categoryName: string;
   onChange: (direction: Direction) => void;
 }) {
+  const t = useTranslations("budget.moveMoney");
   return (
     <div
       role="radiogroup"
-      aria-label="Direction"
+      aria-label={t("direction")}
       className="mb-2 grid grid-cols-2 gap-1 rounded-sm bg-neutral-100 p-0.5 text-small"
     >
       {(["out", "in"] as const).map((value) => (
@@ -176,7 +179,7 @@ function DirectionSwitch({
             (direction === value ? "bg-neutral-0 text-neutral-800 shadow-sm" : "text-neutral-600 hover:text-neutral-800")
           }
         >
-          {value === "out" ? "Out of" : "Into"} <bdi>{categoryName}</bdi>
+          {t.rich(value === "out" ? "outOf" : "into", { category: categoryName, bdi: (chunks) => <bdi>{chunks}</bdi> })}
         </button>
       ))}
     </div>
@@ -205,6 +208,8 @@ function MoveMoneyForm({
   onCancel: () => void;
 }) {
   const readyToAssign = useReadyToAssign();
+  const t = useTranslations("budget.moveMoney");
+  const tCommon = useTranslations("common");
   return (
     <form onSubmit={onSubmit} className="space-y-2">
       <input type="hidden" name="month" value={month} />
@@ -213,7 +218,7 @@ function MoveMoneyForm({
           className="block text-small text-neutral-600"
           htmlFor={`amount-${categoryId}`}
         >
-          Amount
+          {t("amount")}
         </label>
         <MoneyInput
           id={`amount-${categoryId}`}
@@ -240,7 +245,7 @@ function MoveMoneyForm({
         >
           {readyToAssign !== null && (
             <option value={READY_TO_ASSIGN}>
-              Ready to Assign: {formatMilliunits(readyToAssign, currency)}
+              {t("readyToAssignOption", { amount: formatMilliunits(readyToAssign, currency) })}
             </option>
           )}
           <AvailableOptions groups={groups} currency={currency} exclude={categoryId} />
@@ -252,14 +257,14 @@ function MoveMoneyForm({
           onClick={onCancel}
           className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
         >
-          Cancel
+          {tCommon("cancel")}
         </button>
         <button
           type="submit"
           disabled={pending}
           className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
         >
-          {pending ? "Moving…" : "Move"}
+          {pending ? t("moving") : t("move")}
         </button>
       </div>
     </form>

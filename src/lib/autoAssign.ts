@@ -19,17 +19,6 @@ export const AUTO_ASSIGN_OPTIONS = [
 ] as const;
 export type AutoAssignOption = (typeof AUTO_ASSIGN_OPTIONS)[number];
 
-export const AUTO_ASSIGN_LABELS: Record<AutoAssignOption, string> = {
-  underfunded: "Underfunded",
-  "assigned-last-month": "Assigned Last Month",
-  "spent-last-month": "Spent Last Month",
-  "average-assigned": "Average Assigned",
-  "average-spent": "Average Spent",
-  "reduce-overfunding": "Reduce Overfunding",
-  "reset-available": "Reset Available",
-  "reset-assigned": "Reset Assigned",
-};
-
 /** Options that exist to add money. They're disabled when Ready to Assign is
  * $0 or below (#147), though a run can still lower some categories. */
 const MONEY_ADDING: ReadonlySet<AutoAssignOption> = new Set([
