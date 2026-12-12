@@ -14,6 +14,7 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 export async function loadReflectPage<Report>(
   searchParams: SearchParams,
   loadReport: (budgetId: string, filters: ReflectFilters) => Promise<Report>,
+  { includeOffBudget = false }: { includeOffBudget?: boolean } = {},
 ) {
   const params = await searchParams;
   const budget = await getCurrentBudget();
@@ -22,7 +23,7 @@ export async function loadReflectPage<Report>(
 
   const filters = parseReflectFilters(params, currentBudgetMonth());
   const [options, report] = await Promise.all([
-    getReflectOptions(budget.id),
+    getReflectOptions(budget.id, { includeOffBudget }),
     loadReport(budget.id, filters),
   ]);
   return { budget, filters, options, report };
