@@ -61,6 +61,17 @@ describe("setTransactionFlag (#245)", () => {
     jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue({ accountId: "account-1", flag } as never);
   }
 
+  it("refuses a split's line, whose flag is the split's (#244)", async () => {
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue({
+      accountId: "account-1",
+      flag: null,
+      parentTransactionId: "split-1",
+    } as never);
+
+    await expect(setTransactionFlag(form({ transactionId: "line-1", flag: "red" }))).rejects.toThrow(/from the split/);
+    expect(prisma.transaction.update).not.toHaveBeenCalled();
+  });
+
   it("sets a flag on just that row, audits it, and leaves /budget alone", async () => {
     current(null);
 
@@ -133,6 +144,7 @@ describe("setTransactionsFlag (#245 bulk)", () => {
       expect.objectContaining({
         where: {
           id: { in: ["t-1", "t-2", "t-3", "foreign"] },
+          parentTransactionId: null,
           OR: [{ flag: null }, { flag: { not: "BLUE" } }],
           account: { budget: { deleted: false, OR: ["scoped"] } },
         },

@@ -665,6 +665,8 @@ describe("getBudgetMonthRows' Ready to Assign (ADR 0008, ADR 0009)", () => {
     expect(text).toContain(`p."name" = 'Starting Balance'\n          AND t."amount" < 0`);
     // …and a kept one is reported without its card, so it never reads as a refund.
     expect(text).toContain(`t."categoryId" IS NULL AND p."name" IS DISTINCT FROM 'Starting Balance'`);
+    // A split parent has no category but isn't Uncategorized; its lines carry the money (#244).
+    expect(text).toContain('NOT EXISTS (\n          SELECT 1 FROM "Transaction" line WHERE line."parentTransactionId" = t.id');
     // Income bound is month+2 so next month's inflow is available for #226;
     // assignedAfter still starts at next month.
     expect(values).toEqual(["budget-1", "2026-05-01"]);
@@ -859,6 +861,8 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
           gte: new Date("2026-03-01T00:00:00.000Z"),
           lte: new Date("2026-03-31T23:59:59.999Z"),
         },
+        // #244: a split parent isn't counted; its uncategorized lines are.
+        splitLines: { none: {} },
       },
     });
   });
