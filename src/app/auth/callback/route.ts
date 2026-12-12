@@ -18,6 +18,22 @@ export const dynamic = "force-dynamic";
 const JUST_CREATED_SLACK_MS = 5_000;
 
 /**
+ * Copies the User's saved language into the locale cookie (#199, ADR
+ * 0016), so a language picked on another device follows them here. With
+ * no saved language the cookie is cleared, so a language left behind by
+ * someone else on a shared browser doesn't carry over: the page follows
+ * the browser instead.
+ */
+function withSavedLocale(response: NextResponse, user: User | null): NextResponse {
+  if (isLocale(user?.locale)) {
+    response.cookies.set(LOCALE_COOKIE, user.locale, LOCALE_COOKIE_OPTIONS);
+  } else {
+    response.cookies.delete(LOCALE_COOKIE);
+  }
+  return response;
+}
+
+/**
  * Where Supabase's magic-link email *and* the "Continue with Google"
  * button (src/app/sign-in/actions.ts's signInWithGoogle) both point.
  * Exchanges the `code` query param for a real session (setting the
@@ -47,17 +63,6 @@ const JUST_CREATED_SLACK_MS = 5_000;
  * invite, matched by email and linked to the same auth.users row rather
  * than creating a new one), so `created_at` won't match `last_sign_in_at`.
  */
-/**
- * Copies the User's saved language into the locale cookie (#199, ADR
- * 0016), so a language picked on another device follows them here.
- */
-function withSavedLocale(response: NextResponse, user: User | null): NextResponse {
-  if (isLocale(user?.locale)) {
-    response.cookies.set(LOCALE_COOKIE, user.locale, LOCALE_COOKIE_OPTIONS);
-  }
-  return response;
-}
-
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");

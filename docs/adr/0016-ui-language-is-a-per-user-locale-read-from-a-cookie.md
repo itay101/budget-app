@@ -21,7 +21,8 @@ and every existing link, redirect and e2e path stays as it is.
 Picking a language (`setLocale`, `src/app/locale/actions.ts`) writes both.
 The sign-in callback copies `User.locale` back into the cookie, so the
 choice follows the User to a new device without a database read on every
-request.
+request. A User with no saved choice gets the cookie cleared instead, so a
+language someone else picked on a shared browser doesn't carry over.
 
 ## Right to left
 
