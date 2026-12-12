@@ -66,7 +66,7 @@ function BreakdownLine({
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
       <dt className="text-body text-neutral-600">{label}</dt>
-      <dd className="whitespace-nowrap text-body tabular-nums text-neutral-800">
+      <dd dir="ltr" className="whitespace-nowrap text-body tabular-nums text-neutral-800">
         {shownSign}
         <Amount milliunits={Math.abs(amount)} currency={currency} />
       </dd>
@@ -815,6 +815,7 @@ function BreakdownList({
         <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
           <dt className="text-body font-semibold text-neutral-800">{t("total")}</dt>
           <dd
+            dir="ltr"
             className={`whitespace-nowrap rounded-sm px-1 text-body font-semibold tabular-nums ${style.fill}`}
           >
             =<Amount milliunits={breakdown.total} currency={currency} />
