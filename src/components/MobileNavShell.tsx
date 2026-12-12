@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 
 /**
  * Mobile-first app shell: the Sidebar (a server component, passed in as
  * `sidebar`) is rendered off-canvas as a slide-in drawer below the `md`
  * breakpoint, opened via a hamburger button in a small top bar, and shown
- * as the normal persistent left column at `md` and up — same as before
+ * as the normal persistent start-side column (left, or right in Hebrew) at `md` and up — same as before
  * this component existed.
  *
  * Sidebar/children stay server components; this wrapper only owns the
@@ -22,6 +23,7 @@ export function MobileNavShell({
   sidebar: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("app");
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
@@ -48,13 +50,13 @@ export function MobileNavShell({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open menu"
+          aria-label={t("openMenu")}
           aria-expanded={open}
-          className="-ml-1 rounded-sm p-1.5 text-neutral-600 hover:bg-neutral-100"
+          className="-ms-1 rounded-sm p-1.5 text-neutral-600 hover:bg-neutral-100"
         >
-          <Icon name="menu" label="Open menu" />
+          <Icon name="menu" label={t("openMenu")} />
         </button>
-        <span className="text-h3 text-neutral-800">Budget App</span>
+        <span className="text-h3 text-neutral-800">{t("name")}</span>
       </header>
 
       {open && (
@@ -67,9 +69,10 @@ export function MobileNavShell({
 
       <div
         className={
-          "fixed inset-y-0 left-0 z-40 overflow-y-auto bg-neutral-0 shadow-xl transition-transform duration-200 ease-in-out " +
+          "fixed inset-y-0 start-0 z-40 overflow-y-auto bg-neutral-0 shadow-xl transition-transform duration-200 ease-in-out " +
           "md:static md:z-auto md:translate-x-0 md:shadow-none " +
-          (open ? "translate-x-0" : "-translate-x-full")
+          // The drawer slides in from the start edge: the right in Hebrew.
+          (open ? "translate-x-0" : "-translate-x-full rtl:translate-x-full")
         }
       >
         {sidebar}

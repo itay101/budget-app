@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { SignInForm } from "@/components/SignInForm";
 
 // Invite-only: there is deliberately no signup form anywhere in this app
@@ -21,9 +22,10 @@ export default async function SignInPage({
   const params = await searchParams;
   const next = firstValue(params.next);
   const error = firstValue(params.error);
+  const t = await getTranslations("app");
   return (
     <main className="flex min-h-screen w-full flex-col items-center justify-center gap-300 p-400">
-      <h1 className="text-h2 text-neutral-800">Budget App</h1>
+      <h1 className="text-h2 text-neutral-800">{t("name")}</h1>
       {error && <p className="text-small text-danger">{error}</p>}
       <SignInForm next={next} />
     </main>

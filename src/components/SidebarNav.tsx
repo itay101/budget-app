@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const links = [
-  { href: "/budget", label: "Budget" },
-  { href: "/accounts", label: "Accounts" },
-];
+  { href: "/budget", label: "budget" },
+  { href: "/accounts", label: "accounts" },
+] as const;
 
 export function SidebarNav() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
 
   return (
@@ -26,7 +28,7 @@ export function SidebarNav() {
                   : "text-neutral-600 hover:bg-neutral-100")
               }
             >
-              {link.label}
+              {t(link.label)}
             </Link>
           </li>
         );
