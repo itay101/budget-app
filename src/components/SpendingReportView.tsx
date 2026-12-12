@@ -269,7 +269,7 @@ function Breakdown({ report, currency }: { report: SpendingReport; currency: str
                 <BreakdownRow line={group} max={max} currency={currency} share={share(group.total)} />
               ) : (
                 <details className="group">
-                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  <summary className="cursor-pointer list-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-brand-700 [&::-webkit-details-marker]:hidden">
                     <BreakdownRow
                       line={group}
                       max={max}
