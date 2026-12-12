@@ -274,9 +274,7 @@ export function CategoryGroupSection({
   );
 }
 
-/** A category's name in its row, with the drag handle (not for payment
- * categories, which follow their accounts), a hidden marker, and the
- * pencil that opens CategoryRenameForm. */
+/** The inline form that renames a category group. */
 function GroupRenameForm({
   draft,
   onDraftChange,
@@ -326,6 +324,9 @@ function GroupRenameForm({
   );
 }
 
+/** A category's name in its row, with the drag handle (not for payment
+ * categories, which follow their accounts), a hidden marker, and the
+ * pencil that opens CategoryRenameForm. */
 function CategoryNameDisplay({ category, onEdit }: { category: CategoryRow; onEdit: () => void }) {
   const t = useTranslations("budget.category");
   return (
