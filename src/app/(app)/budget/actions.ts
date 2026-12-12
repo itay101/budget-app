@@ -791,7 +791,7 @@ export async function removeTarget(formData: FormData) {
 
 /**
  * Sets the budget's Expected Income from the viewed month on (#184, ADR
- * 0016) by upserting the row starting there, so earlier months keep their
+ * 0017) by upserting the row starting there, so earlier months keep their
  * figure. An empty amount clears it from that month on. Owners and
  * Collaborators can both set it. Writing the figure already in effect is a
  * no-op.

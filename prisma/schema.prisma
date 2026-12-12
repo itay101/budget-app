@@ -200,7 +200,7 @@ model CategoryTarget {
 // A snoozed target for one Budget Month (ADR 0011). Kept apart from
 // CategoryTarget so snoozing doesn't start a new effective-from row; it
 // wakes up on its own the next month.
-// Expected Income (#184, ADR 0016): what the user expects to earn in a
+// Expected Income (#184, ADR 0017): what the user expects to earn in a
 // Budget Month, compared with Cost to Be Me in the Month Summary. Stored as
 // effective-from-month rows like CategoryTarget (ADR 0011): month M uses
 // the latest row whose startMonth is on or before M, so editing it while

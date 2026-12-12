@@ -486,7 +486,7 @@ function MonthSummarySection({
 }
 
 /**
- * Expected Income and how it compares with Cost to Be Me (#184, ADR 0016):
+ * Expected Income and how it compares with Cost to Be Me (#184, ADR 0017):
  * the one figure in the Month summary the user types in. It applies from
  * the viewed month on, and an empty field clears it. The Surplus or
  * Shortfall line only shows once a figure is set; its label, not just its

@@ -44,3 +44,6 @@ Income minus Cost to Be Me as a **Surplus** (0 or more) or a **Shortfall**
 A past month's Surplus or Shortfall only changes when that month's own Cost
 to Be Me changes, never because Expected Income was edited later. Reading it
 costs one extra row per page load, fetched with the Budget's currency.
+
+This ADR was numbered 0016 when it was written, and the migration's header
+comment still calls it that; #244's split transactions took 0016 first.

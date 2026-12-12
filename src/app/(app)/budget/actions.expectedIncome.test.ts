@@ -52,7 +52,7 @@ beforeEach(() => {
   rows.update.mockResolvedValue({} as never);
 });
 
-describe("setExpectedIncome (#184, ADR 0016)", () => {
+describe("setExpectedIncome (#184, ADR 0017)", () => {
   it("checks the month against the current budget and reads only the row in effect", async () => {
     await setExpectedIncome(form("4500"));
 

@@ -7,7 +7,7 @@
  * then cash Overspending, Credit Overspending, Underfunded, Cost to Be Me
  * and, when it's higher, next month's Cost to Be Me. Every line is
  * derived from the figures getBudgetMonthRows already works out per row,
- * except Expected Income (#184, ADR 0016), the one figure the user types
+ * except Expected Income (#184, ADR 0017), the one figure the user types
  * in, which is compared with Cost to Be Me.
  *
  * It counts every category, hidden ones and Payment Categories included,
