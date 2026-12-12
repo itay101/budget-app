@@ -119,8 +119,17 @@ function CategoryPicker({ groups, picked }: { groups: ReflectOptions["categoryGr
   );
 }
 
-function ClearFilters({ path, filters }: { path: string; filters: ReflectFilters }) {
-  if (filters.accountIds.length + filters.categoryIds.length === 0) return null;
+function ClearFilters({
+  path,
+  filters,
+  showCategories,
+}: {
+  path: string;
+  filters: ReflectFilters;
+  showCategories: boolean;
+}) {
+  // A hidden category filter (Net Worth) doesn't count as one to clear.
+  if (filters.accountIds.length + (showCategories ? filters.categoryIds.length : 0) === 0) return null;
   return (
     <Link
       href={`${path}?${reflectQuery({ ...filters, accountIds: [], categoryIds: [] })}`}
@@ -141,10 +150,13 @@ export function ReflectFilterBar({
   path,
   filters,
   options,
+  showCategories = true,
 }: {
   path: string;
   filters: ReflectFilters;
   options: ReflectOptions;
+  /** False for a report the category filter doesn't apply to (Net Worth). */
+  showCategories?: boolean;
 }) {
   return (
     <form method="get" action={path} className="space-y-200" aria-label="Report filters">
@@ -153,14 +165,14 @@ export function ReflectFilterBar({
       <div className="flex flex-wrap items-start gap-200">
         <CustomRange filters={filters} />
         <AccountPicker options={options.accounts} picked={new Set(filters.accountIds)} />
-        <CategoryPicker groups={options.categoryGroups} picked={new Set(filters.categoryIds)} />
+        {showCategories && <CategoryPicker groups={options.categoryGroups} picked={new Set(filters.categoryIds)} />}
         <button
           type="submit"
           className="rounded-sm bg-brand-700 px-300 py-1 text-small font-medium text-neutral-0 hover:bg-brand-800"
         >
           Apply
         </button>
-        <ClearFilters path={path} filters={filters} />
+        <ClearFilters path={path} filters={filters} showCategories={showCategories} />
       </div>
     </form>
   );
