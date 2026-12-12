@@ -155,6 +155,11 @@ body {
   line-height: 1;
   vertical-align: middle;
   display: inline-block;
+  /* Google's font CSS sets direction: ltr, which turns an icon's start-* or
+     end-* position into left/right and lands it on the wrong side of a
+     Hebrew field (#199). The glyph names are Latin, so the ligatures still
+     form in a right-to-left page. */
+  direction: inherit;
 }
 
 /* Money inputs use type="number" for the numeric keyboard/validation, but
