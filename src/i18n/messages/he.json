@@ -1,0 +1,37 @@
+{
+  "app": {
+    "name": "Budget App",
+    "openMenu": "פתיחת תפריט"
+  },
+  "nav": {
+    "budget": "תקציב",
+    "accounts": "חשבונות"
+  },
+  "sidebar": {
+    "accounts": "חשבונות",
+    "allAccounts": "כל החשבונות",
+    "noAccounts": "אין עדיין חשבונות",
+    "closed": "סגורים",
+    "signOut": "התנתקות"
+  },
+  "language": {
+    "label": "שפה"
+  },
+  "signIn": {
+    "email": "אימייל",
+    "sendLink": "שליחת קישור כניסה",
+    "sending": "שולח…",
+    "or": "או",
+    "continueWithGoogle": "המשך עם Google",
+    "redirecting": "מעביר…",
+    "checkEmail": "שלחנו לך קישור כניסה. אפשר לבדוק את תיבת המייל."
+  },
+  "monthHeader": {
+    "previousMonth": "החודש הקודם",
+    "nextMonth": "החודש הבא",
+    "chooseMonth": "בחירת חודש",
+    "previousYear": "השנה הקודמת",
+    "nextYear": "השנה הבאה",
+    "backTo": "חזרה ל{month}"
+  }
+}

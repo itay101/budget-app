@@ -1,0 +1,37 @@
+{
+  "app": {
+    "name": "Budget App",
+    "openMenu": "Open menu"
+  },
+  "nav": {
+    "budget": "Budget",
+    "accounts": "Accounts"
+  },
+  "sidebar": {
+    "accounts": "Accounts",
+    "allAccounts": "All Accounts",
+    "noAccounts": "No accounts yet",
+    "closed": "Closed",
+    "signOut": "Sign out"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "signIn": {
+    "email": "Email",
+    "sendLink": "Send sign-in link",
+    "sending": "Sending…",
+    "or": "or",
+    "continueWithGoogle": "Continue with Google",
+    "redirecting": "Redirecting…",
+    "checkEmail": "Check your email for a sign-in link."
+  },
+  "monthHeader": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "chooseMonth": "Choose a month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "backTo": "Back to {month}"
+  }
+}
