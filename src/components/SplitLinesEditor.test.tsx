@@ -7,7 +7,7 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { SplitLineListRow, SplitLinesEditor } from "@/components/SplitLinesEditor";
+import { SplitLineListRow, SplitLinesEditor, SplitLinesToggle } from "@/components/SplitLinesEditor";
 import { blankSplitLine, type SplitLineDraft } from "@/lib/splitLines";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -138,5 +138,28 @@ describe("SplitLineListRow (#244)", () => {
       [...container.querySelectorAll("button")].find((b) => b.textContent === "Show split")!.click();
     });
     expect(onShowSplit).toHaveBeenCalled();
+  });
+});
+
+describe("SplitLinesToggle (#258)", () => {
+  function renderToggle(open: boolean, onToggle = jest.fn()) {
+    act(() => {
+      root.render(<SplitLinesToggle count={3} open={open} onToggle={onToggle} />);
+    });
+    return { button: container.querySelector("button")!, onToggle };
+  }
+
+  it("offers to show the lines, with their count, while they're folded away", () => {
+    const { button, onToggle } = renderToggle(false);
+    expect(button.textContent).toContain("Show 3 lines");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    act(() => button.click());
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers to hide them while they're open", () => {
+    const { button } = renderToggle(true);
+    expect(button.textContent).toContain("Hide lines");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 });

@@ -163,3 +163,32 @@ test("a Transfer line adds its counterpart, which is managed from the split", as
   expect((await prisma.account.findUniqueOrThrow({ where: { id: savingsId } })).balance).toBe(0);
   expect(await balance(checkingId)).toBe(checkingBefore);
 });
+
+test("splitting an existing transaction folds its lines away once saved (#258)", async ({ page }) => {
+  const memo = "E2E split existing";
+  await prisma.transaction.create({
+    data: { accountId: checkingId, date: new Date(), amount: -30_000, memo },
+  });
+  await prisma.account.update({ where: { id: checkingId }, data: { balance: { decrement: 30_000 } } });
+
+  await page.goto(`/accounts/${checkingId}`);
+  const row = page.locator("div.border-b").filter({ has: page.locator(`input[value="${memo}"]`) }).last();
+  await row.locator("select").first().selectOption({ label: "Split…" });
+  const lines = row.getByTestId("split-lines");
+  await expect(lines).toBeVisible();
+  await row.getByLabel("Line category").nth(0).selectOption({ label: FOOD });
+  await row.getByLabel("Line outflow").nth(0).fill("20");
+  await row.getByLabel("Line category").nth(1).selectOption({ label: HOME });
+  await row.getByLabel("Line outflow").nth(1).fill("10");
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await expect
+    .poll(() => prisma.transaction.count({ where: { parentTransaction: { accountId: checkingId, memo } } }))
+    .toBe(2);
+
+  // Saved: the lines fold away, and the toggle opens and closes them.
+  await expect(lines).toHaveCount(0);
+  await row.getByRole("button", { name: "Show 2 lines" }).click();
+  await expect(row.getByTestId("split-line")).toHaveCount(2);
+  await row.getByRole("button", { name: "Hide lines" }).click();
+  await expect(lines).toHaveCount(0);
+});
