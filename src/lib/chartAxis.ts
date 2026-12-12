@@ -20,6 +20,21 @@ export function axisTicks(max: number, target: number = 4): number[] {
   return Array.from({ length: steps + 1 }, (_, i) => i * step);
 }
 
+/**
+ * Ticks for an axis that can run below zero (Net Worth's debts): the same
+ * round steps as axisTicks, chosen for the whole span, from the first tick
+ * at or below `min` to the first at or above `max`. Zero is always a tick.
+ */
+export function signedAxisTicks(min: number, max: number, target: number = 4): number[] {
+  const low = Math.min(0, min);
+  const high = Math.max(0, max);
+  if (low === 0) return axisTicks(high, target);
+  const step = axisTicks(high - low, target)[1];
+  const below = ceilDiv(-low, step);
+  const above = ceilDiv(high, step);
+  return Array.from({ length: below + above + 1 }, (_, i) => (i - below) * step);
+}
+
 /** A short axis label for a tick: "$0", "$500", "$12K", "$1.5M". */
 export function formatAxisMilliunits(milliunits: number, currency: string = "USD"): string {
   const label = new Intl.NumberFormat("en-US", {
