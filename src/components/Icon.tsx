@@ -1,14 +1,4 @@
 /**
- * Wraps a single Material Symbols glyph (fonts.google.com/icons — the font
- * itself is loaded once, in the root layout). Every icon in the app goes
- * through this component rather than a raw <span>, so the font class and
- * accessibility defaults live in one place.
- *
- * Purely decorative by default (aria-hidden, since the button/element it
- * sits in already carries a `title` or visible label) — pass `label` for
- * the rare case where the icon *is* the entire accessible name.
- */
-/**
  * Glyphs that point along the reading direction, so they mirror in a
  * right-to-left page (#199): "previous" points right in Hebrew.
  */
@@ -20,6 +10,16 @@ const MIRRORED_IN_RTL: ReadonlySet<string> = new Set([
   "send",
 ]);
 
+/**
+ * Wraps a single Material Symbols glyph (fonts.google.com/icons — the font
+ * itself is loaded once, in the root layout). Every icon in the app goes
+ * through this component rather than a raw <span>, so the font class and
+ * accessibility defaults live in one place.
+ *
+ * Purely decorative by default (aria-hidden, since the button/element it
+ * sits in already carries a `title` or visible label) — pass `label` for
+ * the rare case where the icon *is* the entire accessible name.
+ */
 export function Icon({
   name,
   filled = false,
