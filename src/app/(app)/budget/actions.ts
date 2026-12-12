@@ -19,6 +19,7 @@ import {
 } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
 import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
+import { effectiveExpectedIncome, parseExpectedIncomeInput } from "@/lib/expectedIncome";
 import { assertNotSystem } from "@/lib/systemCategories";
 import {
   PAYMENT_CATEGORY_DELETE,
@@ -786,6 +787,52 @@ export async function removeTarget(formData: FormData) {
     dueDay: null,
     dueDate: null,
   });
+}
+
+/**
+ * Sets the budget's Expected Income from the viewed month on (#184, ADR
+ * 0017) by upserting the row starting there, so earlier months keep their
+ * figure. An empty amount clears it from that month on. Owners and
+ * Collaborators can both set it. Writing the figure already in effect is a
+ * no-op.
+ */
+export async function setExpectedIncome(formData: FormData) {
+  const budget = await getCurrentBudget();
+  const user = await getCurrentUser();
+  const month = await requireNavigableMonth(budget.id, String(formData.get("month") ?? ""));
+  const amount = parseExpectedIncomeInput(String(formData.get("amount") ?? ""));
+
+  const rows = await prisma.expectedIncome.findMany({
+    where: { budgetId: budget.id, startMonth: { lte: month } },
+    orderBy: { startMonth: "desc" },
+    take: 1,
+    select: { id: true, startMonth: true, amount: true },
+  });
+  if (effectiveExpectedIncome(rows, month) === amount) {
+    return;
+  }
+  const before = rows.find((row) => row.startMonth.getTime() === month.getTime());
+
+  await prisma.$transaction((tx) => {
+    const audit = { tx, budgetId: budget.id, entityType: "EXPECTED_INCOME" as const, actorId: user.id };
+    if (before) {
+      return auditedUpdate({
+        ...audit,
+        entityId: before.id,
+        before: { amount: before.amount },
+        after: { amount },
+        apply: () => tx.expectedIncome.update({ where: { id: before.id }, data: { amount } }),
+      });
+    }
+    return auditedCreate({
+      ...audit,
+      apply: () => tx.expectedIncome.create({ data: { budgetId: budget.id, startMonth: month, amount } }),
+      entityId: (row) => row.id,
+      fields: () => ({ startMonth: month, amount }),
+    });
+  });
+
+  revalidatePath("/budget");
 }
 
 /**

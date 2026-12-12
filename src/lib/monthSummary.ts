@@ -6,8 +6,9 @@
  *
  * then cash Overspending, Credit Overspending, Underfunded, Cost to Be Me
  * and, when it's higher, next month's Cost to Be Me. Every line is
- * derived from the figures getBudgetMonthRows already works out per row;
- * nothing here is stored.
+ * derived from the figures getBudgetMonthRows already works out per row,
+ * except Expected Income (#184, ADR 0017), the one figure the user types
+ * in, which is compared with Cost to Be Me.
  *
  * It counts every category, hidden ones and Payment Categories included,
  * plus the Uncategorized row. Inflow: Ready to Assign is never a row, so it
@@ -32,6 +33,11 @@ export interface MonthSummary {
   costToBeMe: number;
   /** Next month's Cost to Be Me, or null unless it is higher than this month's. */
   nextMonthCostToBeMe: number | null;
+  /** The Expected Income in effect this month, or null when none is set. */
+  expectedIncome: number | null;
+  /** expectedIncome − costToBeMe: a surplus when ≥ 0, a shortfall below.
+   * Null when no Expected Income is set. */
+  expectedIncomeLeftOver: number | null;
 }
 
 /** The figures of one row the summary reads. */
@@ -60,10 +66,13 @@ export function monthSummaryFor({
   rows,
   uncategorized,
   nextMonthCostToBeMe,
+  expectedIncome = null,
 }: {
   rows: readonly MonthSummaryRow[];
   uncategorized: MonthSummaryUncategorized;
   nextMonthCostToBeMe: number;
+  /** The Expected Income in effect this month (effectiveExpectedIncome). */
+  expectedIncome?: number | null;
 }): MonthSummary {
   const all: MonthSummaryRow[] = [
     ...rows,
@@ -99,6 +108,8 @@ export function monthSummaryFor({
     underfunded: totals.underfunded,
     costToBeMe: totals.costToBeMe,
     nextMonthCostToBeMe: nextMonthCostToBeMe > totals.costToBeMe ? nextMonthCostToBeMe : null,
+    expectedIncome,
+    expectedIncomeLeftOver: expectedIncome === null ? null : expectedIncome - totals.costToBeMe,
   };
 }
 

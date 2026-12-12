@@ -170,7 +170,8 @@ _Avoid_: goal (YNAB's old word, still used in its API), budget (that's the whole
 How much more a category needs assigned in a Budget Month to stay on track
 for its Target. Spending in that month doesn't change it. The Budget's
 Underfunded is the sum over all categories, plus overspending still to cover.
-_Avoid_: shortfall, needed (fine informally, but Underfunded is the term)
+_Avoid_: shortfall (that's Expected Income below Cost to Be Me), needed
+(fine informally, but Underfunded is the term)
 
 **Snooze**:
 Silencing a category's Target for one Budget Month, so its Underfunded counts
@@ -184,6 +185,14 @@ before anything already assigned is taken off. Undated Have a balance of
 targets are left out.
 _Avoid_: total targets, monthly need
 
+**Expected Income**:
+How much income the user expects in a Budget Month, a figure they type in,
+compared with Cost to Be Me in the Month Summary. It applies from the month
+it's set in onwards, until it's changed or cleared, and earlier months keep
+the figure they had. Expected Income minus Cost to Be Me is a **Surplus**
+when it's $0 or more and a **Shortfall** when it's below.
+_Avoid_: planned income, salary, budgeted income
+
 **Carried Over**:
 The money a Budget Month starts with in its categories: the sum of every
 category's positive Available at the end of the month before. Overspent
@@ -195,7 +204,8 @@ breakdown), rollover
 The totals for one Budget Month, shown in the Ready to Assign drawer:
 Carried Over + Assigned + Activity = Available, then cash Overspending,
 Credit Overspending, Underfunded, Cost to Be Me and, when it's higher, the
-next month's Cost to Be Me. It counts every category, hidden ones and
+next month's Cost to Be Me, then Expected Income and, once it's set, its
+Surplus or Shortfall. It counts every category, hidden ones and
 Payment Categories included, plus the Uncategorized row, but never Inflow:
 Ready to Assign. Every month shows its own figures, past and future alike.
 _Avoid_: inspector, month overview

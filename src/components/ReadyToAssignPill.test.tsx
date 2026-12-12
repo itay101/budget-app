@@ -54,9 +54,12 @@ const emptySummary: MonthSummary = {
   underfunded: 0,
   costToBeMe: 0,
   nextMonthCostToBeMe: null,
+  expectedIncome: null,
+  expectedIncomeLeftOver: null,
 };
 
 const transferAvailable = jest.fn((_formData: FormData) => Promise.resolve());
+const setExpectedIncome = jest.fn((_formData: FormData) => Promise.resolve());
 
 function render(
   value: ReadyToAssignBreakdown,
@@ -79,6 +82,7 @@ function render(
         isPast={isPast}
         categoryOptions={categoryOptions}
         transferAvailable={transferAvailable}
+        setExpectedIncome={setExpectedIncome}
         nextMonthWarning={warning}
         summary={summary}
       />,
@@ -257,6 +261,8 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
     underfunded: 34_000,
     costToBeMe: 90_000,
     nextMonthCostToBeMe: 120_000,
+    expectedIncome: null,
+    expectedIncomeLeftOver: null,
   };
 
   function summarySection(value: MonthSummary) {
@@ -301,5 +307,78 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
     window.matchMedia = jest.fn().mockReturnValue({ matches }) as never;
     expect(summarySection(summary).open).toBe(open);
     expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 768px)");
+  });
+});
+
+describe("ReadyToAssignPill's Expected Income (#184)", () => {
+  const base: MonthSummary = { ...emptySummary, costToBeMe: 90_000 };
+
+  function expectedIncomeBlock(value: MonthSummary) {
+    const drawer = openDrawer(render(breakdown({}), false, null, value));
+    const section = drawer.querySelector('details[aria-label="Month summary"]') as HTMLDetailsElement;
+    return { drawer, section };
+  }
+
+  const clean = (text: string | null | undefined) => text?.replace(/[⁦⁩]/g, "").replace(/\s+/g, " ").trim();
+
+  afterEach(() => setExpectedIncome.mockClear());
+
+  it("offers to set it, with no Surplus or Shortfall, when none is set", () => {
+    const { section } = expectedIncomeBlock(base);
+    const button = [...section.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Set"))!;
+    expect(clean(button.textContent)).toBe("Set Expected Income");
+    expect(section.textContent).not.toMatch(/Surplus|Shortfall/);
+    // Not a table row: the summary's table keeps only the derived lines.
+    expect([...section.querySelectorAll("tr")].some((row) => row.textContent?.includes("Expected Income"))).toBe(false);
+  });
+
+  it("shows a Surplus when Expected Income covers Cost to Be Me", () => {
+    const { section } = expectedIncomeBlock({ ...base, expectedIncome: 100_000, expectedIncomeLeftOver: 10_000 });
+    const edit = [...section.querySelectorAll("button")].find((b) => b.textContent?.includes("Edit Expected Income"));
+    expect(clean(edit?.textContent)).toBe("Edit Expected Income, $100.00");
+    expect(clean(section.textContent)).toContain("Surplus$10.00");
+    expect(section.querySelector(".text-target-funded-fg")?.textContent).toContain("$10.00");
+  });
+
+  it("shows a Shortfall, as a positive amount, when Expected Income falls short", () => {
+    const { section } = expectedIncomeBlock({ ...base, expectedIncome: 60_000, expectedIncomeLeftOver: -30_000 });
+    expect(clean(section.textContent)).toContain("Shortfall$30.00");
+    expect(section.querySelector(".text-target-overspent-fg")?.textContent).toContain("$30.00");
+  });
+
+  it("edits the figure for the viewed month and sends it to setExpectedIncome", async () => {
+    const { section } = expectedIncomeBlock({ ...base, expectedIncome: 100_000, expectedIncomeLeftOver: 10_000 });
+    const edit = [...section.querySelectorAll("button")].find((b) => b.textContent?.includes("Edit Expected Income"))!;
+    act(() => edit.click());
+
+    const form = section.querySelector('form[aria-label="Expected Income"]') as HTMLFormElement;
+    const input = form.querySelector('input[name="amount"]') as HTMLInputElement;
+    expect(input.value).toBe("100");
+
+    await act(async () => {
+      form.requestSubmit();
+    });
+
+    expect(setExpectedIncome).toHaveBeenCalledTimes(1);
+    const sent = setExpectedIncome.mock.calls[0][0];
+    expect(sent.get("month")).toBe("2026-11");
+    expect(sent.get("amount")).toBe("100");
+    expect(section.querySelector('form[aria-label="Expected Income"]')).toBeNull();
+  });
+
+  it("keeps the form open and says so when saving fails", async () => {
+    setExpectedIncome.mockRejectedValueOnce(new Error("boom"));
+    const { section } = expectedIncomeBlock(base);
+    const set = [...section.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Set"))!;
+    act(() => set.click());
+
+    const form = section.querySelector('form[aria-label="Expected Income"]') as HTMLFormElement;
+    expect((form.querySelector('input[name="amount"]') as HTMLInputElement).value).toBe("");
+    await act(async () => {
+      form.requestSubmit();
+    });
+
+    expect(section.querySelector('[role="alert"]')?.textContent).toBe("Couldn't save Expected Income. Try again.");
+    expect(section.querySelector('form[aria-label="Expected Income"]')).not.toBeNull();
   });
 });
