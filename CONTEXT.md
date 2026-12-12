@@ -18,7 +18,7 @@ _Avoid_: implying account deletion removes the User row — it doesn't.
 The UI language a User reads the app in, currently English (`en`) or
 Hebrew (`he`, right to left). Chosen per User, never per Budget, and stored
 on the User; until they pick one it follows the browser. A Budget's
-currency is separate. See [ADR 0017](docs/adr/0017-ui-language-is-a-per-user-locale-read-from-a-cookie.md).
+currency is separate. See [ADR 0018](docs/adr/0018-ui-language-is-a-per-user-locale-read-from-a-cookie.md).
 _Avoid_: Language setting "of the budget" (there isn't one).
 
 **Owner**:

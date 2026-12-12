@@ -19,7 +19,7 @@ const JUST_CREATED_SLACK_MS = 5_000;
 
 /**
  * Copies the User's saved language into the locale cookie (#199, ADR
- * 0017), so a language picked on another device follows them here. With
+ * 0018), so a language picked on another device follows them here. With
  * no saved language the cookie is cleared, so a language left behind by
  * someone else on a shared browser doesn't carry over: the page follows
  * the browser instead.

@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from "@/lib/locale";
 
 /**
- * Saves the signed-in User's UI language (#199, ADR 0017) and switches
+ * Saves the signed-in User's UI language (#199, ADR 0018) and switches
  * this browser to it. A per-user preference like setDefaultBudget, so it
  * writes no AuditEntry. Revalidating the root layout re-renders <html>
  * with the new `lang`/`dir`.
