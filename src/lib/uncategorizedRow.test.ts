@@ -1,4 +1,4 @@
-import { showUncategorizedRow, uncategorizedAvailableClass, uncategorizedNudge } from "./uncategorizedRow";
+import { showUncategorizedRow, uncategorizedAvailableClass } from "./uncategorizedRow";
 
 // #182 / #225: the pinned row shows when this month has transactions that
 // still need a category, or when Available isn't zero. Amounts are milliunits.
@@ -33,13 +33,5 @@ describe("uncategorizedAvailableClass with the cash/credit split (ADR 0010)", ()
     expect(uncategorizedAvailableClass(-25_000, 0, 25_000)).toBe("text-warning");
     expect(uncategorizedAvailableClass(-25_000, 5_000, 20_000)).toBe("text-danger");
     expect(uncategorizedAvailableClass(30_000, 0, 0)).toBe("text-neutral-600");
-  });
-});
-
-describe("uncategorizedNudge", () => {
-  it("uses the spec's plural, and 'needs' for a single transaction", () => {
-    expect(uncategorizedNudge(0)).toBe("0 need a category");
-    expect(uncategorizedNudge(1)).toBe("1 needs a category");
-    expect(uncategorizedNudge(2)).toBe("2 need a category");
   });
 });

@@ -6,7 +6,8 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { AutoAssignMenu, autoAssignMessage, undoMessage } from "@/components/AutoAssignMenu";
+import { AutoAssignMenu, autoAssignMessage, undoMessage, type AutoAssignT } from "@/components/AutoAssignMenu";
+import { testTranslator } from "@/i18n/testTranslator";
 import { Toast } from "@/components/Toast";
 import type { AutoAssignCategory } from "@/lib/autoAssign";
 
@@ -89,17 +90,19 @@ describe("AutoAssignMenu", () => {
     );
   });
 
+  const t = testTranslator("budget.autoAssign") as unknown as AutoAssignT;
+
   it("phrases the toast for assigned, freed and skipped runs", () => {
     const run = { option: "underfunded" as const, month: "2026-11", applied: [{ categoryId: "a", from: 0, to: 1 }], skipped: 0, total: 40_000 };
-    expect(autoAssignMessage(run, "USD")).toBe("Assigned $40.00 to 1 category");
-    expect(autoAssignMessage({ ...run, total: -5_000, skipped: 2 }, "USD")).toBe(
+    expect(autoAssignMessage(run, "USD", t)).toBe("Assigned $40.00 to 1 category");
+    expect(autoAssignMessage({ ...run, total: -5_000, skipped: 2 }, "USD", t)).toBe(
       "Freed $5.00 from 1 category (2 changed since the preview, skipped)",
     );
   });
 
   it("phrases the note after an Undo", () => {
-    expect(undoMessage(3, 0)).toBe("Undid 3 changes");
-    expect(undoMessage(1, 2)).toBe("Undid 1 change; 2 changed since and left as is");
+    expect(undoMessage(3, 0, t)).toBe("Undid 3 changes");
+    expect(undoMessage(1, 2, t)).toBe("Undid 1 change; 2 changed since and left as is");
   });
 });
 
