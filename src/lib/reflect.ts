@@ -50,12 +50,15 @@ const REGULAR_CATEGORY = { systemKind: null, paymentForAccountId: null } satisfi
 
 /**
  * An Uncategorized row that is spending: not either side of a Transfer
- * (ADR 0007), and not a Starting Balance, which is the account's opening
- * money rather than anything spent.
+ * (ADR 0007), not a Starting Balance, which is the account's opening money
+ * rather than anything spent, and not a split's parent, whose lines already
+ * count in their own categories (ADR 0016). An uncategorized line still
+ * counts here.
  */
 const UNCATEGORIZED_SPENDING = {
   categoryId: null,
   transferTransactionId: null,
+  splitLines: { none: {} },
   OR: [{ payeeId: null }, { payee: { name: { not: STARTING_BALANCE_PAYEE } } }],
 } satisfies Prisma.TransactionWhereInput;
 
