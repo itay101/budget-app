@@ -17,6 +17,11 @@
   --color-discovery: #6e5dc6;
   --color-info: #1d7f8c;
 
+  /* Chart series, in fixed order (validated together for color-blind
+     separation against white). Never status colors. */
+  --color-series-1: #1868db;
+  --color-series-2: #e76624;
+
   --color-target-funded: #22a06b;
   --color-target-funded-bg: #dcfff1;
   --color-target-funded-fg: #216e4e;
