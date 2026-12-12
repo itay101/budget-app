@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -16,6 +17,7 @@ export function MemoFilter({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations("filters");
   const hasFilter = value !== "";
 
   return (
@@ -28,8 +30,8 @@ export function MemoFilter({
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search memo or payee"
-        aria-label="Filter by memo or payee"
+        placeholder={t("memoPlaceholder")}
+        aria-label={t("memoLabel")}
         className={
           "w-44 rounded-sm border py-1 ps-8 pe-6 text-small placeholder:text-neutral-400 focus:outline-hidden " +
           (hasFilter
@@ -41,10 +43,10 @@ export function MemoFilter({
         <button
           type="button"
           onClick={() => onChange("")}
-          title="Clear search"
+          title={t("clearSearch")}
           className="absolute end-1 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-inherit hover:bg-neutral-0/50"
         >
-          <Icon name="close" className="text-[1.1em]" label="Clear search" />
+          <Icon name="close" className="text-[1.1em]" label={t("clearSearch")} />
         </button>
       )}
     </div>
