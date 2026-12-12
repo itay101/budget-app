@@ -1,0 +1,115 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { addMonths } from "@/lib/budgetMonth";
+import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
+import { REFLECT_UNCATEGORIZED, monthsInRange, type ReflectFilters } from "@/lib/reflectFilters";
+import { buildSpendingReport, type SpendingReport } from "@/lib/spendingReport";
+
+/**
+ * Read-only loaders for the Reflect reports (#246). Nothing here writes;
+ * every figure is derived from transactions at read time.
+ */
+
+export type ReflectOptions = {
+  accounts: { id: string; name: string; closed: boolean }[];
+  categoryGroups: { id: string; name: string; categories: { id: string; name: string }[] }[];
+};
+
+/**
+ * What the filter bar offers: the budget's on-budget accounts (closed ones
+ * too, since their history is still in range) and its regular categories.
+ * System categories (Inflow: Ready to Assign, ADR 0008) and Payment
+ * Categories (ADR 0010) are never spending, so they aren't offered.
+ */
+export async function getReflectOptions(budgetId: string): Promise<ReflectOptions> {
+  const [accounts, groups] = await Promise.all([
+    prisma.account.findMany({
+      where: { budgetId, onBudget: true },
+      orderBy: [{ closed: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, closed: true },
+    }),
+    prisma.categoryGroup.findMany({
+      where: { budgetId, systemKind: null },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        name: true,
+        categories: {
+          where: { systemKind: null, paymentForAccountId: null },
+          orderBy: { sortOrder: "asc" },
+          select: { id: true, name: true },
+        },
+      },
+    }),
+  ]);
+  return { accounts, categoryGroups: groups.filter((g) => g.categories.length > 0) };
+}
+
+/** A regular category: not a system category and not a Payment Category. */
+const REGULAR_CATEGORY = { systemKind: null, paymentForAccountId: null } satisfies Prisma.CategoryWhereInput;
+
+/**
+ * An Uncategorized row that is spending: not either side of a Transfer
+ * (ADR 0007), and not a Starting Balance, which is the account's opening
+ * money rather than anything spent.
+ */
+const UNCATEGORIZED_SPENDING = {
+  categoryId: null,
+  transferTransactionId: null,
+  OR: [{ payeeId: null }, { payee: { name: { not: STARTING_BALANCE_PAYEE } } }],
+} satisfies Prisma.TransactionWhereInput;
+
+/**
+ * The `where` for Spending (#246): on-budget transactions in the month
+ * range, in a regular category or Uncategorized (as above). Off-budget
+ * accounts never count. An on↔on Transfer has no category, so it's
+ * excluded; an on↔off Transfer's on-budget side is categorized and counts
+ * like any outflow (ADR 0007). Income (Inflow: Ready to Assign) is left out
+ * by the regular-category condition.
+ */
+export function spendingWhere(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
+  const picked = new Set(filters.categoryIds);
+  const categoryIds = [...picked].filter((id) => id !== REFLECT_UNCATEGORIZED);
+  const everyCategory = picked.size === 0;
+
+  const kinds: Prisma.TransactionWhereInput[] = [];
+  if (everyCategory || categoryIds.length > 0) {
+    kinds.push({
+      category: everyCategory ? REGULAR_CATEGORY : { ...REGULAR_CATEGORY, id: { in: categoryIds } },
+    });
+  }
+  if (everyCategory || picked.has(REFLECT_UNCATEGORIZED)) kinds.push(UNCATEGORIZED_SPENDING);
+
+  return {
+    account: {
+      budgetId,
+      onBudget: true,
+      ...(filters.accountIds.length > 0 ? { id: { in: filters.accountIds } } : {}),
+    },
+    date: { gte: filters.from, lt: addMonths(filters.to, 1) },
+    OR: kinds,
+  };
+}
+
+export async function loadSpendingReport(budgetId: string, filters: ReflectFilters): Promise<SpendingReport> {
+  const [rows, categories] = await Promise.all([
+    prisma.transaction.findMany({
+      where: spendingWhere(budgetId, filters),
+      select: { categoryId: true, date: true, amount: true },
+    }),
+    prisma.category.findMany({
+      where: { ...REGULAR_CATEGORY, categoryGroup: { budgetId } },
+      select: { id: true, name: true, categoryGroup: { select: { id: true, name: true } } },
+    }),
+  ]);
+  return buildSpendingReport({
+    rows,
+    categories: categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      groupId: c.categoryGroup.id,
+      groupName: c.categoryGroup.name,
+    })),
+    months: monthsInRange(filters.from, filters.to),
+  });
+}
