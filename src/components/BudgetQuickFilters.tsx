@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { QUICK_FILTERS, type UnderfundedBanner as BannerCounts } from "@/lib/targetDisplay";
 import type { PlanTotals, QuickFilter } from "@/lib/targets";
@@ -28,21 +29,23 @@ export function UnderfundedBanner({
   filter: QuickFilter;
   currency: string;
 }) {
+  const t = useTranslations("budget.underfunded");
   const fmt = (milliunits: number) => formatMilliunitsLtr(milliunits, currency);
+  const strong = (chunks: React.ReactNode) => <strong>{chunks}</strong>;
   const short = counts.count > 0 || totals.overspending > 0;
 
   if (!short) {
     return (
       <div className="flex items-center gap-2 rounded-lg bg-target-funded-bg px-200 py-2 text-body text-target-funded-fg">
         <Icon name="check_circle" />
-        <span>Every target is funded this month.</span>
+        <span>{t("allFunded")}</span>
       </div>
     );
   }
 
   const notes = [
-    counts.hidden > 0 && `${counts.hidden} hidden included.`,
-    counts.snoozed > 0 && `${counts.snoozed} snoozed not counted.`,
+    counts.hidden > 0 && t("hiddenIncluded", { count: counts.hidden }),
+    counts.snoozed > 0 && t("snoozedNotCounted", { count: counts.snoozed }),
   ].filter(Boolean);
   const showingUnderfunded = filter === "underfunded";
 
@@ -54,18 +57,15 @@ export function UnderfundedBanner({
       <Icon name="error" />
       <div className="min-w-0 flex-1 text-body">
         {counts.count > 0 && (
-          <>
-            <strong>{fmt(totals.needed)}</strong> still needed across {counts.count}{" "}
-            {counts.count === 1 ? "category" : "categories"}
-          </>
+          t.rich("needed", { amount: fmt(totals.needed), count: counts.count, strong })
         )}
         {totals.overspending > 0 && (
-          <>
-            {counts.count > 0 ? ", plus " : ""}
-            <strong>{fmt(totals.overspending)}</strong> overspending to cover
-          </>
+          t.rich(counts.count > 0 ? "plusOverspending" : "overspending", {
+            amount: fmt(totals.overspending),
+            strong,
+          })
         )}
-        .
+        {t("end")}
         {notes.length > 0 && <span className="block text-small opacity-80">{notes.join(" ")}</span>}
       </div>
       {counts.count > 0 && (
@@ -73,7 +73,7 @@ export function UnderfundedBanner({
           href={budgetHref(month, showingUnderfunded ? "all" : "underfunded")}
           className="rounded-sm border border-current px-3 py-1 text-body font-medium hover:bg-neutral-0/50"
         >
-          {showingUnderfunded ? "Show all" : "Show only these"}
+          {showingUnderfunded ? t("showAll") : t("showOnlyThese")}
         </Link>
       )}
     </div>
@@ -94,10 +94,11 @@ export function QuickFilterBar({
   month: string;
   filter: QuickFilter;
 }) {
+  const t = useTranslations("budget.quickFilters");
   return (
-    <nav aria-label="Quick filters" className="-mx-200 overflow-x-auto px-200 pb-1 sm:mx-0 sm:px-0">
+    <nav aria-label={t("label")} className="-mx-200 overflow-x-auto px-200 pb-1 sm:mx-0 sm:px-0">
       <ul className="flex gap-2 sm:flex-wrap">
-        {QUICK_FILTERS.map(({ key, label }) => {
+        {QUICK_FILTERS.map(({ key }) => {
           const active = key === filter;
           return (
             <li key={key} className="shrink-0">
@@ -111,7 +112,7 @@ export function QuickFilterBar({
                     : "border-transparent bg-neutral-200/60 text-neutral-800 hover:bg-neutral-200")
                 }
               >
-                {label}
+                {t(key)}
                 <span
                   className={
                     "min-w-6 rounded-full px-1.5 text-center text-small tabular-nums " +

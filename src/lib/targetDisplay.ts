@@ -5,8 +5,12 @@
  * and Prisma-free like src/lib/targets.ts, whose rules it reads.
  *
  * Amounts are milliunits; `fmt` turns one into display text, so this
- * module doesn't pick a currency.
+ * module doesn't pick a currency. Words come from the caller's
+ * "budget.target" translator and dates from its Intl locale (#199), so
+ * this module doesn't pick a language either.
  */
+
+import type { useTranslations } from "next-intl";
 
 import { addMonths, monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
 import {
@@ -20,12 +24,21 @@ import {
 
 type Fmt = (milliunits: number) => string;
 
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The "budget.target" messages, from useTranslations or getTranslations. */
+export type TargetT = ReturnType<typeof useTranslations<"budget.target">>;
 
-function ordinal(n: number): string {
-  const suffixes = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return n + (suffixes[(v - 20) % 10] || suffixes[v] || suffixes[0]);
+/** How target text is worded: the translator and the Intl locale
+ * ("en-US", "he-IL") dates are formatted in. */
+export interface TargetText {
+  t: TargetT;
+  intlLocale: string;
+}
+
+/** The seven weekday names, Sunday first, in `intlLocale`. */
+export function weekdayNames(intlLocale: string): string[] {
+  const format = new Intl.DateTimeFormat(intlLocale, { weekday: "long", timeZone: "UTC" });
+  // 1 January 2023 was a Sunday.
+  return Array.from({ length: 7 }, (_, i) => format.format(new Date(Date.UTC(2023, 0, 1 + i))));
 }
 
 function daysInMonth(month: Date): number {
@@ -33,13 +46,13 @@ function daysInMonth(month: Date): number {
 }
 
 /** "Mar 15, 2027". */
-function shortDate(date: Date): string {
-  return date.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+function shortDate(date: Date, intlLocale: string): string {
+  return date.toLocaleString(intlLocale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 /** "Mar 15", for a yearly due date that repeats. */
-function dayAndMonth(date: Date): string {
-  return date.toLocaleString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
+function dayAndMonth(date: Date, intlLocale: string): string {
+  return date.toLocaleString(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 /** A yearly target's next due date in or after `month`, its day clamped
@@ -53,37 +66,42 @@ function nextYearlyDueDate(dueDate: Date, month: Date): Date {
 
 /** The target in words, for the editor's history and its "earlier months
  * keep" note: "Set aside $400 each month, by the 15th". */
-export function describeTarget(target: Target | null, fmt: Fmt): string {
-  if (!target || target.kind === "NONE") return "No target";
+export function describeTarget(target: Target | null, fmt: Fmt, { t, intlLocale }: TargetText): string {
+  if (!target || target.kind === "NONE") return t("describe.none");
+  const amount = fmt(target.amount);
   if (target.kind === "BALANCE") {
     return target.dueDate
-      ? `Have a balance of ${fmt(target.amount)} by ${monthLabel(target.dueDate)}`
-      : `Have a balance of ${fmt(target.amount)}`;
+      ? t("describe.balanceBy", { amount, month: monthLabel(target.dueDate, "long", intlLocale) })
+      : t("describe.balance", { amount });
   }
-  const verb = target.kind === "SET_ASIDE" ? "Set aside" : "Refill up to";
+  const kind = target.kind === "SET_ASIDE" ? "setAside" : "refill";
   switch (target.cadence) {
     case "WEEKLY":
-      return `${verb} ${fmt(target.amount)} every ${WEEKDAY_NAMES[target.weekday ?? 0]}`;
+      return t("describe.weekly", { kind, amount, weekday: weekdayNames(intlLocale)[target.weekday ?? 0] });
     case "YEARLY":
-      return `${verb} ${fmt(target.amount)} every year, due ${target.dueDate ? dayAndMonth(target.dueDate) : "yearly"}`;
+      return target.dueDate
+        ? t("describe.yearly", { kind, amount, due: dayAndMonth(target.dueDate, intlLocale) })
+        : t("describe.yearlyNoDate", { kind, amount });
     default:
-      return `${verb} ${fmt(target.amount)} each month${target.dueDay ? `, by the ${ordinal(target.dueDay)}` : ""}`;
+      return target.dueDay
+        ? t("describe.monthlyBy", { kind, amount, day: target.dueDay })
+        : t("describe.monthly", { kind, amount });
   }
 }
 
 /** When the target is due, as the bar's caption shows it in `month`. A
  * monthly due day is clamped to the month's last day. */
-export function dueLabel(target: Target, month: Date): string {
+export function dueLabel(target: Target, month: Date, { t, intlLocale }: TargetText): string {
   if (target.kind === "BALANCE") {
-    return target.dueDate ? `by ${monthLabel(target.dueDate, "short")}` : "no date";
+    return target.dueDate ? t("due.byMonth", { month: monthLabel(target.dueDate, "short", intlLocale) }) : t("due.noDate");
   }
   switch (target.cadence) {
     case "WEEKLY":
-      return `every ${WEEKDAY_NAMES[target.weekday ?? 0]}`;
+      return t("due.weekly", { weekday: weekdayNames(intlLocale)[target.weekday ?? 0] });
     case "YEARLY":
-      return target.dueDate ? `due ${shortDate(nextYearlyDueDate(target.dueDate, month))}` : "";
+      return target.dueDate ? t("due.yearly", { date: shortDate(nextYearlyDueDate(target.dueDate, month), intlLocale) }) : "";
     default:
-      return target.dueDay ? `by the ${ordinal(Math.min(target.dueDay, daysInMonth(month)))}` : "this month";
+      return target.dueDay ? t("due.byDay", { day: Math.min(target.dueDay, daysInMonth(month)) }) : t("due.thisMonth");
   }
 }
 
@@ -158,12 +176,12 @@ export interface FilterableRow {
   snoozed: boolean;
 }
 
-export const QUICK_FILTERS: { key: QuickFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "snoozed", label: "Snoozed" },
-  { key: "underfunded", label: "Underfunded" },
-  { key: "overfunded", label: "Overfunded" },
-  { key: "available", label: "Money Available" },
+export const QUICK_FILTERS: { key: QuickFilter }[] = [
+  { key: "all" },
+  { key: "snoozed" },
+  { key: "underfunded" },
+  { key: "overfunded" },
+  { key: "available" },
 ];
 
 /** `?filter=` → a quick filter; anything else is All. */
@@ -236,19 +254,23 @@ export function nextChangeAfter(history: TargetHistoryEntry[], monthKey: string)
 }
 
 /** "October 2026" for `2026-10`. */
-export function labelOf(monthKey: string): string {
+export function labelOf(monthKey: string, intlLocale: string = "en-US"): string {
   const month = parseBudgetMonth(monthKey);
-  return month ? monthLabel(month) : monthKey;
+  return month ? monthLabel(month, "long", intlLocale) : monthKey;
 }
 
 /** Each history row with the months it covered: "June 2026 – September
  * 2026", or "October 2026 onwards" for the newest. */
-export function historyRanges(history: TargetHistoryEntry[]): (TargetHistoryEntry & { range: string })[] {
+export function historyRanges(
+  history: TargetHistoryEntry[],
+  { t, intlLocale }: TargetText,
+): (TargetHistoryEntry & { range: string })[] {
   return history.map((entry, i) => {
     const next = i > 0 ? parseBudgetMonth(history[i - 1].startMonth) : null;
+    const from = labelOf(entry.startMonth, intlLocale);
     const range = next
-      ? `${labelOf(entry.startMonth)} – ${monthLabel(addMonths(next, -1))}`
-      : `${labelOf(entry.startMonth)} onwards`;
+      ? t("history.range", { from, to: monthLabel(addMonths(next, -1), "long", intlLocale) })
+      : t("history.onwards", { from });
     return { ...entry, range };
   });
 }
@@ -258,19 +280,19 @@ export function historyRanges(history: TargetHistoryEntry[]): (TargetHistoryEntr
  * groups as they are, with hidden categories in their own section after
  * them. Every other filter lists each group's matching categories, its
  * hidden ones included after the rest, drops groups with no match, and
- * has no Hidden section. `emptyMessage` is set when nothing shows.
+ * has no Hidden section. `emptyMessage` says which message the page shows
+ * when nothing does: "noGroups" or "noMatches".
  */
 export function budgetTable<G extends { id: string; categories: FilterableRow[] }, H extends G["categories"][number] & { groupId: string }>(
   filter: QuickFilter,
   groups: G[],
   hidden: H[],
-  month: Date,
-): { groups: G[]; hiddenSection: H[]; emptyMessage: string | null } {
+): { groups: G[]; hiddenSection: H[]; emptyMessage: "noGroups" | "noMatches" | null } {
   if (filter === "all") {
     return {
       groups,
       hiddenSection: hidden,
-      emptyMessage: groups.length === 0 ? "No category groups yet. Use the \u201cAdd\u201d button above to get started." : null,
+      emptyMessage: groups.length === 0 ? "noGroups" : null,
     };
   }
   const shown = groups
@@ -282,6 +304,6 @@ export function budgetTable<G extends { id: string; categories: FilterableRow[] 
   return {
     groups: shown,
     hiddenSection: [],
-    emptyMessage: shown.length === 0 ? `No categories match this filter in ${monthLabel(month)}.` : null,
+    emptyMessage: shown.length === 0 ? "noMatches" : null,
   };
 }

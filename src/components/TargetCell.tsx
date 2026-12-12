@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { parseBudgetMonth } from "@/lib/budgetMonth";
 import { dueLabel, overspendBar, targetProgress, type TargetRowNumbers } from "@/lib/targetDisplay";
@@ -5,15 +6,17 @@ import type { TargetStatus } from "@/lib/targets";
 import { Icon } from "@/components/Icon";
 import { TargetProgressBar } from "@/components/TargetProgressBar";
 import { TARGET_STATUS_STYLE } from "@/components/targetStatusStyle";
+import { useTargetText } from "@/components/useTargetText";
 
 function TargetStatusChip({ status, children }: { status: TargetStatus; children?: React.ReactNode }) {
+  const t = useTranslations("budget.target");
   const style = TARGET_STATUS_STYLE[status];
   return (
     <span
       className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-small font-medium ${style.chip}`}
     >
       <Icon name={style.icon} />
-      <span className="truncate">{children ?? style.label}</span>
+      <span className="truncate">{children ?? t(`status.${status}`)}</span>
     </span>
   );
 }
@@ -44,6 +47,8 @@ export function TargetCell({
   open: boolean;
   onToggle: () => void;
 }) {
+  const text = useTargetText();
+  const { t } = text;
   const month = parseBudgetMonth(monthKey);
   const fmt = (milliunits: number) => formatMilliunitsLtr(milliunits, currency);
   const overspend = overspendBar(row, fmt);
@@ -59,14 +64,14 @@ export function TargetCell({
           aria-expanded={open}
           className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-small text-neutral-600 hover:bg-neutral-100 hover:text-brand-700"
         >
-          <Icon name="add" /> Add target
+          <Icon name="add" /> {t("add")}
         </button>
       </div>
     );
   }
 
-  const caption = progress && progress.of > 0 ? `${fmt(progress.have)} of ${fmt(progress.of)}` : "";
-  const detail = overspend?.excessLabel ?? (row.target && month ? dueLabel(row.target, month) : "");
+  const caption = progress && progress.of > 0 ? t("haveOf", { have: fmt(progress.have), of: fmt(progress.of) }) : "";
+  const detail = overspend?.excessLabel ?? (row.target && month ? dueLabel(row.target, month, text) : "");
 
   return (
     <div className={placement}>
@@ -74,7 +79,7 @@ export function TargetCell({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        aria-label={`Edit target: ${TARGET_STATUS_STYLE[status].label}`}
+        aria-label={t("editLabel", { status: t(`status.${status}`) })}
         className="flex w-full items-center gap-2 rounded-sm text-start hover:bg-neutral-100/60"
       >
         <span className="block min-w-0 flex-1">
@@ -90,7 +95,7 @@ export function TargetCell({
         </span>
         <span className="block w-36 shrink-0 text-end">
           <TargetStatusChip status={status}>
-            {status === "underfunded" && row.need ? `${fmt(row.need.needed)} more` : undefined}
+            {status === "underfunded" && row.need ? t("more", { amount: fmt(row.need.needed) }) : undefined}
           </TargetStatusChip>
         </span>
       </button>

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { TargetStatus } from "@/lib/targets";
 import type { OverspendBar } from "@/lib/targetDisplay";
 import { TARGET_STATUS_STYLE } from "@/components/targetStatusStyle";
@@ -17,14 +18,15 @@ export function TargetProgressBar({
   fraction: number;
   overspend: OverspendBar | null;
 }) {
+  const t = useTranslations("budget.target");
   const style = TARGET_STATUS_STYLE[status];
 
   if (overspend) {
     return (
       <div
         role="img"
-        aria-label={`${status === "credit_overspent" ? "Credit overspending" : "Overspent"} ${overspend.excessLabel}`}
-        title={`${status === "credit_overspent" ? "Credit overspending" : "Overspent"} ${overspend.excessLabel}`}
+        aria-label={t(status === "credit_overspent" ? "creditOverspentBar" : "overspentBar", { excess: overspend.excessLabel })}
+        title={t(status === "credit_overspent" ? "creditOverspentBar" : "overspentBar", { excess: overspend.excessLabel })}
         className="relative flex h-4 w-full items-center"
       >
         <div

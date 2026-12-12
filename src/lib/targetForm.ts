@@ -13,12 +13,7 @@ import type { Target, TargetCadence } from "@/lib/targets";
  * undated. */
 export type EditorKind = "SET_ASIDE" | "REFILL" | "BALANCE_DATED" | "BALANCE";
 
-export const EDITOR_KINDS: [EditorKind, string][] = [
-  ["SET_ASIDE", "Set aside"],
-  ["REFILL", "Refill up to"],
-  ["BALANCE_DATED", "Balance by date"],
-  ["BALANCE", "Balance with no date"],
-];
+export const EDITOR_KINDS: EditorKind[] = ["SET_ASIDE", "REFILL", "BALANCE_DATED", "BALANCE"];
 
 /** Every field the editor shows, as the strings its inputs hold. */
 export interface TargetDraft {
