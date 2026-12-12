@@ -25,6 +25,51 @@ export function ChartLegend({ series }: { series: ChartSeries[] }) {
   );
 }
 
+type AxisProps = { ticks: number[]; at: (value: number) => number };
+
+/** Tick labels down the start of a chart; `at` places a value as a percent of the plot's height. */
+export function ValueAxis({ ticks, at, currency }: AxisProps & { currency: string }) {
+  return (
+    <div aria-hidden className="relative mb-300 h-64 w-12 shrink-0">
+      {ticks.map((tick) => (
+        <span
+          key={tick}
+          className="absolute end-0 translate-y-1/2 text-small text-neutral-600"
+          style={{ bottom: `${at(tick)}%` }}
+        >
+          {formatAxisMilliunits(tick, currency)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Hairline gridlines at each tick; the zero line is the baseline. */
+export function Gridlines({ ticks, at }: AxisProps) {
+  return ticks.map((tick) => (
+    <div
+      key={tick}
+      aria-hidden
+      className={`absolute inset-x-0 border-t ${tick === 0 ? "border-neutral-600/40" : "border-neutral-200"}`}
+      style={{ bottom: `${at(tick)}%` }}
+    />
+  ));
+}
+
+/** Month names under the plot, with ’YY on the first month and on each January. */
+export function MonthAxis({ months }: { months: string[] }) {
+  return (
+    <ol aria-hidden className="mt-100 flex h-200">
+      {months.map((month, i) => (
+        <li key={month} className="flex-1 text-center text-small text-neutral-600">
+          {monthName(month)}
+          {(i === 0 || month.endsWith("-01")) && <span className="ms-1 text-neutral-600/70">’{month.slice(2, 4)}</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * Columns per month on a value axis with round gridlines, for the Reflect
  * reports (#246). Two or more series sit side by side in each month. An
@@ -55,30 +100,11 @@ export function MonthColumnChart({
 
   return (
     <div className="flex gap-200 px-300 pb-300">
-      {/* Value axis */}
-      <div aria-hidden className="relative mb-300 h-64 w-12 shrink-0">
-        {ticks.map((tick) => (
-          <span
-            key={tick}
-            className="absolute end-0 translate-y-1/2 text-small text-neutral-600"
-            style={{ bottom: `${at(tick)}%` }}
-          >
-            {formatAxisMilliunits(tick, currency)}
-          </span>
-        ))}
-      </div>
+      <ValueAxis ticks={ticks} at={at} currency={currency} />
 
       <div className="min-w-0 flex-1">
         <div className="relative h-64">
-          {/* Gridlines; the zero line is the baseline */}
-          {ticks.map((tick) => (
-            <div
-              key={tick}
-              aria-hidden
-              className={`absolute inset-x-0 border-t ${tick === 0 ? "border-neutral-600/40" : "border-neutral-200"}`}
-              style={{ bottom: `${at(tick)}%` }}
-            />
-          ))}
+          <Gridlines ticks={ticks} at={at} />
 
           {reference && reference.value > 0 && (
             <div aria-hidden className="absolute inset-x-0 z-10" style={{ bottom: `${at(reference.value)}%` }}>
@@ -142,17 +168,7 @@ export function MonthColumnChart({
           </ol>
         </div>
 
-        {/* Month axis */}
-        <ol aria-hidden className="mt-100 flex h-200">
-          {months.map((month, i) => (
-            <li key={month} className="flex-1 text-center text-small text-neutral-600">
-              {monthName(month)}
-              {(i === 0 || month.endsWith("-01")) && (
-                <span className="ms-1 text-neutral-600/70">’{month.slice(2, 4)}</span>
-              )}
-            </li>
-          ))}
-        </ol>
+        <MonthAxis months={months} />
       </div>
     </div>
   );
