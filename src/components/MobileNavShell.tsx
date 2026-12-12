@@ -71,8 +71,9 @@ export function MobileNavShell({
         className={
           "fixed inset-y-0 start-0 z-40 overflow-y-auto bg-neutral-0 shadow-xl transition-transform duration-200 ease-in-out " +
           "md:static md:z-auto md:translate-x-0 md:shadow-none " +
-          // The drawer slides in from the start edge: the right in Hebrew.
-          (open ? "translate-x-0" : "-translate-x-full rtl:translate-x-full")
+          // The drawer slides in from the start edge: the right in Hebrew. The RTL
+          // offset is mobile-only, so it can't outrank md:translate-x-0 (#199).
+          (open ? "translate-x-0" : "-translate-x-full max-md:rtl:translate-x-full")
         }
       >
         {sidebar}
