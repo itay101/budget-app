@@ -76,3 +76,30 @@ export function StatTile({
     </div>
   );
 }
+
+/** A figure cell in a report's month table. */
+export const TABLE_CELL = "px-200 py-100 text-end tabular-nums whitespace-nowrap";
+
+/** A month table's header: the row label, a column per month, then Average and Total. */
+export function MonthTableHead({ months, label }: { months: string[]; label: string }) {
+  return (
+    <thead>
+      <tr className="bg-neutral-100 text-neutral-600">
+        <th scope="col" className="sticky start-0 bg-neutral-100 px-300 py-100 text-start font-medium">
+          {label}
+        </th>
+        {months.map((month) => (
+          <th key={month} scope="col" className={TABLE_CELL + " font-medium"}>
+            {shortMonth(month)}
+          </th>
+        ))}
+        <th scope="col" className={TABLE_CELL + " border-s border-neutral-200 font-medium"}>
+          Average
+        </th>
+        <th scope="col" className={TABLE_CELL + " font-medium"}>
+          Total
+        </th>
+      </tr>
+    </thead>
+  );
+}

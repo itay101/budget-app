@@ -1,7 +1,7 @@
 import { formatMilliunitsLtr } from "@/lib/money";
 import { roundDiv, type SpendingLine } from "@/lib/spendingReport";
 import type { IncomeExpenseReport } from "@/lib/incomeExpenseReport";
-import { Card, shortMonth, StatTile } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, StatTile, TABLE_CELL } from "@/components/reflect/ReportParts";
 import { ChartLegend, MonthColumnChart, type ChartSeries } from "@/components/reflect/MonthColumnChart";
 
 /** A net figure: green when money was left over, red when more went out than came in. */
@@ -68,7 +68,7 @@ function Trend({ report, currency }: { report: IncomeExpenseReport; currency: st
   );
 }
 
-const cell = "px-200 py-100 text-end tabular-nums whitespace-nowrap";
+const cell = TABLE_CELL;
 
 /** One row of the table: a name, a figure per month, the average and the total. */
 function Row({
@@ -122,24 +122,7 @@ function MonthTable({ report, currency }: { report: IncomeExpenseReport; currenc
     <Card id="income-expense-table" title="By month">
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <thead>
-            <tr className="bg-neutral-100 text-neutral-600">
-              <th scope="col" className="sticky start-0 bg-neutral-100 px-300 py-100 text-start font-medium">
-                Payee or category group
-              </th>
-              {report.months.map((month) => (
-                <th key={month} scope="col" className={cell + " font-medium"}>
-                  {shortMonth(month)}
-                </th>
-              ))}
-              <th scope="col" className={cell + " border-s border-neutral-200 font-medium"}>
-                Average
-              </th>
-              <th scope="col" className={cell + " font-medium"}>
-                Total
-              </th>
-            </tr>
-          </thead>
+          <MonthTableHead months={report.months} label="Payee or category group" />
           <tbody className="border-t border-neutral-200">
             <Row name="Income" {...report.income} months={months} currency={currency} kind="section" />
             {lines(report.income.lines)}

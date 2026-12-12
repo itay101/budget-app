@@ -7,7 +7,7 @@ import {
   type SpendingLine,
   type SpendingReport,
 } from "@/lib/spendingReport";
-import { Amount, Card, percentOf, shortMonth, StatTile } from "@/components/reflect/ReportParts";
+import { Amount, Card, MonthTableHead, percentOf, StatTile, TABLE_CELL } from "@/components/reflect/ReportParts";
 import { MonthColumnChart } from "@/components/reflect/MonthColumnChart";
 
 /** A group's category rows; Uncategorized is one row, so it isn't repeated under itself. */
@@ -156,30 +156,13 @@ function Breakdown({ report, currency }: { report: SpendingReport; currency: str
 /** Category × month, with each row's total and monthly average. */
 function MonthTable({ report, currency }: { report: SpendingReport; currency: string }) {
   const average = (line: SpendingLine) => roundDiv(line.total, report.months.length);
-  const cell = "px-200 py-100 text-end tabular-nums whitespace-nowrap";
+  const cell = TABLE_CELL;
   const nameCell = "sticky start-0 px-300 py-100 text-start";
   return (
     <Card id="spending-table" title="By category and month">
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <thead>
-            <tr className="bg-neutral-100 text-neutral-600">
-              <th scope="col" className={`${nameCell} bg-neutral-100 font-medium`}>
-                Category
-              </th>
-              {report.months.map((month) => (
-                <th key={month} scope="col" className={cell + " font-medium"}>
-                  {shortMonth(month)}
-                </th>
-              ))}
-              <th scope="col" className={cell + " border-s border-neutral-200 font-medium"}>
-                Average
-              </th>
-              <th scope="col" className={cell + " font-medium"}>
-                Total
-              </th>
-            </tr>
-          </thead>
+          <MonthTableHead months={report.months} label="Category" />
           {report.groups.map((group) => (
             <tbody key={group.id} className="border-t border-neutral-200">
               <tr className="font-medium">
