@@ -31,7 +31,7 @@ export function MutationIndicator() {
       aria-live="polite"
       aria-label={active ? "Saving…" : undefined}
       className={
-        "pointer-events-none fixed left-0 right-0 top-0 z-50 h-0.5 overflow-hidden bg-transparent transition-opacity duration-200 " +
+        "pointer-events-none fixed start-0 end-0 top-0 z-50 h-0.5 overflow-hidden bg-transparent transition-opacity duration-200 " +
         (active ? "opacity-100" : "opacity-0")
       }
     >

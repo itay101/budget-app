@@ -11,10 +11,20 @@ import {
   isInRange,
   monthLabel,
   parseBudgetMonth,
+  shortMonthNames,
   type BudgetMonthRange,
 } from "@/lib/budgetMonth";
 
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The header's words, translated by the page (#199). English by default. */
+export interface MonthHeaderLabels {
+  previousMonth: string;
+  nextMonth: string;
+  chooseMonth: string;
+  previousYear: string;
+  nextYear: string;
+  /** "Back to Oct 2026", already filled in with the current month. */
+  backToCurrent: string;
+}
 
 function hrefFor(month: Date): string {
   return `/budget?month=${formatBudgetMonth(month)}`;
@@ -28,24 +38,31 @@ function hrefFor(month: Date): string {
  * from the current month, a "Back to {month}" link appears.
  *
  * Months are passed as `YYYY-MM` strings so the server component can hand
- * them over without serializing Dates.
+ * them over without serializing Dates. `intlLocale` and `labels` carry the
+ * reader's language (#199); left out, the header is in English.
  */
 export function MonthHeader({
   month: monthKey,
   current: currentKey,
   first: firstKey,
   last: lastKey,
+  intlLocale = "en-US",
+  labels: labelOverrides,
 }: {
   month: string;
   current: string;
   first: string;
   last: string;
+  intlLocale?: string;
+  labels?: MonthHeaderLabels;
 }) {
   const month = parseBudgetMonth(monthKey)!;
   const current = parseBudgetMonth(currentKey)!;
   const range = { first: parseBudgetMonth(firstKey)!, last: parseBudgetMonth(lastKey)! };
   const prev = addMonths(month, -1);
   const next = addMonths(month, 1);
+  const labels = labelOverrides ?? englishLabels(current);
+  const monthNames = shortMonthNames(intlLocale);
 
   // 288 matches the panel's w-72.
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({ width: 288 });
@@ -53,7 +70,7 @@ export function MonthHeader({
 
   return (
     <div className="flex items-center gap-1">
-      <StepLink to={prev} range={range} label="Previous month" icon="chevron_left" />
+      <StepLink to={prev} range={range} label={labels.previousMonth} icon="chevron_left" />
       <button
         ref={triggerRef}
         type="button"
@@ -65,16 +82,16 @@ export function MonthHeader({
         aria-haspopup="dialog"
         className="flex items-center gap-1 rounded-sm px-2 py-1 text-h3 text-neutral-800 hover:bg-neutral-100"
       >
-        {monthLabel(month, "short")}
+        {monthLabel(month, "short", intlLocale)}
         <Icon name="arrow_drop_down" />
       </button>
-      <StepLink to={next} range={range} label="Next month" icon="chevron_right" />
+      <StepLink to={next} range={range} label={labels.nextMonth} icon="chevron_right" />
       {monthKey !== currentKey && (
         <Link
           href={hrefFor(current)}
           className="ms-2 whitespace-nowrap rounded-sm px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10"
         >
-          Back to {monthLabel(current, "short")}
+          {labels.backToCurrent}
         </Link>
       )}
 
@@ -84,7 +101,7 @@ export function MonthHeader({
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Choose a month"
+            aria-label={labels.chooseMonth}
             style={{ position: "fixed", top: position.top, left: position.left }}
             className="z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 shadow-lg"
           >
@@ -93,7 +110,7 @@ export function MonthHeader({
                 type="button"
                 onClick={() => setGridYear((y) => y - 1)}
                 disabled={gridYear <= range.first.getUTCFullYear()}
-                aria-label="Previous year"
+                aria-label={labels.previousYear}
                 className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100 disabled:opacity-40"
               >
                 <Icon name="chevron_left" />
@@ -103,14 +120,14 @@ export function MonthHeader({
                 type="button"
                 onClick={() => setGridYear((y) => y + 1)}
                 disabled={gridYear >= range.last.getUTCFullYear()}
-                aria-label="Next year"
+                aria-label={labels.nextYear}
                 className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100 disabled:opacity-40"
               >
                 <Icon name="chevron_right" />
               </button>
             </div>
             <div className="grid grid-cols-4 gap-1">
-              {MONTH_NAMES.map((name, i) => (
+              {monthNames.map((name, i) => (
                 <MonthCell
                   key={name}
                   month={new Date(Date.UTC(gridYear, i, 1))}
@@ -127,6 +144,17 @@ export function MonthHeader({
         )}
     </div>
   );
+}
+
+function englishLabels(current: Date): MonthHeaderLabels {
+  return {
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    chooseMonth: "Choose a month",
+    previousYear: "Previous year",
+    nextYear: "Next year",
+    backToCurrent: `Back to ${monthLabel(current, "short")}`,
+  };
 }
 
 function StepLink({

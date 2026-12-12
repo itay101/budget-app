@@ -115,7 +115,7 @@ function FlagOption({
       type="button"
       onClick={onChoose}
       aria-pressed={selected}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-neutral-100"
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-start hover:bg-neutral-100"
     >
       {color ? (
         <FlagSwatch color={color} />
@@ -202,7 +202,7 @@ function FlagPicker({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-neutral-600 hover:bg-neutral-100"
+          className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-neutral-600 hover:bg-neutral-100"
         >
           <Icon name="edit" className="text-base" />
           Edit names

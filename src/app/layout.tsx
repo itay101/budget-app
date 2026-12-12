@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
 import { MutationIndicator } from "@/components/MutationIndicator";
+import { localeDirection } from "@/lib/locale";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,13 +16,17 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // The request's Locale (src/i18n/request.ts) sets the page language and
+  // direction: Hebrew renders right to left (#199). Layouts use logical
+  // utilities (ms-/me-/ps-/pe-/start-/end-/text-start) so they mirror.
+  const locale = await getLocale();
   return (
-    <html lang="en">
+    <html lang={locale} dir={localeDirection(locale)}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -45,8 +52,10 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <MutationIndicator />
-        {children}
+        <NextIntlClientProvider>
+          <MutationIndicator />
+          {children}
+        </NextIntlClientProvider>
         <Analytics />
       </body>
     </html>

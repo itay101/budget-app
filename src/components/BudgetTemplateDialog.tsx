@@ -90,7 +90,7 @@ export function BudgetTemplateDialog({
                   aria-checked={isSelected}
                   onClick={() => setTemplateId(t.id)}
                   className={
-                    "rounded-md border p-2 text-left focus:outline-hidden focus:ring-1 focus:ring-brand-700 " +
+                    "rounded-md border p-2 text-start focus:outline-hidden focus:ring-1 focus:ring-brand-700 " +
                     (isSelected
                       ? "border-brand-700 bg-brand-700/10"
                       : "border-neutral-200 hover:bg-neutral-50")
@@ -109,13 +109,13 @@ export function BudgetTemplateDialog({
           <div
             role="region"
             aria-label={`${selected.name} categories`}
-            className="min-h-0 overflow-y-auto border-t border-neutral-200 bg-neutral-50 p-300 md:col-span-2 md:border-l md:border-t-0"
+            className="min-h-0 overflow-y-auto border-t border-neutral-200 bg-neutral-50 p-300 md:col-span-2 md:border-s md:border-t-0"
           >
             <h3 className="text-body font-semibold text-neutral-800">{selected.name}</h3>
             {selected.groups.map((group) => (
               <div key={group.name} className="mt-2">
                 <p className="text-small font-medium text-neutral-800">{group.name}</p>
-                <ul className="pl-2 text-small text-neutral-600">
+                <ul className="ps-2 text-small text-neutral-600">
                   {group.categories.map((category) => (
                     <li key={category}>{category}</li>
                   ))}
@@ -127,7 +127,7 @@ export function BudgetTemplateDialog({
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 px-300 py-200">
           {error && (
-            <p role="alert" className="mr-auto text-small text-danger">
+            <p role="alert" className="me-auto text-small text-danger">
               {error}
             </p>
           )}

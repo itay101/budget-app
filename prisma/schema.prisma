@@ -55,6 +55,7 @@ model Budget {
   auditEntries   AuditEntry[]
   flagNames      BudgetFlagName[]
   scheduledTransactions ScheduledTransaction[]
+  expectedIncomes ExpectedIncome[]
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
   defaultForUsers User[]        @relation("UserDefaultBudget")
@@ -199,6 +200,25 @@ model CategoryTarget {
 // A snoozed target for one Budget Month (ADR 0011). Kept apart from
 // CategoryTarget so snoozing doesn't start a new effective-from row; it
 // wakes up on its own the next month.
+// Expected Income (#184, ADR 0017): what the user expects to earn in a
+// Budget Month, compared with Cost to Be Me in the Month Summary. Stored as
+// effective-from-month rows like CategoryTarget (ADR 0011): month M uses
+// the latest row whose startMonth is on or before M, so editing it while
+// viewing M changes M onwards and earlier months keep their figure.
+model ExpectedIncome {
+  id         String   @id @default(cuid())
+  budgetId   String
+  budget     Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  // A Budget Month: the UTC first of the month.
+  startMonth DateTime
+  // Milliunits. Null clears it from startMonth on, like a NONE target.
+  amount     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([budgetId, startMonth])
+}
+
 model CategoryTargetSnooze {
   id         String   @id @default(cuid())
   categoryId String
@@ -405,6 +425,12 @@ model User {
   // the app never does today.
   defaultBudgetId String?
   defaultBudget   Budget?   @relation("UserDefaultBudget", fields: [defaultBudgetId], references: [id], onDelete: SetNull)
+  // The UI language this User picked (#199, ADR 0018): one of LOCALES in
+  // src/lib/locale.ts ("en", "he"). Null until they pick one, which means
+  // "follow the browser". A per-user preference like defaultBudgetId, so
+  // changing it writes no AuditEntry. The NEXT_LOCALE cookie is the fast
+  // copy each request reads; the sign-in callback restores it from here.
+  locale        String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -487,6 +513,7 @@ enum AuditEntityType {
   CATEGORY_TARGET
   CATEGORY_TARGET_SNOOZE
   SCHEDULED_TRANSACTION
+  EXPECTED_INCOME
 }
 
 // One polymorphic table per change (ADR 0002), rather than one table per

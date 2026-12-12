@@ -256,7 +256,7 @@ export function CollaboratorManager({
   }
 
   return (
-    <div className="ml-2 mt-1 space-y-1.5 rounded-sm border border-neutral-200 bg-neutral-100 p-2">
+    <div className="ms-2 mt-1 space-y-1.5 rounded-sm border border-neutral-200 bg-neutral-100 p-2">
       {actionError && (
         <p className="rounded-sm bg-danger/10 px-2 py-1 text-small text-danger">
           {actionError}

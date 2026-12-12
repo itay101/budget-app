@@ -53,6 +53,7 @@ import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters
 import { allAccountsTransactionWhere, splitScopeWhere } from "@/lib/transactionsView";
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
 import { monthSummaryFor, nextMonthCostToBeMe, type MonthSummary } from "@/lib/monthSummary";
+import { effectiveExpectedIncome } from "@/lib/expectedIncome";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -725,7 +726,19 @@ export async function getBudgetMonthRows(
       },
     },
   }),
-    prisma.budget.findUniqueOrThrow({ where: { id: budgetId }, select: { currency: true } }),
+    prisma.budget.findUniqueOrThrow({
+      where: { id: budgetId },
+      select: {
+        currency: true,
+        // Only the row in effect this month matters (ADR 0016).
+        expectedIncomes: {
+          where: { startMonth: { lte: month } },
+          orderBy: { startMonth: "desc" },
+          take: 1,
+          select: { startMonth: true, amount: true },
+        },
+      },
+    }),
   ]);
   const groups = [
     ...loadedGroups.filter((group) => group.systemKind !== "CREDIT_CARD_PAYMENTS"),
@@ -930,6 +943,7 @@ export async function getBudgetMonthRows(
       ),
       nextMonth,
     ),
+    expectedIncome: effectiveExpectedIncome(budget.expectedIncomes, month),
   });
 
   return {

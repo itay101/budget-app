@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { intlLocale } from "@/lib/locale";
 import {
   getBudgetMonthRange,
   getBudgetMonthRows,
@@ -42,6 +44,7 @@ import {
   setTarget,
   snoozeTarget,
   transferAvailable,
+  setExpectedIncome,
   unsnoozeTarget,
   autoAssign,
   undoAutoAssign,
@@ -81,6 +84,12 @@ export default async function BudgetPage({
   }
   const { month } = viewed;
   const monthKey = formatBudgetMonth(month);
+  const [t, tNav, locale] = await Promise.all([
+    getTranslations("monthHeader"),
+    getTranslations("nav"),
+    getLocale(),
+  ]);
+  const formatLocale = intlLocale(locale);
 
   const deleteInfo = getCategoryDeleteInfo(budget.id);
   const {
@@ -112,7 +121,7 @@ export default async function BudgetPage({
         total={readyToAssign.total}
         autoAssign={{ categories: autoAssignCategories, limit: autoAssignLimit, run: autoAssign, undo: undoAutoAssign }}
       >
-        <h1 className="text-h2 text-neutral-800 sm:text-h1">Budget</h1>
+        <h1 className="text-h2 text-neutral-800 sm:text-h1">{tNav("budget")}</h1>
 
         {/* Sticky month toolbar (#136): under the mobile top bar on phones,
             edge to edge there; at the top of the page from md up. The Ready
@@ -123,6 +132,15 @@ export default async function BudgetPage({
             current={formatBudgetMonth(current)}
             first={formatBudgetMonth(range.first)}
             last={formatBudgetMonth(range.last)}
+            intlLocale={formatLocale}
+            labels={{
+              previousMonth: t("previousMonth"),
+              nextMonth: t("nextMonth"),
+              chooseMonth: t("chooseMonth"),
+              previousYear: t("previousYear"),
+              nextYear: t("nextYear"),
+              backToCurrent: t("backTo", { month: monthLabel(current, "short", formatLocale) }),
+            }}
           />
           <div className="ms-auto">
             <ReadyToAssignPill
@@ -131,6 +149,7 @@ export default async function BudgetPage({
               month={monthKey}
               categoryOptions={categoryOptions}
               transferAvailable={transferAvailable}
+              setExpectedIncome={setExpectedIncome}
               monthName={monthLabel(month)}
               nextMonthName={monthLabel(addMonths(month, 1))}
               previousMonthName={monthLabel(addMonths(month, -1))}
@@ -160,9 +179,9 @@ export default async function BudgetPage({
                 <AddCategoryGroupPopover createCategoryGroup={createCategoryGroup} />
               </div>
               <div className="hidden lg:block">Target · {monthLabel(month, "short")}</div>
-              <div className="hidden text-right sm:block">Budgeted</div>
-              <div className="hidden text-right sm:block">Activity</div>
-              <div className="hidden text-right sm:block">Available</div>
+              <div className="hidden text-end sm:block">Budgeted</div>
+              <div className="hidden text-end sm:block">Activity</div>
+              <div className="hidden text-end sm:block">Available</div>
             </div>
 
             <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />

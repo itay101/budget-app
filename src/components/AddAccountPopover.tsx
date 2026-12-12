@@ -23,7 +23,7 @@ export function AddAccountPopover({
   return (
     <AddFormPopover
       triggerLabel="Add account"
-      triggerClassName="mt-1 flex w-full items-center gap-0.5 rounded-sm px-3 py-1.5 text-left text-small font-medium text-brand-700 hover:bg-brand-700/10"
+      triggerClassName="mt-1 flex w-full items-center gap-0.5 rounded-sm px-3 py-1.5 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
       title="Add account"
       submitLabel="Add account"
       onSubmit={createAccount}
