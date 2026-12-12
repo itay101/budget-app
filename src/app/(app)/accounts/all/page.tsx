@@ -13,6 +13,7 @@ import {
   reconcileTransaction,
   unreconcileTransaction,
 } from "../actions";
+import { saveSplitTransaction } from "@/app/(app)/accounts/splitActions";
 import { loadScheduledView } from "@/lib/scheduledView";
 import { ScheduledTransactionsSection } from "@/components/ScheduledTransactionsSection";
 import { enterDueScheduledTransactions } from "../scheduledEntry";
@@ -102,6 +103,7 @@ export default async function AllAccountsPage({
           payeeLastCategory={payeeLastCategory}
           transferAccounts={transferAccounts}
           updateTransaction={updateTransaction}
+            saveSplitTransaction={saveSplitTransaction}
           deleteTransaction={deleteTransaction}
           deleteTransactions={deleteTransactions}
           reconcileTransaction={reconcileTransaction}

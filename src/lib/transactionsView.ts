@@ -4,15 +4,46 @@ import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { transferPayeeName } from "@/lib/transfers";
 import {
   transactionFiltersWhere,
+  UNCATEGORIZED,
   type TransactionFilters,
 } from "@/lib/transactionFilters";
 import type { TransactionInput } from "@/components/TransactionsTable";
 
 const transferInclude = {
   transferTransaction: {
-    select: { account: { select: { name: true } } },
+    // parentTransactionId: the twin is a split line (ADR 0016), so this row
+    // is managed from that split.
+    select: { parentTransactionId: true, account: { select: { name: true } } },
   },
 } as const;
+
+/** #244 / ADR 0016: a split's lines, and for a line row its parent's payee
+ * and flag (lines have neither of their own). */
+const splitInclude = {
+  splitLines: {
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      categoryId: true,
+      memo: true,
+      amount: true,
+      transferTransaction: { select: { account: { select: { id: true, name: true } } } },
+    },
+  },
+  parentTransaction: { select: { payee: { select: { name: true } }, flag: true } },
+} as const;
+
+/**
+ * Which rows of a split the list shows (ADR 0016). Normally only
+ * top-level rows, so a split is one row. Under a category filter, the
+ * matching lines are listed as their own rows instead, so the list adds
+ * up to that category's Activity, and a split parent (no category of its
+ * own) never shows as Uncategorized.
+ */
+export function splitScopeWhere(filters: TransactionFilters): Prisma.TransactionWhereInput {
+  if (!filters.category) return { parentTransactionId: null };
+  return filters.category === UNCATEGORIZED ? { splitLines: { none: {} } } : {};
+}
 
 /**
  * The query seam shared by accounts/[id]/page.tsx and accounts/all/page.tsx
@@ -35,7 +66,7 @@ export async function loadTransactionsView({
   accountId?: string;
   filters: TransactionFilters;
 }): Promise<{ transactions: TransactionInput[]; totalCount: number }> {
-  const filterWhere = transactionFiltersWhere(filters);
+  const filterWhere = { ...transactionFiltersWhere(filters), ...splitScopeWhere(filters) };
 
   if (accountId) {
     const baseWhere: Prisma.TransactionWhereInput = { accountId };
@@ -43,9 +74,9 @@ export async function loadTransactionsView({
       prisma.transaction.findMany({
         where: { ...baseWhere, ...filterWhere },
         orderBy: { date: "desc" },
-        include: { payee: true, category: true, ...transferInclude },
+        include: { payee: true, category: true, ...transferInclude, ...splitInclude },
       }),
-      prisma.transaction.count({ where: baseWhere }),
+      prisma.transaction.count({ where: { ...baseWhere, parentTransactionId: null } }),
     ]);
     return { transactions: rows.map(toTransactionInput), totalCount };
   }
@@ -66,12 +97,21 @@ export async function loadTransactionsView({
         category: true,
         account: { select: { name: true, onBudget: true } },
         ...transferInclude,
+        ...splitInclude,
       },
     }),
-    prisma.transaction.count({ where: baseWhere }),
+    prisma.transaction.count({ where: { ...baseWhere, parentTransactionId: null } }),
   ]);
   return { transactions: rows.map(toTransactionInput), totalCount };
 }
+
+type SplitLineRow = {
+  id: string;
+  categoryId: string | null;
+  memo: string | null;
+  amount: number;
+  transferTransaction: { account: { id: string; name: string } } | null;
+};
 
 function toTransactionInput(t: {
   id: string;
@@ -82,9 +122,12 @@ function toTransactionInput(t: {
   amount: number;
   cleared: TransactionInput["cleared"];
   transferTransactionId: string | null;
-  transferTransaction: { account: { name: string } } | null;
+  transferTransaction: { parentTransactionId?: string | null; account: { name: string } } | null;
   account?: { name: string; onBudget?: boolean };
   flag?: TransactionInput["flag"];
+  parentTransactionId?: string | null;
+  parentTransaction?: { payee: { name: string } | null; flag: TransactionInput["flag"] } | null;
+  splitLines?: SplitLineRow[];
 }): TransactionInput {
   const transferOther =
     t.transferTransaction?.account.name ?? null;
@@ -92,9 +135,10 @@ function toTransactionInput(t: {
     id: t.id,
     date: t.date,
     // ADR 0007: payeeId is null on Transfers; the UI label comes from the link.
+    // A split line has no payee; it shows its parent's (ADR 0016).
     payee: transferOther
       ? { name: transferPayeeName(transferOther) }
-      : t.payee,
+      : (t.parentTransaction?.payee ?? t.payee),
     categoryId: t.categoryId,
     memo: t.memo,
     amount: t.amount,
@@ -103,7 +147,32 @@ function toTransactionInput(t: {
     transferOtherAccountName: transferOther,
     account: t.account,
     // #245: each row carries its own flag (a Transfer's twin has its own).
-    flag: t.flag,
+    flag: t.parentTransaction ? t.parentTransaction.flag : t.flag,
+    ...splitFields(t),
+  };
+}
+
+/** The split-related fields of a row (#244 / ADR 0016), present only when
+ * the row is a split, a line of one, or a split Transfer's counterpart. */
+function splitFields(t: {
+  transferTransaction: { parentTransactionId?: string | null; account: { name: string } } | null;
+  parentTransactionId?: string | null;
+  splitLines?: SplitLineRow[];
+}): Pick<TransactionInput, "splitLines" | "splitParentId" | "splitCounterpartAccountName"> {
+  if (t.parentTransactionId) return { splitParentId: t.parentTransactionId };
+  if (t.transferTransaction?.parentTransactionId) {
+    return { splitCounterpartAccountName: t.transferTransaction.account.name };
+  }
+  if (!t.splitLines?.length) return {};
+  return {
+    splitLines: t.splitLines.map((line) => ({
+      id: line.id,
+      categoryId: line.categoryId,
+      memo: line.memo,
+      amount: line.amount,
+      transferAccountId: line.transferTransaction?.account.id ?? null,
+      transferAccountName: line.transferTransaction?.account.name ?? null,
+    })),
   };
 }
 
