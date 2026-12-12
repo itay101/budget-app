@@ -493,5 +493,230 @@
     "throughDate": "Through {date}",
     "clear": "Clear",
     "done": "Done"
+  },
+  "budgetSwitcher": {
+    "yourBudgets": "Your budgets",
+    "sharedWithYou": "Shared with you",
+    "newBudget": "New budget",
+    "allCurrenciesTaken": "Every supported currency already has a budget.",
+    "currency": "Currency",
+    "chooseTemplate": "Choose template",
+    "deletePrompt": "Type <strong>{name}</strong> to delete it. Its accounts will be closed; nothing is removed from the database yet.",
+    "deleteConfirmLabel": "Type \"{name}\" to confirm deletion",
+    "delete": "Delete",
+    "deleteBudget": "Delete budget",
+    "isDefault": "{name} is your default budget. Click to clear it.",
+    "setDefault": "Set {name} as your default budget",
+    "collaboratorCount": "{count, plural, one {# collaborator} other {# collaborators}}",
+    "pendingCount": "{count} pending",
+    "manageCollaborators": "Manage collaborators",
+    "leave": "Leave"
+  },
+  "collaborators": {
+    "pending": "pending",
+    "resendInvite": "Resend invite",
+    "cancelInvite": "Cancel invite",
+    "transferPrompt": "Make <strong>{email}</strong> the owner? They'll be able to manage collaborators and delete this budget — you'll keep your own access as a collaborator.",
+    "makeOwner": "Make owner",
+    "transferOwnership": "Transfer ownership",
+    "removeCollaborator": "Remove collaborator",
+    "none": "No collaborators yet.",
+    "invitePlaceholder": "Invite by email…",
+    "inviteLabel": "Invite by email",
+    "invite": "Invite"
+  },
+  "templateDialog": {
+    "title": "How should “{name}” start?",
+    "templates": "Templates",
+    "categoriesOf": "{name} categories",
+    "size": "{groups, plural, one {# group} other {# groups}} · {categories, plural, one {# category} other {# categories}}",
+    "startBlank": "Start Blank",
+    "creating": "Creating…",
+    "pick": "Pick {name}"
+  },
+  "templates": {
+    "blank": {
+      "name": "Blank",
+      "description": "No categories — start from scratch."
+    },
+    "household": {
+      "name": "Household (Hebrew)",
+      "description": "The household-budget categories every budget started with before templates."
+    },
+    "beginner": {
+      "name": "Beginner",
+      "description": "A comprehensive starting point: monthly bills, fun money, debt, kids, non-monthly costs, savings and a wish list."
+    },
+    "minimalist": {
+      "name": "Minimalist",
+      "description": "Six broad categories and nothing else."
+    },
+    "adhd": {
+      "name": "ADHD",
+      "description": "Bills and goals, plus room for impulse buys, forgotten expenses and hyperfixations."
+    },
+    "back-to-school": {
+      "name": "Back to School",
+      "description": "Supplies, clothes, fees and the rest of the K-12 list."
+    },
+    "buying-a-home": {
+      "name": "Buying a Home",
+      "description": "Down payment, closing costs, inspections, moving and reserves."
+    },
+    "college": {
+      "name": "College",
+      "description": "Day-to-day life, living essentials, school costs and fun for students."
+    },
+    "debt-payoff": {
+      "name": "Debt Payoff",
+      "description": "Monthly and non-monthly expenses around a focus debt."
+    },
+    "detailed-starter": {
+      "name": "Detailed Starter",
+      "description": "A detailed setup: a month ahead, bills, a debt snowball, living costs, irregular expenses and savings."
+    },
+    "disaster-prep": {
+      "name": "Disaster Prep",
+      "description": "Preparing for severe weather, evacuating, and recovering afterwards."
+    },
+    "divorce": {
+      "name": "Divorce",
+      "description": "Legal and practical costs of a separation, plus self-kindness."
+    },
+    "emergency-fund": {
+      "name": "Emergency Fund",
+      "description": "An emergency fund split by the kinds of emergencies it covers."
+    },
+    "family": {
+      "name": "Family",
+      "description": "Childcare, school, activities, birthdays and family fun."
+    },
+    "food": {
+      "name": "Food",
+      "description": "Groceries, eating out, coffee and treats."
+    },
+    "happiness": {
+      "name": "Happiness",
+      "description": "Intentional spending on the things that make you happy."
+    },
+    "holiday": {
+      "name": "Holiday",
+      "description": "Gifts, decorations, parties, travel and the sneaky holiday extras."
+    },
+    "home-project": {
+      "name": "Home Project",
+      "description": "Labor, materials, appliances, fixtures and decor for a renovation."
+    },
+    "house-projects-queue": {
+      "name": "House Projects Queue",
+      "description": "A prioritised queue of projects for a newly bought house."
+    },
+    "job-layoff": {
+      "name": "Job Layoff",
+      "description": "Protect the essentials, fund the job search, and rebuild."
+    },
+    "kid": {
+      "name": "Kid",
+      "description": "A simple spend / save / give setup for teaching kids about money."
+    },
+    "kitchen-remodel": {
+      "name": "Kitchen Remodel",
+      "description": "Appliances, surfaces, labor and surprises for a kitchen remodel."
+    },
+    "moving": {
+      "name": "Moving",
+      "description": "Deposits, supplies, movers, travel and settling in."
+    },
+    "navigating-loss": {
+      "name": "Navigating Loss",
+      "description": "Practical expenses after the death of a loved one."
+    },
+    "new-baby": {
+      "name": "New Baby",
+      "description": "From medical costs and baby gear to the first few months."
+    },
+    "new-car": {
+      "name": "New Car",
+      "description": "The true cost of a new car: purchase, insurance, registration and upkeep."
+    },
+    "new-puppy": {
+      "name": "New Puppy",
+      "description": "Getting a puppy home, then the ongoing costs."
+    },
+    "new-years-resolutions": {
+      "name": "New Year's Resolutions",
+      "description": "Fund this year's goals: dreams, relationships, money, wellness and career."
+    },
+    "non-monthly-expenses": {
+      "name": "Non-Monthly Expenses",
+      "description": "Sinking funds for bills and expenses that don't come every month."
+    },
+    "party-planning": {
+      "name": "Party Planning",
+      "description": "Venue, invitations, decorations, food and drinks for a party."
+    },
+    "recently-graduated": {
+      "name": "Recently Graduated",
+      "description": "Monthly and non-monthly costs for a recent graduate, with a six-month buffer."
+    },
+    "retirement": {
+      "name": "Retirement",
+      "description": "Needs, wants, wishes and a contingency fund for spending retirement well."
+    },
+    "small-business": {
+      "name": "Small Business",
+      "description": "Cost of the work, paying yourself, running the business, and taxes."
+    },
+    "teaching": {
+      "name": "Teaching Budget",
+      "description": "A simple monthly / non-monthly / goals setup for teaching groups about money."
+    },
+    "teen": {
+      "name": "Teen",
+      "description": "Expenses, a wish list and long-term savings for a teenager."
+    },
+    "theme-park-trip": {
+      "name": "Theme Park Trip",
+      "description": "Lodging, flights, tickets and park expenses for a theme park vacation."
+    },
+    "travel": {
+      "name": "Travel",
+      "description": "Flights, lodging, meals and activities for a trip."
+    },
+    "values-based": {
+      "name": "Values-Based",
+      "description": "Categories grouped by what you value: joy, relationships, home, health, giving and more."
+    },
+    "variable-income": {
+      "name": "Variable Income",
+      "description": "Personal and business expenses for an irregular income."
+    },
+    "wedding": {
+      "name": "Wedding",
+      "description": "Ceremony, guests, wardrobe, vendors and surviving wedding week."
+    },
+    "wish-farm": {
+      "name": "Wish Farm",
+      "description": "Save intentionally for the things you want."
+    }
+  },
+  "currencies": {
+    "USD": "US Dollar",
+    "EUR": "Euro",
+    "GBP": "British Pound",
+    "JPY": "Japanese Yen",
+    "CAD": "Canadian Dollar",
+    "AUD": "Australian Dollar",
+    "CHF": "Swiss Franc",
+    "CNY": "Chinese Yuan",
+    "INR": "Indian Rupee",
+    "ILS": "Israeli New Shekel",
+    "MXN": "Mexican Peso",
+    "BRL": "Brazilian Real",
+    "SEK": "Swedish Krona",
+    "NOK": "Norwegian Krone",
+    "NZD": "New Zealand Dollar",
+    "SGD": "Singapore Dollar",
+    "ZAR": "South African Rand"
   }
 }
