@@ -13,7 +13,24 @@
     "allAccounts": "כל החשבונות",
     "noAccounts": "אין עדיין חשבונות",
     "closed": "סגורים",
-    "signOut": "התנתקות"
+    "signOut": "התנתקות",
+    "renameBudget": "שינוי שם התקציב",
+    "budgetName": "שם התקציב",
+    "addAccount": "הוספת חשבון",
+    "accountType": "סוג",
+    "startingBalance": "יתרת פתיחה",
+    "deleteAccount": "מחיקת המשתמש שלי",
+    "deletingAccount": "מוחק…",
+    "deleteAccountWarning": "הפעולה מוחקת לצמיתות את פרטי ההתחברות שלך, ולא תהיה לך אפשרות להתחבר שוב. כדי לאשר, יש להקליד <strong>{email}</strong>.",
+    "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש"
+  },
+  "accountTypes": {
+    "CHECKING": "עו״ש",
+    "SAVINGS": "חיסכון",
+    "CREDIT_CARD": "כרטיס אשראי",
+    "CASH": "מזומן",
+    "LINE_OF_CREDIT": "מסגרת אשראי",
+    "OTHER": "אחר"
   },
   "language": {
     "label": "שפה"

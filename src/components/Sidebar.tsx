@@ -89,7 +89,9 @@ export async function Sidebar() {
               className="flex items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-small font-medium hover:bg-neutral-100"
             >
               <span className="text-neutral-800">{t("sidebar.allAccounts")}</span>
+              {/* dir="ltr" keeps a negative balance's minus before the number in Hebrew. */}
               <span
+                dir="ltr"
                 className={
                   "shrink-0 " +
                   (total < 0 ? "text-danger" : "text-success")
@@ -109,6 +111,7 @@ export async function Sidebar() {
                   {account.name}
                 </span>
                 <span
+                  dir="ltr"
                   className={
                     "shrink-0 font-medium " +
                     (account.balance < 0 ? "text-danger" : "text-success")
@@ -145,7 +148,7 @@ export async function Sidebar() {
                     <span className="truncate text-neutral-800">
                       {account.name}
                     </span>
-                    <span className="shrink-0 font-medium text-neutral-600">
+                    <span dir="ltr" className="shrink-0 font-medium text-neutral-600">
                       {formatMilliunits(account.balance, budget.currency)}
                     </span>
                   </Link>

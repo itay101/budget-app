@@ -1,6 +1,7 @@
 import en from "@/i18n/messages/en.json";
 import he from "@/i18n/messages/he.json";
 import { testTranslator } from "@/i18n/testTranslator";
+import { ACCOUNT_TYPES } from "@/lib/accountTypes";
 
 type Messages = { [key: string]: string | Messages };
 
@@ -60,5 +61,13 @@ describe("budget messages", () => {
     expect(t("uncategorized.nudge", { count: 0 })).toBe("0 need a category");
     expect(t("uncategorized.nudge", { count: 1 })).toBe("1 needs a category");
     expect(t("uncategorized.nudge", { count: 2 })).toBe("2 need a category");
+  });
+});
+
+describe("account type messages", () => {
+  // AddAccountPopover labels each option as accountTypes.<value>, so a new
+  // account type needs a name here or the picker shows a raw key.
+  it("names every account type", () => {
+    expect(Object.keys(en.accountTypes).sort()).toEqual([...ACCOUNT_TYPES].sort());
   });
 });
