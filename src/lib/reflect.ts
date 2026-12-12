@@ -4,6 +4,7 @@ import { addMonths } from "@/lib/budgetMonth";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { REFLECT_UNCATEGORIZED, monthsInRange, type ReflectFilters } from "@/lib/reflectFilters";
 import { buildSpendingReport, type SpendingReport } from "@/lib/spendingReport";
+import { buildIncomeExpenseReport, type IncomeExpenseReport } from "@/lib/incomeExpenseReport";
 
 /**
  * Read-only loaders for the Reflect reports (#246). Nothing here writes;
@@ -48,6 +49,11 @@ export async function getReflectOptions(budgetId: string): Promise<ReflectOption
 /** A regular category: not a system category and not a Payment Category. */
 const REGULAR_CATEGORY = { systemKind: null, paymentForAccountId: null } satisfies Prisma.CategoryWhereInput;
 
+/** Not a Starting Balance: an account's opening money is neither earned nor spent. */
+const NOT_STARTING_BALANCE = {
+  OR: [{ payeeId: null }, { payee: { name: { not: STARTING_BALANCE_PAYEE } } }],
+} satisfies Prisma.TransactionWhereInput;
+
 /**
  * An Uncategorized row that is spending: money out only, because an
  * uncategorized inflow is almost always income that hasn't been assigned to
@@ -63,8 +69,20 @@ const UNCATEGORIZED_SPENDING = {
   amount: { lt: 0 },
   transferTransactionId: null,
   splitLines: { none: {} },
-  OR: [{ payeeId: null }, { payee: { name: { not: STARTING_BALANCE_PAYEE } } }],
+  ...NOT_STARTING_BALANCE,
 } satisfies Prisma.TransactionWhereInput;
+
+/** On-budget accounts (or the picked ones) and the filters' month range. */
+function accountAndRange(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
+  return {
+    account: {
+      budgetId,
+      onBudget: true,
+      ...(filters.accountIds.length > 0 ? { id: { in: filters.accountIds } } : {}),
+    },
+    date: { gte: filters.from, lt: addMonths(filters.to, 1) },
+  };
+}
 
 /**
  * The `where` for Spending (#246): on-budget transactions in the month
@@ -87,15 +105,7 @@ export function spendingWhere(budgetId: string, filters: ReflectFilters): Prisma
   }
   if (everyCategory || picked.has(REFLECT_UNCATEGORIZED)) kinds.push(UNCATEGORIZED_SPENDING);
 
-  return {
-    account: {
-      budgetId,
-      onBudget: true,
-      ...(filters.accountIds.length > 0 ? { id: { in: filters.accountIds } } : {}),
-    },
-    date: { gte: filters.from, lt: addMonths(filters.to, 1) },
-    OR: kinds,
-  };
+  return { ...accountAndRange(budgetId, filters), OR: kinds };
 }
 
 export async function loadSpendingReport(budgetId: string, filters: ReflectFilters): Promise<SpendingReport> {
@@ -118,5 +128,59 @@ export async function loadSpendingReport(budgetId: string, filters: ReflectFilte
       groupName: c.categoryGroup.name,
     })),
     months: monthsInRange(filters.from, filters.to),
+  });
+}
+
+/**
+ * The `where` for Income (#246): on-budget money in, in the month range.
+ * That's anything assigned to Inflow: Ready to Assign (ADR 0008), which
+ * includes an off-budget account's Transfer in (ADR 0007), plus
+ * uncategorized money in that isn't a Transfer or a split's parent
+ * (ADR 0016): the same imported salary that Spending leaves out. Starting
+ * Balances are left out. Income follows the account filter but not the
+ * category filter, which picks spending categories.
+ */
+export function incomeWhere(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
+  return {
+    ...accountAndRange(budgetId, filters),
+    AND: [
+      {
+        OR: [
+          { category: { systemKind: "READY_TO_ASSIGN" } },
+          { categoryId: null, amount: { gt: 0 }, transferTransactionId: null, splitLines: { none: {} } },
+        ],
+      },
+      NOT_STARTING_BALANCE,
+    ],
+  };
+}
+
+export async function loadIncomeExpenseReport(budgetId: string, filters: ReflectFilters): Promise<IncomeExpenseReport> {
+  const [incomeRows, expenses] = await Promise.all([
+    prisma.transaction.findMany({
+      where: incomeWhere(budgetId, filters),
+      select: {
+        date: true,
+        amount: true,
+        payee: { select: { name: true } },
+        // A split line has no payee of its own; it's paid by its parent's (ADR 0016).
+        parentTransaction: { select: { payee: { select: { name: true } } } },
+        // An off-budget to on-budget Transfer has no payee (ADR 0007); name
+        // it by the account the money came from.
+        transferTransaction: { select: { account: { select: { name: true } } } },
+      },
+    }),
+    loadSpendingReport(budgetId, filters),
+  ]);
+  return buildIncomeExpenseReport({
+    incomeRows: incomeRows.map((row) => ({
+      payeeName:
+        row.payee?.name ??
+        row.parentTransaction?.payee?.name ??
+        (row.transferTransaction ? `Transfer from ${row.transferTransaction.account.name}` : null),
+      date: row.date,
+      amount: row.amount,
+    })),
+    expenses,
   });
 }
