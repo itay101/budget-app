@@ -146,7 +146,7 @@
       "outOf": "מתוך <bdi>{category}</bdi>",
       "into": "אל <bdi>{category}</bdi>",
       "amount": "סכום",
-      "to": "יעד",
+      "to": "לקטגוריה",
       "from": "מקור",
       "readyToAssignOption": "מוכן להקצאה: {amount}",
       "moving": "מעביר…",
