@@ -33,5 +33,272 @@
     "previousYear": "השנה הקודמת",
     "nextYear": "השנה הבאה",
     "backTo": "חזרה ל{month}"
+  },
+  "common": {
+    "save": "שמירה",
+    "cancel": "ביטול",
+    "close": "סגירה",
+    "dismiss": "סגירה",
+    "add": "הוספה",
+    "adding": "מוסיף…",
+    "name": "שם"
+  },
+  "budget": {
+    "readyToAssign": {
+      "states": {
+        "positive": {
+          "label": "מוכן להקצאה",
+          "hint": "תנו לכסף תפקיד לפני שמוציאים אותו"
+        },
+        "zero": {
+          "label": "כל הכסף הוקצה",
+          "hint": "לכל שקל מההכנסה יש תפקיד"
+        },
+        "negative": {
+          "label": "הקצית יותר ממה שיש לך",
+          "hint": "כדי לתקן, העבירו כסף בחזרה אל ״מוכן להקצאה״"
+        }
+      },
+      "breakdown": "פירוט",
+      "leftOver": "יתרה מ{month}",
+      "inflow": "הכנסה: מוכן להקצאה ב{month}",
+      "cashOverspending": "חריגה במזומן ב{month}",
+      "assigned": "הוקצה ב{month}",
+      "assignedFuture": "הוקצה לחודשים הבאים",
+      "total": "מוכן להקצאה",
+      "pillWarningLabel": "{label}: {amount}. החודש הבא יתחיל במינוס",
+      "nextMonthNegative": "החודש הבא יתחיל במינוס"
+    },
+    "monthSummary": {
+      "title": "סיכום החודש",
+      "carriedOver": "הועבר מהחודש הקודם",
+      "assigned": "הוקצה",
+      "activity": "פעילות",
+      "available": "זמין",
+      "cashOverspending": "חריגה במזומן",
+      "creditOverspending": "חריגה באשראי",
+      "underfunded": "חסר מימון",
+      "costToBeMe": "העלות החודשית שלי",
+      "nextMonthCostToBeMe": "העלות החודשית שלי בחודש הבא"
+    },
+    "expectedIncome": {
+      "label": "הכנסה צפויה",
+      "saveError": "לא הצלחנו לשמור את ההכנסה הצפויה. נסו שוב.",
+      "set": "הגדרה<sr> של הכנסה צפויה</sr>",
+      "edit": "<sr>עריכת הכנסה צפויה, </sr><ltr>{amount}</ltr>",
+      "surplus": "עודף",
+      "shortfall": "חוסר"
+    },
+    "assignMoney": {
+      "title": "הקצאת כסף",
+      "amount": "סכום",
+      "to": "לקטגוריה",
+      "afterAssigning": "אחרי ההקצאה",
+      "readyAfter": "מוכן להקצאה אחרי",
+      "categoryAfter": "<bdi>{category}</bdi> אחרי",
+      "overAssigned": "זו הקצאה של יותר ממה שיש לך. אפשר לבצע אותה בכל זאת.",
+      "assigning": "מקצה…",
+      "assign": "הקצאה"
+    },
+    "nextMonthWarning": {
+      "ariaLabel": "אזהרה על ״מוכן להקצאה״ בחודש הבא",
+      "title": "{nextMonth} יתחיל ב-<ltr>{amount}</ltr>",
+      "body": "חריגה במזומן של <ltr>{amount}</ltr> ב{month} תרד מ״מוכן להקצאה״ של {nextMonth}. העבירו כסף מקטגוריות אחרות כדי לכסות אותה.",
+      "uncategorized": "ללא קטגוריה",
+      "more": "ועוד {count}"
+    },
+    "autoAssign": {
+      "title": "הקצאה אוטומטית",
+      "groupLabel": "הקצאה אוטומטית ל{group}",
+      "previewLabel": "תצוגה מקדימה של הקצאה אוטומטית: {option}",
+      "previewTitle": "הקצאה אוטומטית: {option}",
+      "options": {
+        "underfunded": "חסר מימון",
+        "assigned-last-month": "הוקצה בחודש שעבר",
+        "spent-last-month": "הוצא בחודש שעבר",
+        "average-assigned": "ממוצע הקצאה",
+        "average-spent": "ממוצע הוצאה",
+        "reduce-overfunding": "הפחתת מימון עודף",
+        "reset-available": "איפוס הזמין",
+        "reset-assigned": "איפוס ההקצאה"
+      },
+      "noMoney": "אין כסף להקצאה",
+      "nothingToChange": "אין מה לשנות",
+      "failed": "ההקצאה האוטומטית נכשלה",
+      "hidden": "(מוסתרת)",
+      "partlyFunded": "ממומנת חלקית",
+      "total": "סה״כ",
+      "assigning": "מקצה…",
+      "confirm": "אישור",
+      "undo": "ביטול הפעולה",
+      "undoFailed": "ביטול הפעולה נכשל: {reason}",
+      "tryAgain": "נסו שוב",
+      "undone": "{undone, plural, one {שינוי אחד בוטל} other {# שינויים בוטלו}}",
+      "undoneWithSkipped": "{undone, plural, one {שינוי אחד בוטל} other {# שינויים בוטלו}}; {skipped} השתנו מאז ונשארו כמו שהם",
+      "assignedTo": "{amount} הוקצו ל{count, plural, one {קטגוריה אחת} other {# קטגוריות}}",
+      "freedFrom": "{amount} שוחררו מ{count, plural, one {קטגוריה אחת} other {# קטגוריות}}",
+      "withSkipped": "{done} ({skipped} השתנו מאז התצוגה המקדימה ודולגו)"
+    },
+    "moveMoney": {
+      "title": "העברת כסף",
+      "dialogLabel": "העברת כסף עבור {category}",
+      "direction": "כיוון",
+      "outOf": "מתוך <bdi>{category}</bdi>",
+      "into": "אל <bdi>{category}</bdi>",
+      "amount": "סכום",
+      "to": "יעד",
+      "from": "מקור",
+      "readyToAssignOption": "מוכן להקצאה: {amount}",
+      "moving": "מעביר…",
+      "move": "העברה"
+    },
+    "table": {
+      "showTransactions": "הצגת העסקאות של החודש",
+      "budgeted": "תקציב",
+      "activity": "פעילות",
+      "available": "זמין",
+      "category": "קטגוריה",
+      "targetColumn": "יעד · {month}",
+      "noGroups": "אין עדיין קבוצות קטגוריות. כדי להתחיל, אפשר ללחוץ על ”הוספה“ למעלה.",
+      "noMatches": "אין קטגוריות שמתאימות לסינון הזה ב{month}."
+    },
+    "group": {
+      "deleteConfirm": "למחוק את קבוצת הקטגוריות \"{group}\"? אי אפשר לבטל את הפעולה.",
+      "nameLabel": "שם קבוצת הקטגוריות",
+      "needed": "חסרים {amount}",
+      "locked": "קטגוריות תשלום נקבעות לפי החשבונות שלהן",
+      "rename": "שינוי שם הקבוצה",
+      "delete": "מחיקת קבוצה ריקה"
+    },
+    "category": {
+      "drag": "גררו כדי לשנות סדר או להעביר לקבוצה אחרת",
+      "hidden": "קטגוריה מוסתרת",
+      "edit": "שינוי שם או הסתרה של הקטגוריה",
+      "hide": "הסתרת הקטגוריה",
+      "unhide": "ביטול הסתרת הקטגוריה",
+      "nameLabel": "שם הקטגוריה",
+      "rename": "שינוי שם הקטגוריה"
+    },
+    "addGroup": {
+      "title": "הוספת קבוצת קטגוריות"
+    },
+    "addCategory": {
+      "title": "הוספת קטגוריה"
+    },
+    "underfunded": {
+      "allFunded": "כל היעדים ממומנים החודש.",
+      "needed": "עוד חסרים <strong>{amount}</strong> ב{count, plural, one {קטגוריה אחת} other {־# קטגוריות}}",
+      "overspending": "<strong>{amount}</strong> של חריגה לכיסוי",
+      "plusOverspending": ", ועוד <strong>{amount}</strong> של חריגה לכיסוי",
+      "end": ".",
+      "hiddenIncluded": "כולל {count} מוסתרות.",
+      "snoozedNotCounted": "{count} מושהות לא נספרו.",
+      "showAll": "הצגת הכול",
+      "showOnlyThese": "הצגת אלה בלבד"
+    },
+    "quickFilters": {
+      "label": "סינון מהיר",
+      "all": "הכול",
+      "snoozed": "מושהות",
+      "underfunded": "חסר מימון",
+      "overfunded": "מימון עודף",
+      "available": "יש כסף זמין"
+    },
+    "deleteCategory": {
+      "title": "מחיקת הקטגוריה",
+      "heading": "למחוק את ”<bdi>{category}</bdi>“?",
+      "moveTo": "להעביר {count, plural, one {עסקה אחת} other {# עסקאות}} והקצאות אל…",
+      "choose": "בחירת קטגוריה",
+      "empty": "אין בה עסקאות או הקצאות.",
+      "returns": "{amount} מ{months, plural, one {חודש אחד} other {־# חודשים}} חוזרים אל ״מוכן להקצאה״.",
+      "cantUndo": "אי אפשר לבטל את הפעולה. היעד של הקטגוריה יימחק."
+    },
+    "hidden": {
+      "heading": "מוסתרות ({count})",
+      "explainer": "קטגוריות מוסתרות שומרות על המקום שלהן בקבוצה. ביטול ההסתרה מחזיר אותן"
+    },
+    "uncategorized": {
+      "name": "ללא קטגוריה",
+      "nudge": "{count, plural, =1 {עסקה אחת צריכה קטגוריה} other {# עסקאות צריכות קטגוריה}}",
+      "budgetedTooltip": "במקום לתקצב כאן, כדאי לשייך את העסקאות לקטגוריה"
+    },
+    "target": {
+      "overspentBar": "חריגה {excess}",
+      "creditOverspentBar": "חריגה באשראי {excess}",
+      "describe": {
+        "none": "אין יעד",
+        "balance": "יתרה של {amount}",
+        "balanceBy": "יתרה של {amount} עד {month}",
+        "weekly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל {weekday}",
+        "yearly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה, עד {due}",
+        "yearlyNoDate": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה",
+        "monthly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש",
+        "monthlyBy": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש, עד ה־{day} בחודש"
+      },
+      "due": {
+        "byMonth": "עד {month}",
+        "noDate": "ללא תאריך",
+        "weekly": "בכל {weekday}",
+        "yearly": "עד {date}",
+        "byDay": "עד ה־{day} בחודש",
+        "thisMonth": "החודש"
+      },
+      "history": {
+        "range": "{from} – {to}",
+        "onwards": "מ{from} והלאה"
+      },
+      "haveOf": "{have} מתוך {of}",
+      "add": "הוספת יעד",
+      "editLabel": "עריכת היעד: {status}",
+      "more": "עוד {amount}",
+      "status": {
+        "funded": "ממומן",
+        "overfunded": "מימון עודף",
+        "on_track": "בדרך ליעד",
+        "underfunded": "חסר מימון",
+        "overspent": "חריגה",
+        "credit_overspent": "חריגה באשראי",
+        "snoozed": "מושהה",
+        "none": "אין יעד"
+      }
+    },
+    "targetEditor": {
+      "formLabel": "יעד",
+      "save": "שמירת היעד",
+      "unsnooze": "ביטול ההשהיה",
+      "snoozeFor": "השהיה ל{month}",
+      "remove": "הסרה",
+      "kindLabel": "סוג היעד",
+      "kinds": {
+        "SET_ASIDE": "הפרשה",
+        "REFILL": "השלמה עד",
+        "BALANCE_DATED": "יתרה עד תאריך",
+        "BALANCE": "יתרה ללא תאריך"
+      },
+      "amount": "סכום",
+      "repeats": "חוזר",
+      "weekly": "כל שבוע",
+      "monthly": "כל חודש",
+      "yearly": "כל שנה",
+      "byMonth": "עד חודש",
+      "every": "בכל",
+      "dueDate": "תאריך יעד",
+      "dueDay": "יום בחודש (לא חובה)",
+      "dueDayPlaceholder": "למשל 15",
+      "appliesOnwards": "חל מ<strong>{from}</strong> והלאה.",
+      "appliesUntil": "חל מ<strong>{from}</strong> עד {until}.",
+      "earlierKeep": "{month} והחודשים שלפניו נשארים עם: {target}.",
+      "earlierNone": "ל{month} ולחודשים שלפניו לא היה יעד, וכך זה יישאר.",
+      "replacesThisMonth": "זה מחליף את השינוי שכבר נעשה החודש.",
+      "laterKeeps": "מ{month} והלאה נשמר השינוי שנקבע שם.",
+      "history": "היסטוריית היעד",
+      "neverHad": "מעולם לא היה יעד.",
+      "rangeLabel": "{range}:",
+      "thisMonth": "החודש",
+      "needed": "חסר",
+      "fundedSoFar": "מומן עד כה",
+      "due": "מועד",
+      "wholeTarget": "היעד כולו"
+    }
   }
 }
