@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { useServerAction } from "@/components/useServerAction";
@@ -21,6 +22,73 @@ type BudgetOption = {
   pendingInvites: PendingInvite[];
 };
 type CurrencyOption = { code: string; name: string };
+
+/** The inline form that renames the current budget, in place of the sidebar's budget button. */
+function BudgetRenameForm({
+  draft,
+  onDraftChange,
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: {
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  pending: boolean;
+  error: string | null;
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations();
+  return (
+    <div>
+      <form onSubmit={onSubmit} className="flex items-center gap-1">
+        <input
+          value={draft}
+          onChange={(e) => onDraftChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onCancel();
+          }}
+          autoFocus
+          aria-label={t("sidebar.budgetName")}
+          className="min-w-0 flex-1 rounded-sm border border-neutral-200 px-2 py-1 text-small focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          title={t("common.save")}
+          className="shrink-0 rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10"
+        >
+          <Icon name="check" label={t("common.save")} />
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          title={t("common.cancel")}
+          className="shrink-0 rounded-sm px-1.5 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+        >
+          <Icon name="close" label={t("common.cancel")} />
+        </button>
+      </form>
+      {error && <p className="mt-1 text-small text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** The pencil beside the sidebar's budget button that starts renaming it. */
+function RenameBudgetButton({ onClick }: { onClick: () => void }) {
+  const t = useTranslations();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={t("sidebar.renameBudget")}
+      className="shrink-0 rounded-sm p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+    >
+      <Icon name="edit" label={t("sidebar.renameBudget")} />
+    </button>
+  );
+}
 
 /**
  * Sidebar control for which budget (= which currency) the app is
@@ -232,39 +300,14 @@ export function BudgetSwitcherList({
   return (
     <>
       {renaming ? (
-        <div>
-          <form onSubmit={handleRenameSubmit} className="flex items-center gap-1">
-            <input
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") cancelRename();
-              }}
-              autoFocus
-              aria-label="Budget name"
-              className="min-w-0 flex-1 rounded-sm border border-neutral-200 px-2 py-1 text-small focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-            />
-            <button
-              type="submit"
-              disabled={pending}
-              title="Save"
-              className="shrink-0 rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10"
-            >
-              <Icon name="check" label="Save" />
-            </button>
-            <button
-              type="button"
-              onClick={cancelRename}
-              title="Cancel"
-              className="shrink-0 rounded-sm px-1.5 py-1 text-small text-neutral-600 hover:bg-neutral-100"
-            >
-              <Icon name="close" label="Cancel" />
-            </button>
-          </form>
-          {renameAction.error && (
-            <p className="mt-1 text-small text-danger">{renameAction.error}</p>
-          )}
-        </div>
+        <BudgetRenameForm
+          draft={nameDraft}
+          onDraftChange={setNameDraft}
+          pending={pending}
+          error={renameAction.error}
+          onSubmit={handleRenameSubmit}
+          onCancel={cancelRename}
+        />
       ) : (
         <div className="flex items-center gap-1">
           <button
@@ -278,17 +321,12 @@ export function BudgetSwitcherList({
               <span className="text-neutral-600">({currencySymbol})</span>
             </span>
           </button>
-          <button
-            type="button"
+          <RenameBudgetButton
             onClick={() => {
               setOpen(false);
               setRenaming(true);
             }}
-            title="Rename budget"
-            className="shrink-0 rounded-sm p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
-          >
-            <Icon name="edit" label="Rename budget" />
-          </button>
+          />
         </div>
       )}
 
