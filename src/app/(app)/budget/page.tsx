@@ -42,6 +42,7 @@ import {
   setTarget,
   snoozeTarget,
   transferAvailable,
+  setExpectedIncome,
   unsnoozeTarget,
   autoAssign,
   undoAutoAssign,
@@ -131,6 +132,7 @@ export default async function BudgetPage({
               month={monthKey}
               categoryOptions={categoryOptions}
               transferAvailable={transferAvailable}
+              setExpectedIncome={setExpectedIncome}
               monthName={monthLabel(month)}
               nextMonthName={monthLabel(addMonths(month, 1))}
               previousMonthName={monthLabel(addMonths(month, -1))}

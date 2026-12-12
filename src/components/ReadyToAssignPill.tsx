@@ -108,6 +108,7 @@ export function ReadyToAssignPill({
   isPast,
   categoryOptions,
   transferAvailable,
+  setExpectedIncome,
   nextMonthWarning: warning,
   summary,
 }: {
@@ -118,6 +119,8 @@ export function ReadyToAssignPill({
   /** Every category money can be assigned to, grouped, with its Available. */
   categoryOptions: GroupOption[];
   transferAvailable: (formData: FormData) => Promise<void>;
+  /** Sets Expected Income from the viewed month on (#184). */
+  setExpectedIncome: (formData: FormData) => Promise<void>;
   /** The viewed month, e.g. "November 2026". */
   monthName: string;
   /** The month after it, e.g. "December 2026" — for the warning title. */
@@ -184,6 +187,7 @@ export function ReadyToAssignPill({
             isPast={isPast}
             categoryOptions={categoryOptions}
             transferAvailable={transferAvailable}
+            setExpectedIncome={setExpectedIncome}
             warning={warning}
             summary={summary}
             onAutoAssignDone={(done) => {
@@ -223,6 +227,7 @@ function ReadyToAssignDrawer({
   transferAvailable,
   warning,
   summary,
+  setExpectedIncome,
   onAutoAssignDone,
 }: {
   closeRef: Ref<HTMLButtonElement>;
@@ -239,6 +244,7 @@ function ReadyToAssignDrawer({
   transferAvailable: (formData: FormData) => Promise<void>;
   warning: NextMonthWarning | null;
   summary: MonthSummary;
+  setExpectedIncome: (formData: FormData) => Promise<void>;
   onAutoAssignDone: (done: AutoAssignDone) => void;
 }) {
   const autoAssign = useAutoAssign();
@@ -322,7 +328,12 @@ function ReadyToAssignDrawer({
           </div>
         </dl>
 
-        <MonthSummarySection summary={summary} currency={currency} />
+        <MonthSummarySection
+          summary={summary}
+          currency={currency}
+          month={month}
+          setExpectedIncome={setExpectedIncome}
+        />
 
         {warning && (
           <NextMonthWarningCallout
@@ -408,7 +419,17 @@ function SummaryLine({
  * The overspending lines are hidden at $0; next month's Cost to Be Me only
  * shows when it's higher.
  */
-function MonthSummarySection({ summary, currency }: { summary: MonthSummary; currency: string }) {
+function MonthSummarySection({
+  summary,
+  currency,
+  month,
+  setExpectedIncome,
+}: {
+  summary: MonthSummary;
+  currency: string;
+  month: string;
+  setExpectedIncome: (formData: FormData) => Promise<void>;
+}) {
   const [open, setOpen] = useState(startsExpanded);
   return (
     <details
@@ -454,7 +475,132 @@ function MonthSummarySection({ summary, currency }: { summary: MonthSummary; cur
           )}
         </tbody>
       </table>
+      <ExpectedIncomeLines
+        summary={summary}
+        currency={currency}
+        month={month}
+        setExpectedIncome={setExpectedIncome}
+      />
     </details>
+  );
+}
+
+/**
+ * Expected Income and how it compares with Cost to Be Me (#184, ADR 0016):
+ * the one figure in the Month summary the user types in. It applies from
+ * the viewed month on, and an empty field clears it. The Surplus or
+ * Shortfall line only shows once a figure is set; its label, not just its
+ * colour, says which. Rows here are not table rows, so the summary's table
+ * keeps only the derived lines.
+ */
+function ExpectedIncomeLines({
+  summary,
+  currency,
+  month,
+  setExpectedIncome,
+}: {
+  summary: MonthSummary;
+  currency: string;
+  month: string;
+  setExpectedIncome: (formData: FormData) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [amountInput, setAmountInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const { expectedIncome, expectedIncomeLeftOver: leftOver } = summary;
+
+  function startEditing() {
+    setAmountInput(expectedIncome === null ? "" : String(milliunitsToNumber(expectedIncome)));
+    setError(null);
+    setEditing(true);
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      try {
+        await setExpectedIncome(formData);
+        setEditing(false);
+      } catch {
+        setError("Couldn't save Expected Income. Try again.");
+      }
+    });
+  }
+
+  return (
+    <div className="mt-1 border-t border-neutral-200 pt-1">
+      {editing ? (
+        <form onSubmit={handleSubmit} aria-label="Expected Income" className="flex items-center gap-2 py-1">
+          <input type="hidden" name="month" value={month} />
+          <label htmlFor="expected-income-amount" className="flex-1 text-body text-neutral-600">
+            Expected Income
+          </label>
+          <MoneyInput
+            id="expected-income-amount"
+            name="amount"
+            currency={currency}
+            min="0"
+            autoFocus
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            className="w-28 rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+          />
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+          >
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <div className="flex items-center justify-between gap-4 py-1">
+          <span className="text-body text-neutral-600">Expected Income</span>
+          <button
+            type="button"
+            onClick={startEditing}
+            className="whitespace-nowrap rounded-sm px-1 text-body tabular-nums text-neutral-800 hover:bg-neutral-100"
+          >
+            {expectedIncome === null ? (
+              <>
+                Set<span className="sr-only"> Expected Income</span>
+              </>
+            ) : (
+              <>
+                <span className="sr-only">Edit Expected Income, </span>
+                <Amount milliunits={expectedIncome} currency={currency} />
+              </>
+            )}
+          </button>
+        </div>
+      )}
+      {leftOver !== null && (
+        <div className="flex items-center justify-between gap-4 py-1">
+          <span className="text-body text-neutral-600">{leftOver >= 0 ? "Surplus" : "Shortfall"}</span>
+          <span
+            className={`whitespace-nowrap text-body tabular-nums ${
+              leftOver >= 0 ? "text-target-funded-fg" : "text-target-overspent-fg"
+            }`}
+          >
+            <Amount milliunits={Math.abs(leftOver)} currency={currency} />
+          </span>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-small text-target-overspent-fg">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
