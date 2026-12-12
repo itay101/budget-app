@@ -24,6 +24,7 @@ import {
   importTransactions,
   listTransferLinkCandidates,
 } from "../actions";
+import { saveSplitTransaction } from "@/app/(app)/accounts/splitActions";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
 import { loadScheduledView } from "@/lib/scheduledView";
 import { ScheduledTransactionsSection } from "@/components/ScheduledTransactionsSection";
@@ -150,6 +151,7 @@ export default async function AccountPage({
             createTransaction={createTransaction}
             createScheduledTransaction={createScheduledTransaction}
             updateTransaction={updateTransaction}
+            saveSplitTransaction={saveSplitTransaction}
             deleteTransaction={deleteTransaction}
             deleteTransactions={deleteTransactions}
             reconcileTransaction={reconcileTransaction}
