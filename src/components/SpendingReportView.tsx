@@ -1,12 +1,23 @@
 import { formatMilliunitsLtr } from "@/lib/money";
 import { monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
-import { roundDiv, type SpendingLine, type SpendingReport } from "@/lib/spendingReport";
+import {
+  roundDiv,
+  SPENDING_UNCATEGORIZED_ID,
+  type SpendingGroup,
+  type SpendingLine,
+  type SpendingReport,
+} from "@/lib/spendingReport";
 
 function shortMonth(key: string): string {
   return monthLabel(parseBudgetMonth(key)!, "short");
 }
 
 /** A bar's length as a whole percent of the largest value; zero for no spending or a net refund. */
+/** A group's category rows; Uncategorized is one row, so it isn't repeated under itself. */
+function categoryRows(group: SpendingGroup): SpendingLine[] {
+  return group.id === SPENDING_UNCATEGORIZED_ID ? [] : group.categories;
+}
+
 function percentOf(value: number, max: number): number {
   return value <= 0 || max <= 0 ? 0 : Math.max(1, roundDiv(value * 100, max));
 }
@@ -74,22 +85,28 @@ function Breakdown({ report, currency }: { report: SpendingReport; currency: str
         Breakdown
       </h2>
       <ul className="space-y-200">
-        {report.groups.map((group) => (
-          <li key={group.id}>
-            <details>
-              <summary className="cursor-pointer list-none">
-                <BreakdownRow line={group} max={max} currency={currency} share={share(group.total)} />
-              </summary>
-              <ul className="mt-100 space-y-100 border-l border-neutral-200 pl-200">
-                {group.categories.map((category) => (
-                  <li key={category.id}>
-                    <BreakdownRow line={category} max={max} currency={currency} share={share(category.total)} />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        ))}
+        {report.groups.map((group) => {
+          const row = <BreakdownRow line={group} max={max} currency={currency} share={share(group.total)} />;
+          const categories = categoryRows(group);
+          return (
+            <li key={group.id}>
+              {categories.length === 0 ? (
+                row
+              ) : (
+                <details>
+                  <summary className="cursor-pointer list-none">{row}</summary>
+                  <ul className="mt-100 space-y-100 border-l border-neutral-200 pl-200">
+                    {categories.map((category) => (
+                      <li key={category.id}>
+                        <BreakdownRow line={category} max={max} currency={currency} share={share(category.total)} />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -142,7 +159,7 @@ function MonthTable({ report, currency }: { report: SpendingReport; currency: st
                   <Amount value={group.total} currency={currency} />
                 </td>
               </tr>
-              {group.categories.map((category) => (
+              {categoryRows(group).map((category) => (
                 <tr key={category.id}>
                   <th scope="row" className="py-1 pl-300 pr-100 text-left font-normal">
                     {category.name}
