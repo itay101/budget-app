@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AddFormPopover } from "@/components/AddFormPopover";
@@ -20,12 +21,13 @@ export function AddAccountPopover({
   currency: string;
 }) {
   const router = useRouter();
+  const t = useTranslations();
   return (
     <AddFormPopover
-      triggerLabel="Add account"
+      triggerLabel={t("sidebar.addAccount")}
       triggerClassName="mt-1 flex w-full items-center gap-0.5 rounded-sm px-3 py-1.5 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
-      title="Add account"
-      submitLabel="Add account"
+      title={t("sidebar.addAccount")}
+      submitLabel={t("sidebar.addAccount")}
       onSubmit={createAccount}
       onSuccess={({ id }) => router.push(`/accounts/${id}`)}
     >
@@ -34,7 +36,7 @@ export function AddAccountPopover({
           className="block text-small text-neutral-600"
           htmlFor="new-account-name"
         >
-          Name
+          {t("common.name")}
         </label>
         <input
           id="new-account-name"
@@ -49,7 +51,7 @@ export function AddAccountPopover({
           className="block text-small text-neutral-600"
           htmlFor="new-account-type"
         >
-          Type
+          {t("sidebar.accountType")}
         </label>
         <select
           id="new-account-type"
@@ -57,9 +59,9 @@ export function AddAccountPopover({
           defaultValue="CHECKING"
           className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
         >
-          {ACCOUNT_TYPE_OPTIONS.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
+          {ACCOUNT_TYPE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(`accountTypes.${option.value}`)}
             </option>
           ))}
         </select>
@@ -69,7 +71,7 @@ export function AddAccountPopover({
           className="block text-small text-neutral-600"
           htmlFor="new-account-balance"
         >
-          Starting balance
+          {t("sidebar.startingBalance")}
         </label>
         <MoneyInput
           id="new-account-balance"

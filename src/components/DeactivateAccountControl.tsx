@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { formatError } from "@/components/useServerAction";
 
 /**
@@ -47,6 +48,7 @@ export function DeactivateAccountControl({
   deactivateAccount: () => Promise<{ error?: string }>;
 }) {
   const router = useRouter();
+  const t = useTranslations();
   const [confirming, setConfirming] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export function DeactivateAccountControl({
         onClick={() => setConfirming(true)}
         className="w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-danger/10 hover:text-danger"
       >
-        Delete account
+        {t("sidebar.deleteAccount")}
       </button>
     );
   }
@@ -99,16 +101,21 @@ export function DeactivateAccountControl({
   return (
     <div className="space-y-1.5 rounded-sm border border-danger/40 bg-danger/5 p-2">
       <p className="text-small text-neutral-800">
-        This permanently deletes your sign-in credentials — you won&apos;t be
-        able to sign in again. Type{" "}
-        <span className="font-semibold">{email}</span> to confirm.
+        {t.rich("sidebar.deleteAccountWarning", {
+          email,
+          strong: (chunks) => (
+            <bdi dir="ltr" className="font-semibold">
+              {chunks}
+            </bdi>
+          ),
+        })}
       </p>
       <input
         value={confirmText}
         onChange={(e) => setConfirmText(e.target.value)}
         autoFocus
         placeholder={email}
-        aria-label={`Type "${email}" to confirm account deletion`}
+        aria-label={t("sidebar.deleteAccountConfirmLabel", { email })}
         className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-small focus:border-danger focus:outline-hidden focus:ring-1 focus:ring-danger"
       />
       {error && <p className="text-small text-danger">{error}</p>}
@@ -118,7 +125,7 @@ export function DeactivateAccountControl({
           onClick={cancel}
           className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -126,7 +133,7 @@ export function DeactivateAccountControl({
           onClick={handleDeactivate}
           className="rounded-sm bg-danger px-2 py-1 text-small font-medium text-white hover:bg-danger/90 disabled:opacity-50"
         >
-          {pending ? "Deleting…" : "Delete account"}
+          {pending ? t("sidebar.deletingAccount") : t("sidebar.deleteAccount")}
         </button>
       </div>
     </div>
