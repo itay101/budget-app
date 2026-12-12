@@ -8,7 +8,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { formatMilliunits, milliunitsToNumber } from "@/lib/money";
+import { useTranslations } from "next-intl";
+import { formatMilliunits, formatMilliunitsLtr, milliunitsToNumber } from "@/lib/money";
+import { useIntlLocale } from "@/components/useIntlLocale";
 import {
   amountFromDraft,
   applyPayeeChange,
@@ -189,8 +191,8 @@ function categoryNameFor(
 
 // e.g. "August 21, 2026" - the date-group header shown on mobile,
 // YNAB-style, ahead of each run of same-day transactions.
-function formatGroupDate(iso: string): string {
-  return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", {
+function formatGroupDate(iso: string, locale: string): string {
+  return new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString(locale, {
     month: "long",
     day: "numeric",
     year: "numeric",
@@ -301,6 +303,8 @@ export function TransactionsTable({
   // the server has an AI Gateway credential.
   columnDetection?: boolean;
 }) {
+  const t = useTranslations();
+  const dateLocale = useIntlLocale();
   const gridCols = showAccount ? GRID_COLS_WITH_ACCOUNT : GRID_COLS;
 
   // The rows this table actually renders - mapped once from the raw
@@ -365,9 +369,7 @@ export function TransactionsTable({
     const count = selectedIds.size;
     if (count === 0) return;
     if (
-      !window.confirm(
-        `Delete ${count} transaction${count === 1 ? "" : "s"}? This can't be undone.`,
-      )
+      !window.confirm(t("transactions.bulkDeleteConfirm", { count }))
     ) {
       return;
     }
@@ -450,7 +452,7 @@ export function TransactionsTable({
               className="flex items-center gap-1 rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
             >
               <Icon name="add" className="text-[1.1em]" />
-              Add Transaction
+              {t("transactions.add")}
             </button>
             {addingNew && createScheduledTransaction && (
               <RepeatSelect value={repeat} onChange={setRepeat} />
@@ -462,7 +464,7 @@ export function TransactionsTable({
                 className="flex items-center gap-1 rounded-sm border border-neutral-200 px-2 py-1 text-small font-medium text-neutral-700 hover:bg-neutral-100"
               >
                 <Icon name="upload_file" className="text-[1.1em]" />
-                File Import
+                {t("transactions.fileImport")}
               </button>
             )}
           </div>
@@ -479,7 +481,7 @@ export function TransactionsTable({
               className="flex items-center gap-1 rounded-sm border border-neutral-200 px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
             >
               <Icon name="filter_alt_off" className="text-[1.1em]" />
-              Clear filters
+              {t("transactions.clearFilters")}
             </button>
           )}
           <MemoFilter value={memoFilter} onChange={setMemoFilter} />
@@ -510,7 +512,7 @@ export function TransactionsTable({
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-700/30 bg-brand-700/5 px-200 py-2 text-body">
           <span className="font-medium text-neutral-800">
-            {selectedIds.size} selected
+            {t("transactions.selected", { count: selectedIds.size })}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -519,7 +521,7 @@ export function TransactionsTable({
               disabled={bulkDeletePending}
               className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
             >
-              Clear selection
+              {t("transactions.clearSelection")}
             </button>
             <BulkFlagButton
               transactionIds={[...selectedIds]}
@@ -532,7 +534,9 @@ export function TransactionsTable({
               className="flex items-center gap-1 rounded-sm bg-danger px-2 py-1 text-small font-medium text-white hover:bg-danger/90 disabled:opacity-50"
             >
               <Icon name="delete" className="text-[1.1em]" />
-              {bulkDeletePending ? "Deleting…" : `Delete ${selectedIds.size}`}
+              {bulkDeletePending
+                ? t("transactions.deleting")
+                : t("transactions.deleteCount", { count: selectedIds.size })}
             </button>
           </div>
           {bulkDeleteError && (
@@ -559,17 +563,17 @@ export function TransactionsTable({
               checked={allSelected}
               onChange={toggleSelectAll}
               disabled={selectableRows.length === 0}
-              aria-label="Select all transactions"
+              aria-label={t("transactions.selectAll")}
               className="h-4 w-4 rounded-sm border-neutral-300 text-brand-700 focus:ring-brand-700"
             />
           </div>
-          <div>Date</div>
-          {showAccount && <div>Account</div>}
-          <div>Payee</div>
-          <div>Category</div>
-          <div>Memo</div>
-          <div className="text-end">Inflow</div>
-          <div className="text-end">Outflow</div>
+          <div>{t("transactions.columns.date")}</div>
+          {showAccount && <div>{t("transactions.columns.account")}</div>}
+          <div>{t("transactions.columns.payee")}</div>
+          <div>{t("transactions.columns.category")}</div>
+          <div>{t("transactions.columns.memo")}</div>
+          <div className="text-end">{t("transactions.columns.inflow")}</div>
+          <div className="text-end">{t("transactions.columns.outflow")}</div>
           <div />
         </div>
 
@@ -595,32 +599,32 @@ export function TransactionsTable({
           />
         )}
 
-        {rows.map((t) => {
-          const dateKey = t.date.slice(0, 10);
+        {rows.map((row) => {
+          const dateKey = row.date.slice(0, 10);
           const showDateHeader = dateKey !== lastDateKey;
           lastDateKey = dateKey;
 
           return (
-            <Fragment key={t.id}>
+            <Fragment key={row.id}>
               {showDateHeader && (
                 <div className="border-b border-neutral-100 bg-neutral-100 px-200 py-1.5 text-small font-semibold text-neutral-600 md:hidden">
-                  {formatGroupDate(t.date)}
+                  {formatGroupDate(row.date, dateLocale)}
                 </div>
               )}
-              {t.splitParentId ? (
+              {row.splitParentId ? (
                 <SplitLineListRow
-                  date={t.date}
-                  payeeName={t.payeeName}
-                  accountName={showAccount ? t.accountName : undefined}
-                  categoryName={categoryNameFor(categoryGroups, t.categoryId) ?? "Uncategorized"}
-                  memo={t.memo}
-                  amount={t.amount}
+                  date={row.date}
+                  payeeName={row.payeeName}
+                  accountName={showAccount ? row.accountName : undefined}
+                  categoryName={categoryNameFor(categoryGroups, row.categoryId) ?? t("budget.uncategorized.name")}
+                  memo={row.memo}
+                  amount={row.amount}
                   currency={currency}
                   onShowSplit={() => handleCategoryChange("")}
                 />
               ) : (
               <TransactionRow
-                transaction={t}
+                transaction={row}
                 ownAccountId={accountId}
                 saveSplitTransaction={saveSplitTransaction}
                 accountOnBudget={accountOnBudget}
@@ -634,8 +638,8 @@ export function TransactionsTable({
                 showAccount={showAccount}
                 gridCols={gridCols}
                 currency={currency}
-                selected={selectedIds.has(t.id)}
-                onToggleSelected={() => toggleSelected(t.id)}
+                selected={selectedIds.has(row.id)}
+                onToggleSelected={() => toggleSelected(row.id)}
                 selectionDisabled={bulkDeletePending}
               />
               )}
@@ -646,8 +650,8 @@ export function TransactionsTable({
         {rows.length === 0 && (
           <div className="px-200 py-300 text-body text-neutral-600">
             {totalCount === 0
-              ? "No transactions yet."
-              : "No transactions match the selected filters."}
+              ? t("transactions.noTransactions")
+              : t("transactions.noMatches")}
           </div>
         )}
       </div>
@@ -657,15 +661,14 @@ export function TransactionsTable({
       {hasActiveFilters && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-small text-neutral-600">
           <span>
-            Showing {rows.length} of {totalCount} transaction
-            {totalCount === 1 ? "" : "s"} · filters active
+            {t("transactions.showing", { shown: rows.length, total: totalCount })}
           </span>
           <button
             type="button"
             onClick={clearAllFilters}
             className="font-medium text-brand-700 hover:underline"
           >
-            Clear filters
+            {t("transactions.clearFilters")}
           </button>
         </div>
       )}
@@ -685,18 +688,19 @@ function RepeatSelect({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations();
   return (
     <label className="flex items-center gap-1 text-small text-neutral-600">
-      <span>Repeat</span>
+      <span>{t("transactions.repeat")}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="rounded-sm border border-neutral-200 bg-neutral-0 px-1 py-1 text-small"
       >
-        <option value="">Never</option>
+        <option value="">{t("transactions.never")}</option>
         {SCHEDULE_FREQUENCIES.filter((f) => f.value !== "ONCE").map((f) => (
           <option key={f.value} value={f.value}>
-            {f.label}
+            {t(`frequencies.${f.value}`)}
           </option>
         ))}
       </select>
@@ -722,6 +726,7 @@ function ReconciliationBar({
   balance: number;
   currency: string;
 }) {
+  const t = useTranslations();
   const reconciliation = useReconciliation();
   const { run, pending, error } = useServerAction(
     reconciliation?.reconcileAccount ?? (async () => {}),
@@ -746,8 +751,7 @@ function ReconciliationBar({
   // server recomputes the gap and refuses if it no longer equals this one.
   async function handleAdjustAndReconcile() {
     const confirmed = window.confirm(
-      `Add a Reconciliation Balance Adjustment of ${formatMilliunits(gap, currency)} and reconcile? ` +
-        "On an on-budget account it's categorized Inflow: Ready to Assign.",
+      t("reconcile.adjustConfirm", { amount: formatMilliunitsLtr(gap, currency) }),
     );
     if (!confirmed) return;
     try {
@@ -763,7 +767,7 @@ function ReconciliationBar({
   }
 
   function handleCancel() {
-    if (window.confirm("Stop reconciling this account? Nothing will change.")) {
+    if (window.confirm(t("reconcile.stopConfirm"))) {
       cancelReconciling();
     }
   }
@@ -783,16 +787,17 @@ function ReconciliationBar({
           className="text-[1.1em]"
         />
         {matched ? (
-          <span className="font-medium">
-            Statement amount matches the account total.
-          </span>
+          <span className="font-medium">{t("reconcile.matched")}</span>
         ) : (
           <span>
-            Reconciling — gap of{" "}
-            <span className="font-semibold">
-              {formatMilliunits(gap, currency)}
-            </span>{" "}
-            between the statement amount and this account&#39;s total.
+            {t.rich("reconcile.gap", {
+              amount: formatMilliunits(gap, currency),
+              strong: (chunks) => (
+                <span className="font-semibold" dir="ltr">
+                  {chunks}
+                </span>
+              ),
+            })}
           </span>
         )}
       </div>
@@ -804,7 +809,7 @@ function ReconciliationBar({
             disabled={pending}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
-            {pending ? "Reconciling…" : "Reconcile"}
+            {pending ? t("reconcile.pending") : t("reconcile.button")}
           </button>
         )}
         {!matched && (
@@ -814,7 +819,7 @@ function ReconciliationBar({
             disabled={pending}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
-            {pending ? "Reconciling…" : "Create adjustment & reconcile"}
+            {pending ? t("reconcile.pending") : t("reconcile.adjust")}
           </button>
         )}
         <button
@@ -823,7 +828,7 @@ function ReconciliationBar({
           disabled={pending}
           className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
       </div>
       {error && <p className="w-full text-small text-danger">{error}</p>}
@@ -882,6 +887,7 @@ function TransactionRow({
   gridCols: string;
   currency: string;
 }) {
+  const t = useTranslations();
   const updateAction = useServerAction(updateTransaction);
   const splitAction = useServerAction(saveSplitTransaction ?? updateTransaction);
   const deleteAction = useServerAction(deleteTransaction);
@@ -1001,7 +1007,7 @@ function TransactionRow({
   async function handleSubmit() {
     if (
       transaction.cleared === "RECONCILED" &&
-      !window.confirm("This transaction is reconciled. Save changes anyway?")
+      !window.confirm(t("transactions.reconciledSaveConfirm"))
     ) {
       return;
     }
@@ -1016,9 +1022,7 @@ function TransactionRow({
     if (
       wasTransfer &&
       !stillTransfer &&
-      !window.confirm(
-        "Switching away from a transfer deletes the other account's row. Continue?",
-      )
+      !window.confirm(t("transactions.unlinkTransferConfirm"))
     ) {
       return;
     }
@@ -1046,8 +1050,8 @@ function TransactionRow({
   async function handleDelete() {
     setMenuOpen(false);
     const message = transaction.transferOtherAccountName
-      ? `Delete this transfer? The matching transaction in ${transaction.transferOtherAccountName} will be deleted too. This can't be undone.`
-      : "Delete this transaction? This can't be undone.";
+      ? t("transactions.deleteTransferConfirm", { account: transaction.transferOtherAccountName })
+      : t("transactions.deleteConfirm");
     if (!window.confirm(message)) {
       return;
     }
@@ -1059,7 +1063,7 @@ function TransactionRow({
   }
 
   async function handleReconcile() {
-    if (!window.confirm("Mark this transaction as reconciled?")) {
+    if (!window.confirm(t("transactions.reconcileConfirm"))) {
       return;
     }
     try {
@@ -1071,9 +1075,7 @@ function TransactionRow({
 
   async function handleUnreconcile() {
     if (
-      !window.confirm(
-        "Un-reconcile this transaction? It will no longer count as reconciled.",
-      )
+      !window.confirm(t("transactions.unreconcileConfirm"))
     ) {
       return;
     }
@@ -1096,11 +1098,11 @@ function TransactionRow({
   );
   const categoryDisabled = locked || isStartingBalance || categoryMode === "none";
   const categoryDisabledTitle = locked
-    ? `Edit it from the split in ${transaction.splitCounterpartAccountName}`
+    ? t("transactions.editFromSplit", { account: transaction.splitCounterpartAccountName ?? "" })
     : isStartingBalance
-      ? "Starting balance can't be categorized"
+      ? t("transactions.startingBalanceNoCategory")
       : categoryMode === "none"
-        ? "This transfer can't have a category"
+        ? t("transactions.transferNoCategory")
         : undefined;
   // #244: Split is offered for anything but a Transfer or Starting Balance.
   const canSplit =
@@ -1108,7 +1110,9 @@ function TransactionRow({
     !isStartingBalance &&
     !transaction.transferTransactionId &&
     !parseTransferPayeeName(draft.payeeName);
-  const splitLabel = splitLines ? `Split (${splitLines.length})` : "Split…";
+  const splitLabel = splitLines
+    ? t("transactions.splitCount", { count: splitLines.length })
+    : t("transactions.split");
   const lineTransferAccounts = transferAccounts.filter(
     (a) => a.id !== ownAccountId && a.name !== transaction.accountName,
   );
@@ -1143,7 +1147,7 @@ function TransactionRow({
           checked={selected}
           onChange={onToggleSelected}
           disabled={selectionDisabled}
-          aria-label="Select transaction"
+          aria-label={t("transactions.selectOne")}
           className="mt-1 h-4 w-4 shrink-0 rounded-sm border-neutral-300 text-brand-700 focus:ring-brand-700"
         />
         <button
@@ -1155,7 +1159,7 @@ function TransactionRow({
             <div className="flex items-center gap-1 truncate font-semibold text-neutral-800">
               <Icon
                 name={isReconciled ? "lock" : "lock_open"}
-                label={isReconciled ? "Reconciled" : "Not reconciled"}
+                label={isReconciled ? t("transactions.reconciled") : t("transactions.notReconciled")}
                 className={
                   "shrink-0 text-[1rem] " +
                   (isReconciled ? "text-brand-700" : "text-neutral-400")
@@ -1163,11 +1167,13 @@ function TransactionRow({
               />
               <FlagMark flag={transaction.flag} />
               <span className="truncate">
-                {committed.payeeName || "(No payee)"}
+                {committed.payeeName || t("transactions.noPayee")}
               </span>
             </div>
             <span className="mt-1 inline-block max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 text-small text-neutral-600">
-              {committedSplit ? `Split (${committedSplit.length})` : (categoryName ?? "Uncategorized")}
+              {committedSplit
+                ? t("transactions.splitCount", { count: committedSplit.length })
+                : (categoryName ?? t("budget.uncategorized.name"))}
             </span>
           </div>
           <div className="shrink-0 text-end">
@@ -1177,7 +1183,7 @@ function TransactionRow({
                 (summaryAmount < 0 ? "text-neutral-800" : "text-success")
               }
             >
-              {formatMilliunits(summaryAmount, currency)}
+              <span dir="ltr">{formatMilliunits(summaryAmount, currency)}</span>
             </div>
             {showAccount && (
               <div className="mt-0.5 max-w-40 truncate text-small text-neutral-600">
@@ -1203,7 +1209,7 @@ function TransactionRow({
             checked={selected}
             onChange={onToggleSelected}
             disabled={selectionDisabled}
-            aria-label="Select transaction"
+            aria-label={t("transactions.selectOne")}
             className="h-4 w-4 rounded-sm border-neutral-300 text-brand-700 focus:ring-brand-700"
           />
         </div>
@@ -1214,21 +1220,19 @@ function TransactionRow({
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            title="Collapse"
+            title={t("transactions.collapse")}
             className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
           >
             <Icon
               name="expand_less"
-              label="Collapse"
+              label={t("transactions.collapse")}
               className="text-[1.1em]"
             />
           </button>
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Date
-          </label>
+          <FieldLabel field="date" />
           <input
             type="date"
             value={draft.date}
@@ -1240,20 +1244,18 @@ function TransactionRow({
 
         {showAccount && (
           <div className="col-span-2 truncate text-neutral-600 md:col-span-1 md:px-1">
-            <span className="me-1 text-small md:hidden">Account:</span>
+            <span className="me-1 text-small md:hidden">{t("transactions.accountLabel")}</span>
             {transaction.accountName}
           </div>
         )}
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Payee
-          </label>
+          <FieldLabel field="payee" />
           <input
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
-            placeholder="Payee"
+            placeholder={t("transactions.columns.payee")}
             onChange={(e) => handlePayeeChange(e.target.value)}
             disabled={locked}
             className={inputClass}
@@ -1261,9 +1263,7 @@ function TransactionRow({
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Category
-          </label>
+          <FieldLabel field="category" />
           <div className="flex items-center gap-1">
             <CategoryOptions
               groups={categoryGroups}
@@ -1286,13 +1286,11 @@ function TransactionRow({
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Memo
-          </label>
+          <FieldLabel field="memo" />
           <input
             type="text"
             value={draft.memo}
-            placeholder="Memo"
+            placeholder={t("transactions.columns.memo")}
             onChange={(e) => patch({ memo: e.target.value })}
             disabled={locked}
             className={inputClass}
@@ -1300,9 +1298,7 @@ function TransactionRow({
         </div>
 
         <div>
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Inflow
-          </label>
+          <FieldLabel field="inflow" />
           <MoneyInput
             currency={currency}
             value={draft.inflow}
@@ -1314,9 +1310,7 @@ function TransactionRow({
         </div>
 
         <div>
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Outflow
-          </label>
+          <FieldLabel field="outflow" />
           <MoneyInput
             currency={currency}
             value={draft.outflow}
@@ -1337,12 +1331,12 @@ function TransactionRow({
               type="button"
               onClick={handleUnreconcile}
               disabled={pending}
-              title="Un-reconcile"
+              title={t("transactions.unreconcile")}
               className="rounded-sm p-1 text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
             >
               <Icon
                 name="lock"
-                label="Un-reconcile transaction"
+                label={t("transactions.unreconcileTransaction")}
                 className="text-[1.1em]"
               />
             </button>
@@ -1351,12 +1345,12 @@ function TransactionRow({
               type="button"
               onClick={handleReconcile}
               disabled={pending}
-              title="Reconcile"
+              title={t("transactions.reconcile")}
               className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
             >
               <Icon
                 name="lock_open"
-                label="Reconcile transaction"
+                label={t("transactions.reconcileTransaction")}
                 className="text-[1.1em]"
               />
             </button>
@@ -1366,12 +1360,12 @@ function TransactionRow({
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             disabled={pending}
-            title="More actions"
+            title={t("transactions.moreActions")}
             className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
           >
             <Icon
               name="more_vert"
-              label="More actions"
+              label={t("transactions.moreActions")}
               className="text-[1.1em]"
             />
           </button>
@@ -1389,7 +1383,7 @@ function TransactionRow({
               >
                 {locked ? (
                   <p className="px-3 py-1.5 text-small text-neutral-600">
-                    Delete it from the split in {transaction.splitCounterpartAccountName}
+                    {t("transactions.deleteFromSplit", { account: transaction.splitCounterpartAccountName ?? "" })}
                   </p>
                 ) : (
                   <button
@@ -1398,7 +1392,7 @@ function TransactionRow({
                     className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-small text-danger hover:bg-danger/10"
                   >
                     <Icon name="delete" className="text-[1.1em]" />
-                    Delete
+                    {t("transactions.delete")}
                   </button>
                 )}
               </div>,
@@ -1409,7 +1403,7 @@ function TransactionRow({
 
       {locked && (
         <p className="px-200 pb-2 text-small text-neutral-600">
-          Part of a split in {transaction.splitCounterpartAccountName}. Edit it there.
+          {t("transactions.partOfSplit", { account: transaction.splitCounterpartAccountName ?? "" })}
         </p>
       )}
 
@@ -1441,19 +1435,19 @@ function TransactionRow({
               type="button"
               onClick={handleCancel}
               disabled={pending}
-              title="Cancel"
+              title={t("common.cancel")}
               className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               type="button"
               onClick={handleSubmit}
               disabled={pending || saveError !== null}
-              title={saveError ?? "Save"}
+              title={saveError ?? t("common.save")}
               className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
             >
-              {pending ? "…" : "Save"}
+              {pending ? "…" : t("common.save")}
             </button>
           </div>
         </div>
@@ -1508,6 +1502,7 @@ function NewTransactionRow({
   currency: string;
   onClose: () => void;
 }) {
+  const t = useTranslations();
   const createAction = useServerAction(createTransaction);
   const splitAction = useServerAction(saveSplitTransaction ?? createTransaction);
   const scheduleAction = useServerAction(
@@ -1600,7 +1595,7 @@ function NewTransactionRow({
   const canSplit = Boolean(saveSplitTransaction) && !transferOtherName && !scheduling;
   const saveError =
     splitLines && scheduling
-      ? "A scheduled transaction can't be split."
+      ? t("transactions.scheduledNoSplit")
       : splitSaveError(splitLines, amountFromDraft(draft));
 
   function run(): Promise<unknown> {
@@ -1659,9 +1654,7 @@ function NewTransactionRow({
         <div className="hidden md:block" />
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Date
-          </label>
+          <FieldLabel field="date" />
           <input
             type="date"
             value={draft.date}
@@ -1671,32 +1664,34 @@ function NewTransactionRow({
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Payee
-          </label>
+          <FieldLabel field="payee" />
           <input
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
-            placeholder="Payee"
+            placeholder={t("transactions.columns.payee")}
             onChange={(e) => handlePayeeChange(e.target.value)}
             className={inputClass}
           />
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Category
-          </label>
+          <FieldLabel field="category" />
           <CategoryOptions
             groups={categoryGroups}
             value={draft.categoryId}
             onChange={handleCategoryChange}
-            splitOption={canSplit ? (splitLines ? `Split (${splitLines.length})` : "Split…") : undefined}
+            splitOption={
+              canSplit
+                ? splitLines
+                  ? t("transactions.splitCount", { count: splitLines.length })
+                  : t("transactions.split")
+                : undefined
+            }
             disabled={categoryMode === "none"}
             disabledTitle={
               categoryMode === "none"
-                ? "This transfer can't have a category"
+                ? t("transactions.transferNoCategory")
                 : undefined
             }
             className={inputClass}
@@ -1704,22 +1699,18 @@ function NewTransactionRow({
         </div>
 
         <div className="col-span-2 md:col-span-1">
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Memo
-          </label>
+          <FieldLabel field="memo" />
           <input
             type="text"
             value={draft.memo}
-            placeholder="Memo"
+            placeholder={t("transactions.columns.memo")}
             onChange={(e) => patch({ memo: e.target.value })}
             className={inputClass}
           />
         </div>
 
         <div>
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Inflow
-          </label>
+          <FieldLabel field="inflow" />
           <MoneyInput
             currency={currency}
             value={draft.inflow}
@@ -1730,9 +1721,7 @@ function NewTransactionRow({
         </div>
 
         <div>
-          <label className="mb-1 block text-small text-neutral-600 md:hidden">
-            Outflow
-          </label>
+          <FieldLabel field="outflow" />
           <MoneyInput
             currency={currency}
             value={draft.outflow}
@@ -1759,13 +1748,13 @@ function NewTransactionRow({
       {!scheduling && transferOtherName && linkCandidates.length > 0 && (
         <div className="border-t border-neutral-100 px-200 py-2 text-small text-neutral-700">
           <label className="flex flex-wrap items-center gap-2">
-            <span>Link existing in {transferOtherName}:</span>
+            <span>{t("transactions.linkExisting", { account: transferOtherName })}</span>
             <select
               value={linkTransactionId}
               onChange={(e) => setLinkTransactionId(e.target.value)}
               className="rounded-sm border border-neutral-200 bg-neutral-0 px-2 py-1"
             >
-              <option value="">Create new transfer row</option>
+              <option value="">{t("transactions.createTransferRow")}</option>
               {linkCandidates.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.date}
@@ -1792,38 +1781,48 @@ function NewTransactionRow({
           {scheduling && (
             <span className="me-auto flex items-center gap-1 text-small text-neutral-600">
               <Icon name="event_repeat" className="text-[1.1em]" />
-              Saves as scheduled
+              {t("transactions.savesAsScheduled")}
             </span>
           )}
           <button
             type="button"
             onClick={onClose}
             disabled={pending}
-            title="Cancel"
+            title={t("common.cancel")}
             className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             onClick={handleSaveAndAddAnother}
             disabled={pending || saveError !== null}
-            title={saveError ?? "Save and add another"}
+            title={saveError ?? t("transactions.saveAndAddAnother")}
             className="rounded-sm border border-brand-700 px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
           >
-            {pending ? "…" : "Save and add another"}
+            {pending ? "…" : t("transactions.saveAndAddAnother")}
           </button>
           <button
             type="button"
             onClick={handleSave}
             disabled={pending || saveError !== null}
-            title={saveError ?? "Save"}
+            title={saveError ?? t("common.save")}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
-            {pending ? "…" : "Save"}
+            {pending ? "…" : t("common.save")}
           </button>
         </div>
       </div>
     </div>
   );
+}
+
+/** A register field's name, shown above its input on phones only. */
+function FieldLabel({
+  field,
+}: {
+  field: "date" | "payee" | "category" | "memo" | "inflow" | "outflow";
+}) {
+  const t = useTranslations("transactions.columns");
+  return <label className="mb-1 block text-small text-neutral-600 md:hidden">{t(field)}</label>;
 }

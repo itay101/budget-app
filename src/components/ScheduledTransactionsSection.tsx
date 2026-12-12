@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { ScheduleFrequency } from "@prisma/client";
 import { formatMilliunits, milliunitsToNumber } from "@/lib/money";
 import { draftAmountInput, type Draft } from "@/lib/transactionDraft";
-import { frequencyLabel, SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
+import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
+import { useIntlLocale } from "@/components/useIntlLocale";
 import type { ScheduledRow } from "@/lib/scheduledView";
 import { parseTransferPayeeName } from "@/lib/transfers";
 import { CategoryOptions } from "@/components/CategoryOptions";
@@ -39,18 +41,15 @@ function categoryName(groups: GroupOption[], categoryId: string): string {
 }
 
 /** A Transfer with no category shows nothing; anything else shows
- * Uncategorized. */
-function categoryLabel(groups: GroupOption[], row: ScheduledRow): string {
+ * `uncategorized`. */
+function categoryLabel(groups: GroupOption[], row: ScheduledRow, uncategorized: string): string {
   const name = categoryName(groups, row.categoryId);
   if (name) return name;
-  return parseTransferPayeeName(row.payeeName) ? "" : "Uncategorized";
+  return parseTransferPayeeName(row.payeeName) ? "" : uncategorized;
 }
 
-const ONCE_SKIP_CONFIRM = "Skip this scheduled transaction? It only happens once, so it will be deleted.";
-const DELETE_CONFIRM = "Delete this scheduled transaction? Transactions already entered from it stay.";
-
-function formatDate(isoDate: string): string {
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-US", {
+function formatDate(isoDate: string, locale: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString(locale, {
     timeZone: "UTC",
     month: "short",
     day: "numeric",
@@ -84,17 +83,18 @@ export function ScheduledTransactionsSection({
   currency: string;
   actions: ScheduleActions;
 }) {
+  const t = useTranslations("scheduled");
   if (rows.length === 0) return null;
 
   return (
     <details
       open
       className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0"
-      aria-label="Scheduled transactions"
+      aria-label={t("section")}
     >
       <summary className="flex cursor-pointer items-center gap-1 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600">
         <Icon name="event_repeat" className="text-[1.1em]" />
-        Scheduled ({rows.length})
+        {t("heading", { count: rows.length })}
       </summary>
       <PayeeSuggestions
         id="scheduled-payee-suggestions"
@@ -124,6 +124,7 @@ export function ScheduledTransactionsSection({
  * first.
  */
 function useScheduleRowActions(row: ScheduledRow, actions: ScheduleActions) {
+  const t = useTranslations("scheduled");
   const enterNow = useServerAction(actions.enterScheduledTransactionNow);
   const skip = useServerAction(actions.skipScheduledTransaction);
   const remove = useServerAction(actions.deleteScheduledTransaction);
@@ -142,8 +143,8 @@ function useScheduleRowActions(row: ScheduledRow, actions: ScheduleActions) {
     pending: all.some((a) => a.pending),
     error: all.find((a) => a.error)?.error ?? null,
     onEnterNow: () => run(enterNow),
-    onSkip: () => run(skip, row.frequency === "ONCE" ? ONCE_SKIP_CONFIRM : undefined),
-    onDelete: () => run(remove, DELETE_CONFIRM),
+    onSkip: () => run(skip, row.frequency === "ONCE" ? t("skipOnceConfirm") : undefined),
+    onDelete: () => run(remove, t("deleteConfirm")),
   };
 }
 
@@ -197,19 +198,25 @@ function ScheduledRowSummary({
   showAccount: boolean;
   currency: string;
 }) {
+  const t = useTranslations();
+  const dateLocale = useIntlLocale();
   return (
     <>
-      <span className="w-28 shrink-0 font-medium text-neutral-800">{formatDate(row.nextDate)}</span>
+      <span className="w-28 shrink-0 font-medium text-neutral-800">
+        {formatDate(row.nextDate, dateLocale)}
+      </span>
       {showAccount && <span className="w-28 shrink-0 truncate">{row.accountName}</span>}
       <span className="min-w-0 flex-1 truncate text-neutral-800">{row.payeeName || "—"}</span>
-      <span className="min-w-0 flex-1 truncate">{categoryLabel(categoryGroups, row)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {categoryLabel(categoryGroups, row, t("budget.uncategorized.name"))}
+      </span>
       <span className="min-w-0 flex-1 truncate">{row.memo}</span>
       <span className="flex items-center gap-0.5 text-small">
         <Icon name="repeat" className="text-[1em]" />
-        {frequencyLabel(row.frequency)}
+        {t(`frequencies.${row.frequency}`)}
       </span>
       <span className={"w-24 text-end font-medium " + (row.amount < 0 ? "text-danger" : "text-success")}>
-        {formatMilliunits(row.amount, currency)}
+        <bdi dir="ltr">{formatMilliunits(row.amount, currency)}</bdi>
       </span>
     </>
   );
@@ -230,28 +237,29 @@ function ScheduledRowActions({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations("scheduled");
   return (
     <div className="flex items-center gap-0.5">
       <button type="button" className={iconButton} disabled={pending} onClick={onEnterNow}>
-        <Icon name="check" className="text-[1.1em]" /> Enter now
+        <Icon name="check" className="text-[1.1em]" /> {t("enterNow")}
       </button>
       <button type="button" className={iconButton} disabled={pending} onClick={onSkip}>
-        <Icon name="skip_next" className="text-[1.1em]" /> Skip
+        <Icon name="skip_next" className="text-[1.1em]" /> {t("skip")}
       </button>
       <button
         type="button"
         className={iconButton}
         disabled={pending || row.mirrored}
-        title={row.mirrored ? `Edit it from ${row.ownerAccountName}` : undefined}
+        title={row.mirrored ? t("editFrom", { account: row.ownerAccountName }) : undefined}
         onClick={onEdit}
       >
-        <Icon name="edit" className="text-[1.1em]" /> Edit
+        <Icon name="edit" className="text-[1.1em]" /> {t("edit")}
       </button>
       <button
         type="button"
         className={iconButton}
         disabled={pending}
-        aria-label="Delete scheduled transaction"
+        aria-label={t("delete")}
         onClick={onDelete}
       >
         <Icon name="delete" className="text-[1.1em]" />
@@ -289,6 +297,7 @@ function ScheduleEditor({
   update: Action;
   onClose: () => void;
 }) {
+  const t = useTranslations();
   const { run, pending, error } = useServerAction(update);
   const [draft, setDraft] = useState<ScheduleDraft>(() => draftFromRow(row));
   const patch = (fields: Partial<ScheduleDraft>) => setDraft((d) => ({ ...d, ...fields }));
@@ -314,21 +323,21 @@ function ScheduleEditor({
     <li className="bg-brand-700/5 px-200 py-2 text-body" data-testid="scheduled-row-editor">
       {error && <p className="mb-1 text-small text-danger">{error}</p>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[130px_150px_1fr_1fr_1fr_100px_100px]">
-        <input aria-label="Next date" type="date" value={draft.date} onChange={(e) => patch({ date: e.target.value })} className={inputClass} />
+        <input aria-label={t("scheduled.nextDate")} type="date" value={draft.date} onChange={(e) => patch({ date: e.target.value })} className={inputClass} />
         <select
-          aria-label="Repeat"
+          aria-label={t("transactions.repeat")}
           value={draft.frequency}
           onChange={(e) => patch({ frequency: e.target.value as ScheduleFrequency })}
           className={inputClass}
         >
           {SCHEDULE_FREQUENCIES.map((f) => (
             <option key={f.value} value={f.value}>
-              {f.label}
+              {t(`frequencies.${f.value}`)}
             </option>
           ))}
         </select>
         <input
-          aria-label="Payee"
+          aria-label={t("transactions.columns.payee")}
           type="text"
           list="scheduled-payee-suggestions"
           value={draft.payeeName}
@@ -341,27 +350,27 @@ function ScheduleEditor({
           onChange={(value) => patch({ categoryId: value })}
           className={inputClass}
         />
-        <input aria-label="Memo" type="text" value={draft.memo} onChange={(e) => patch({ memo: e.target.value })} className={inputClass} />
+        <input aria-label={t("transactions.columns.memo")} type="text" value={draft.memo} onChange={(e) => patch({ memo: e.target.value })} className={inputClass} />
         <MoneyInput
-          aria-label="Inflow"
+          aria-label={t("transactions.columns.inflow")}
           currency={currency}
           value={draft.inflow}
-          placeholder="Inflow"
+          placeholder={t("transactions.columns.inflow")}
           onChange={(e) => patch({ inflow: e.target.value, outflow: "" })}
           className={inputClass + " text-end text-success"}
         />
         <MoneyInput
-          aria-label="Outflow"
+          aria-label={t("transactions.columns.outflow")}
           currency={currency}
           value={draft.outflow}
-          placeholder="Outflow"
+          placeholder={t("transactions.columns.outflow")}
           onChange={(e) => patch({ outflow: e.target.value, inflow: "" })}
           className={inputClass + " text-end text-danger"}
         />
       </div>
       <div className="mt-2 flex justify-end gap-1">
         <button type="button" onClick={onClose} disabled={pending} className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50">
-          Cancel
+          {t("common.cancel")}
         </button>
         <button
           type="button"
@@ -369,7 +378,7 @@ function ScheduleEditor({
           disabled={pending}
           className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
         >
-          {pending ? "…" : "Save"}
+          {pending ? "…" : t("common.save")}
         </button>
       </div>
     </li>
