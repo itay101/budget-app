@@ -1,7 +1,10 @@
 import Link from "next/link";
 
 /** The Reflect reports (#246). Each new report adds its tab here. */
-const REFLECT_REPORTS = [{ href: "/reflect/spending", label: "Spending" }] as const;
+const REFLECT_REPORTS = [
+  { href: "/reflect/spending", label: "Spending" },
+  { href: "/reflect/income-expense", label: "Income vs Expense" },
+] as const;
 
 /**
  * Tabs between the Reflect reports. `query` is the current filters'
