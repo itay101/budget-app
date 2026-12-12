@@ -14,13 +14,16 @@ import {
   totalNeeded,
   underfundedBanner,
   type FilterableRow,
+  type TargetT,
 } from "./targetDisplay";
+import { testTranslator } from "@/i18n/testTranslator";
 import { needFor, type Target, type TargetNeed } from "./targets";
 
 // #171. Amounts in milliunits; months are UTC firsts.
 const utc = (y: number, m: number, d = 1) => new Date(Date.UTC(y, m - 1, d));
 const $ = (dollars: number) => Math.round(dollars * 1000);
 const fmt = (milliunits: number) => `$${milliunits / 1000}`;
+const text = { t: testTranslator("budget.target") as unknown as TargetT, intlLocale: "en-US" };
 
 function target(partial: Partial<Target> & Pick<Target, "kind">): Target {
   return { cadence: null, amount: 0, weekday: null, dueDay: null, dueDate: null, ...partial };
@@ -37,47 +40,47 @@ describe("describeTarget", () => {
     [target({ kind: "SET_ASIDE", cadence: "YEARLY", amount: $(1200), dueDate: utc(2027, 3, 15) }), "Set aside $1200 every year, due Mar 15"],
     [target({ kind: "BALANCE", amount: $(5000), dueDate: utc(2027, 3) }), "Have a balance of $5000 by March 2027"],
     [target({ kind: "BALANCE", amount: $(5000) }), "Have a balance of $5000"],
-  ])("describes %o", (t, text) => {
-    expect(describeTarget(t, fmt)).toBe(text);
+  ])("describes %o", (t, words) => {
+    expect(describeTarget(t, fmt, text)).toBe(words);
   });
 
   it("says No target for none or a NONE row", () => {
-    expect(describeTarget(null, fmt)).toBe("No target");
-    expect(describeTarget(target({ kind: "NONE" }), fmt)).toBe("No target");
+    expect(describeTarget(null, fmt, text)).toBe("No target");
+    expect(describeTarget(target({ kind: "NONE" }), fmt, text)).toBe("No target");
   });
 });
 
 describe("dueLabel", () => {
   it("clamps a monthly due day to the month's last day", () => {
     const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 31 });
-    expect(dueLabel(t, oct)).toBe("by the 31st");
-    expect(dueLabel(t, utc(2026, 2))).toBe("by the 28th");
-    expect(dueLabel(t, utc(2026, 11))).toBe("by the 30th");
+    expect(dueLabel(t, oct, text)).toBe("by the 31st");
+    expect(dueLabel(t, utc(2026, 2), text)).toBe("by the 28th");
+    expect(dueLabel(t, utc(2026, 11), text)).toBe("by the 30th");
   });
 
   it("is 'this month' for a monthly target without a due day", () => {
-    expect(dueLabel(target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1) }), oct)).toBe("this month");
+    expect(dueLabel(target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1) }), oct, text)).toBe("this month");
   });
 
   it("names a weekly target's weekday", () => {
-    expect(dueLabel(target({ kind: "REFILL", cadence: "WEEKLY", amount: $(1), weekday: 5 }), oct)).toBe("every Friday");
+    expect(dueLabel(target({ kind: "REFILL", cadence: "WEEKLY", amount: $(1), weekday: 5 }), oct, text)).toBe("every Friday");
   });
 
   it("shows a yearly target's next due date in or after the month", () => {
     const t = target({ kind: "SET_ASIDE", cadence: "YEARLY", amount: $(1), dueDate: utc(2024, 3, 15) });
-    expect(dueLabel(t, oct)).toBe("due Mar 15, 2027");
-    expect(dueLabel(t, utc(2027, 3))).toBe("due Mar 15, 2027");
-    expect(dueLabel(t, utc(2027, 4))).toBe("due Mar 15, 2028");
+    expect(dueLabel(t, oct, text)).toBe("due Mar 15, 2027");
+    expect(dueLabel(t, utc(2027, 3), text)).toBe("due Mar 15, 2027");
+    expect(dueLabel(t, utc(2027, 4), text)).toBe("due Mar 15, 2028");
   });
 
   it("clamps a 29 February due date in a non-leap year", () => {
     const t = target({ kind: "SET_ASIDE", cadence: "YEARLY", amount: $(1), dueDate: utc(2028, 2, 29) });
-    expect(dueLabel(t, oct)).toBe("due Feb 28, 2027");
+    expect(dueLabel(t, oct, text)).toBe("due Feb 28, 2027");
   });
 
   it("shows a balance target's due month, or no date", () => {
-    expect(dueLabel(target({ kind: "BALANCE", amount: $(1), dueDate: utc(2027, 3) }), oct)).toBe("by Mar 2027");
-    expect(dueLabel(target({ kind: "BALANCE", amount: $(1) }), oct)).toBe("no date");
+    expect(dueLabel(target({ kind: "BALANCE", amount: $(1), dueDate: utc(2027, 3) }), oct, text)).toBe("by Mar 2027");
+    expect(dueLabel(target({ kind: "BALANCE", amount: $(1) }), oct, text)).toBe("no date");
   });
 });
 
@@ -219,7 +222,7 @@ describe("target history", () => {
   });
 
   it("labels the months each row covered", () => {
-    expect(historyRanges(history).map((entry) => entry.range)).toEqual([
+    expect(historyRanges(history, text).map((entry) => entry.range)).toEqual([
       "October 2026 onwards",
       "August 2026 – September 2026",
       "June 2026 – July 2026",
@@ -238,18 +241,18 @@ describe("budgetTable", () => {
   const hidden = [{ ...row("h", true, $(1)), groupId: "g1" }];
 
   it("leaves the groups as they are under All, with the Hidden section after them", () => {
-    expect(budgetTable("all", groups, hidden, oct)).toEqual({ groups, hiddenSection: hidden, emptyMessage: null });
+    expect(budgetTable("all", groups, hidden)).toEqual({ groups, hiddenSection: hidden, emptyMessage: null });
   });
 
   it("lists matching rows, hidden ones after the rest, and drops empty groups", () => {
-    const table = budgetTable("available", groups, hidden, oct);
+    const table = budgetTable("available", groups, hidden);
     expect(table.groups.map((g) => [g.id, g.categories.map((c) => c.id)])).toEqual([["g1", ["a", "h"]]]);
     expect(table.hiddenSection).toEqual([]);
     expect(table.emptyMessage).toBeNull();
   });
 
   it("says when nothing shows", () => {
-    expect(budgetTable("snoozed", groups, hidden, oct).emptyMessage).toBe("No categories match this filter in October 2026.");
-    expect(budgetTable("all", [], [], oct).emptyMessage).toMatch(/^No category groups yet/);
+    expect(budgetTable("snoozed", groups, hidden).emptyMessage).toBe("noMatches");
+    expect(budgetTable("all", [], []).emptyMessage).toBe("noGroups");
   });
 });

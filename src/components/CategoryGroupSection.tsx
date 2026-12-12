@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { AddCategoryPopover } from "@/components/AddCategoryPopover";
 import { GroupAutoAssignPopover } from "@/components/GroupAutoAssignPopover";
 import { Icon } from "@/components/Icon";
@@ -124,12 +125,8 @@ export function CategoryGroupSection({
       });
   }
 
+  /** Called once the user has confirmed in GroupHeading. */
   function handleDeleteGroup() {
-    if (
-      !window.confirm(`Delete the "${groupName}" category group? This can't be undone.`)
-    ) {
-      return;
-    }
     deleteGroupAction.run({ categoryGroupId: groupId }).catch(() => {
       // error is surfaced via deleteGroupAction.error
     });
@@ -185,37 +182,7 @@ export function CategoryGroupSection({
         }
       />
     ) : (
-      <div className="group col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
-        {!category.payment && (
-          <span
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.setData(DRAG_TYPE, category.id);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            title="Drag to reorder or move to another group"
-            className="shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing"
-          >
-            <Icon name="drag_indicator" label="Drag to reorder or move to another group" />
-          </span>
-        )}
-        <span className="truncate">
-          <bdi>{category.name}</bdi>
-        </span>
-        {category.hidden && (
-          <span title="Hidden category" className="shrink-0 text-neutral-400">
-            <Icon name="visibility_off" label="Hidden category" />
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => setRenamingCategoryId(category.id)}
-          title="Rename or hide category"
-          className="shrink-0 rounded-sm p-1 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-600 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-        >
-          <Icon name="edit" label="Rename or hide category" />
-        </button>
-      </div>
+      <CategoryNameDisplay category={category} onEdit={() => setRenamingCategoryId(category.id)} />
     );
   }
 
@@ -243,37 +210,13 @@ export function CategoryGroupSection({
       )}
       <div className="flex items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
         {groupRenaming ? (
-          <form
+          <GroupRenameForm
+            draft={groupNameDraft}
+            onDraftChange={setGroupNameDraft}
+            pending={pending}
             onSubmit={handleGroupRenameSubmit}
-            className="flex min-w-0 flex-1 items-center gap-1 normal-case tracking-normal"
-          >
-            <input
-              value={groupNameDraft}
-              onChange={(e) => setGroupNameDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") cancelGroupRename();
-              }}
-              autoFocus
-              aria-label="Category group name"
-              className={nameInputClass}
-            />
-            <button
-              type="submit"
-              disabled={pending}
-              title="Save"
-              className="shrink-0 rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
-            >
-              <Icon name="check" label="Save" />
-            </button>
-            <button
-              type="button"
-              onClick={cancelGroupRename}
-              title="Cancel"
-              className="shrink-0 rounded-sm px-1.5 py-1 text-small text-neutral-600 hover:bg-neutral-100"
-            >
-              <Icon name="close" label="Cancel" />
-            </button>
-          </form>
+            onCancel={cancelGroupRename}
+          />
         ) : (
           <>
             <GroupHeading
@@ -292,11 +235,7 @@ export function CategoryGroupSection({
               }}
               onDelete={handleDeleteGroup}
             />
-            {needed > 0 && (
-              <span className="ms-auto whitespace-nowrap normal-case tracking-normal text-target-underfunded-fg">
-                {formatMilliunitsLtr(needed, currency)} needed
-              </span>
-            )}
+            <GroupNeeded needed={needed} currency={currency} />
           </>
         )}
       </div>
@@ -335,6 +274,96 @@ export function CategoryGroupSection({
   );
 }
 
+/** The inline form that renames a category group. */
+function GroupRenameForm({
+  draft,
+  onDraftChange,
+  pending,
+  onSubmit,
+  onCancel,
+}: {
+  draft: string;
+  onDraftChange: (value: string) => void;
+  pending: boolean;
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations();
+  return (
+    <form
+      onSubmit={onSubmit}
+      className="flex min-w-0 flex-1 items-center gap-1 normal-case tracking-normal"
+    >
+      <input
+        value={draft}
+        onChange={(e) => onDraftChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCancel();
+        }}
+        autoFocus
+        aria-label={t("budget.group.nameLabel")}
+        className={nameInputClass}
+      />
+      <button
+        type="submit"
+        disabled={pending}
+        title={t("common.save")}
+        className="shrink-0 rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
+      >
+        <Icon name="check" label={t("common.save")} />
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        title={t("common.cancel")}
+        className="shrink-0 rounded-sm px-1.5 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+      >
+        <Icon name="close" label={t("common.cancel")} />
+      </button>
+    </form>
+  );
+}
+
+/** A category's name in its row, with the drag handle (not for payment
+ * categories, which follow their accounts), a hidden marker, and the
+ * pencil that opens CategoryRenameForm. */
+function CategoryNameDisplay({ category, onEdit }: { category: CategoryRow; onEdit: () => void }) {
+  const t = useTranslations("budget.category");
+  return (
+    <div className="group col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
+      {!category.payment && (
+        <span
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DRAG_TYPE, category.id);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          title={t("drag")}
+          className="shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing"
+        >
+          <Icon name="drag_indicator" label={t("drag")} />
+        </span>
+      )}
+      <span className="truncate">
+        <bdi>{category.name}</bdi>
+      </span>
+      {category.hidden && (
+        <span title={t("hidden")} className="shrink-0 text-neutral-400">
+          <Icon name="visibility_off" label={t("hidden")} />
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onEdit}
+        title={t("edit")}
+        className="shrink-0 rounded-sm p-1 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-600 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        <Icon name="edit" label={t("edit")} />
+      </button>
+    </div>
+  );
+}
+
 /** The group's name and its buttons. A locked group is Credit Card Payments:
  * it follows its accounts, so it can't be renamed, added to, or deleted. */
 function GroupHeading({
@@ -362,6 +391,7 @@ function GroupHeading({
   onRename: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations("budget.group");
   return (
     <>
       <span>
@@ -374,15 +404,24 @@ function GroupHeading({
         pending={pending}
         createCategory={createCategory}
         onRename={onRename}
-        onDelete={onDelete}
+        onDelete={() => {
+          if (window.confirm(t("deleteConfirm", { group: groupName }))) onDelete();
+        }}
       />
       <GroupAutoAssignPopover groupId={groupId} groupName={groupName} month={month} currency={currency} />
-      {needed > 0 && (
-        <span className="ms-auto whitespace-nowrap normal-case tracking-normal text-target-underfunded-fg">
-          {formatMilliunitsLtr(needed, currency)} needed
-        </span>
-      )}
+      <GroupNeeded needed={needed} currency={currency} />
     </>
+  );
+}
+
+/** The amount a group's targets still need this month; nothing when fully funded. */
+function GroupNeeded({ needed, currency }: { needed: number; currency: string }) {
+  const t = useTranslations("budget.group");
+  if (needed <= 0) return null;
+  return (
+    <span className="ms-auto whitespace-nowrap normal-case tracking-normal text-target-underfunded-fg">
+      {t("needed", { amount: formatMilliunitsLtr(needed, currency) })}
+    </span>
   );
 }
 
@@ -403,10 +442,11 @@ function GroupEditButtons({
   onRename: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations("budget.group");
   if (locked) {
     return (
-      <span title="Payment categories follow their accounts" className="text-neutral-400 normal-case tracking-normal">
-        <Icon name="lock" label="Payment categories follow their accounts" />
+      <span title={t("locked")} className="text-neutral-400 normal-case tracking-normal">
+        <Icon name="lock" label={t("locked")} />
       </span>
     );
   }
@@ -415,10 +455,10 @@ function GroupEditButtons({
       <button
         type="button"
         onClick={onRename}
-        title="Rename category group"
+        title={t("rename")}
         className="rounded-sm p-1 text-neutral-400 normal-case tracking-normal hover:bg-neutral-200 hover:text-neutral-600"
       >
-        <Icon name="edit" label="Rename category group" />
+        <Icon name="edit" label={t("rename")} />
       </button>
       <AddCategoryPopover categoryGroupId={groupId} createCategory={createCategory} />
       {isEmpty && (
@@ -426,10 +466,10 @@ function GroupEditButtons({
           type="button"
           onClick={onDelete}
           disabled={pending}
-          title="Delete empty category group"
+          title={t("delete")}
           className="rounded-sm p-1 text-neutral-400 normal-case tracking-normal hover:bg-danger/10 hover:text-danger disabled:opacity-50"
         >
-          <Icon name="delete" label="Delete empty category group" />
+          <Icon name="delete" label={t("delete")} />
         </button>
       )}
     </>
@@ -438,7 +478,8 @@ function GroupEditButtons({
 
 /** Hide, or Unhide for a hidden category a quick filter is showing. */
 function HideToggleButton({ hidden, disabled, onClick }: { hidden: boolean; disabled: boolean; onClick: () => void }) {
-  const label = hidden ? "Unhide category" : "Hide category";
+  const t = useTranslations("budget.category");
+  const label = hidden ? t("unhide") : t("hide");
   return (
     <button
       type="button"

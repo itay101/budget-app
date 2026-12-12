@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
 
@@ -27,6 +28,8 @@ export function CategoryRenameForm({
 }) {
   const [draft, setDraft] = useState(category.name);
   const rename = useServerAction(renameCategory);
+  const t = useTranslations("common");
+  const tCategory = useTranslations("budget.category");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,25 +55,25 @@ export function CategoryRenameForm({
           if (e.key === "Escape") onClose();
         }}
         autoFocus
-        aria-label="Category name"
+        aria-label={tCategory("nameLabel")}
         className={nameInputClass}
       />
       <button
         type="submit"
         disabled={rename.pending}
-        title="Save"
+        title={t("save")}
         className="shrink-0 rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
       >
-        <Icon name="check" label="Save" />
+        <Icon name="check" label={t("save")} />
       </button>
       {extra}
       <button
         type="button"
         onClick={onClose}
-        title="Cancel"
+        title={t("cancel")}
         className="shrink-0 rounded-sm px-1.5 py-1 text-small text-neutral-600 hover:bg-neutral-100"
       >
-        <Icon name="close" label="Cancel" />
+        <Icon name="close" label={t("cancel")} />
       </button>
       {rename.error && <p className="w-full text-small text-danger">{rename.error}</p>}
     </form>

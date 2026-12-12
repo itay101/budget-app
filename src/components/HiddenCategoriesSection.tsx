@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryRenameForm } from "@/components/CategoryRenameForm";
@@ -56,6 +57,8 @@ export function HiddenCategoriesSection({
     null,
   );
   const unhideAction = useServerAction(setCategoryHidden);
+  const t = useTranslations("budget.hidden");
+  const tCategory = useTranslations("budget.category");
 
   function handleUnhide(categoryId: string) {
     unhideAction.run({ categoryId, hidden: "false" }).catch(() => {
@@ -86,19 +89,19 @@ export function HiddenCategoriesSection({
         <button
           type="button"
           onClick={() => setRenamingCategoryId(category.id)}
-          title="Rename category"
+          title={tCategory("rename")}
           className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
         >
-          <Icon name="edit" label="Rename category" />
+          <Icon name="edit" label={tCategory("rename")} />
         </button>
         <button
           type="button"
           onClick={() => handleUnhide(category.id)}
           disabled={unhideAction.pending}
-          title="Unhide category"
+          title={tCategory("unhide")}
           className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-200 hover:text-neutral-600 disabled:opacity-50"
         >
-          <Icon name="visibility" label="Unhide category" />
+          <Icon name="visibility" label={tCategory("unhide")} />
         </button>
       </div>
     );
@@ -108,12 +111,12 @@ export function HiddenCategoriesSection({
     <details>
       <summary className="flex cursor-pointer list-none items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
         <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90 rtl:[details[open]_&]:-rotate-90" />
-        <span>Hidden ({categories.length})</span>
+        <span>{t("heading", { count: categories.length })}</span>
         <span
-          title="Hidden categories keep their spot in their real group — unhide one to bring it back"
+          title={t("explainer")}
           className="text-neutral-400"
         >
-          <Icon name="lock" label="Hidden categories keep their spot in their real group — unhide one to bring it back" />
+          <Icon name="lock" label={t("explainer")} />
         </span>
       </summary>
 

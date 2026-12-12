@@ -34,5 +34,272 @@
     "previousYear": "Previous year",
     "nextYear": "Next year",
     "backTo": "Back to {month}"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "dismiss": "Dismiss",
+    "add": "Add",
+    "adding": "Adding…",
+    "name": "Name"
+  },
+  "budget": {
+    "readyToAssign": {
+      "states": {
+        "positive": {
+          "label": "Ready to Assign",
+          "hint": "Give it a job before you spend it"
+        },
+        "zero": {
+          "label": "All Money Assigned",
+          "hint": "Every bit of income has a job"
+        },
+        "negative": {
+          "label": "You assigned more than you have",
+          "hint": "Move money back to Ready to Assign to fix this"
+        }
+      },
+      "breakdown": "Breakdown",
+      "leftOver": "Left over from {month}",
+      "inflow": "Inflow: Ready to Assign in {month}",
+      "cashOverspending": "Cash overspending in {month}",
+      "assigned": "Assigned in {month}",
+      "assignedFuture": "Assigned in future months",
+      "total": "Ready to Assign",
+      "pillWarningLabel": "{label}: {amount}. Next month will start negative",
+      "nextMonthNegative": "Next month will start negative"
+    },
+    "monthSummary": {
+      "title": "Month summary",
+      "carriedOver": "Carried Over",
+      "assigned": "Assigned",
+      "activity": "Activity",
+      "available": "Available",
+      "cashOverspending": "Cash overspending",
+      "creditOverspending": "Credit Overspending",
+      "underfunded": "Underfunded",
+      "costToBeMe": "Cost to Be Me",
+      "nextMonthCostToBeMe": "Next month's Cost to Be Me"
+    },
+    "expectedIncome": {
+      "label": "Expected Income",
+      "saveError": "Couldn't save Expected Income. Try again.",
+      "set": "Set<sr> Expected Income</sr>",
+      "edit": "<sr>Edit Expected Income, </sr><ltr>{amount}</ltr>",
+      "surplus": "Surplus",
+      "shortfall": "Shortfall"
+    },
+    "assignMoney": {
+      "title": "Assign money",
+      "amount": "Amount",
+      "to": "To",
+      "afterAssigning": "After assigning",
+      "readyAfter": "Ready to Assign after",
+      "categoryAfter": "<bdi>{category}</bdi> after",
+      "overAssigned": "This assigns more than you have. You can still do it.",
+      "assigning": "Assigning…",
+      "assign": "Assign"
+    },
+    "nextMonthWarning": {
+      "ariaLabel": "Next-month Ready to Assign warning",
+      "title": "{nextMonth} will start at <ltr>{amount}</ltr>",
+      "body": "<ltr>{amount}</ltr> of cash overspending in {month} comes out of {nextMonth}'s Ready to Assign. Move money from other categories to cover it.",
+      "uncategorized": "Uncategorized",
+      "more": "+{count} more"
+    },
+    "autoAssign": {
+      "title": "Auto-Assign",
+      "groupLabel": "Auto-Assign {group}",
+      "previewLabel": "Auto-Assign {option} preview",
+      "previewTitle": "Auto-Assign: {option}",
+      "options": {
+        "underfunded": "Underfunded",
+        "assigned-last-month": "Assigned Last Month",
+        "spent-last-month": "Spent Last Month",
+        "average-assigned": "Average Assigned",
+        "average-spent": "Average Spent",
+        "reduce-overfunding": "Reduce Overfunding",
+        "reset-available": "Reset Available",
+        "reset-assigned": "Reset Assigned"
+      },
+      "noMoney": "No money to assign",
+      "nothingToChange": "Nothing to change",
+      "failed": "Auto-Assign failed",
+      "hidden": "(hidden)",
+      "partlyFunded": "partly funded",
+      "total": "Total",
+      "assigning": "Assigning…",
+      "confirm": "Confirm",
+      "undo": "Undo",
+      "undoFailed": "Undo failed: {reason}",
+      "tryAgain": "please try again",
+      "undone": "Undid {undone, plural, one {# change} other {# changes}}",
+      "undoneWithSkipped": "Undid {undone, plural, one {# change} other {# changes}}; {skipped} changed since and left as is",
+      "assignedTo": "Assigned {amount} to {count, plural, one {# category} other {# categories}}",
+      "freedFrom": "Freed {amount} from {count, plural, one {# category} other {# categories}}",
+      "withSkipped": "{done} ({skipped} changed since the preview, skipped)"
+    },
+    "moveMoney": {
+      "title": "Move money",
+      "dialogLabel": "Move money for {category}",
+      "direction": "Direction",
+      "outOf": "Out of <bdi>{category}</bdi>",
+      "into": "Into <bdi>{category}</bdi>",
+      "amount": "Amount",
+      "to": "To",
+      "from": "From",
+      "readyToAssignOption": "Ready to Assign: {amount}",
+      "moving": "Moving…",
+      "move": "Move"
+    },
+    "table": {
+      "showTransactions": "Show this month's transactions",
+      "budgeted": "Budgeted",
+      "activity": "Activity",
+      "available": "Available",
+      "category": "Category",
+      "targetColumn": "Target · {month}",
+      "noGroups": "No category groups yet. Use the “Add” button above to get started.",
+      "noMatches": "No categories match this filter in {month}."
+    },
+    "group": {
+      "deleteConfirm": "Delete the \"{group}\" category group? This can't be undone.",
+      "nameLabel": "Category group name",
+      "needed": "{amount} needed",
+      "locked": "Payment categories follow their accounts",
+      "rename": "Rename category group",
+      "delete": "Delete empty category group"
+    },
+    "category": {
+      "drag": "Drag to reorder or move to another group",
+      "hidden": "Hidden category",
+      "edit": "Rename or hide category",
+      "hide": "Hide category",
+      "unhide": "Unhide category",
+      "nameLabel": "Category name",
+      "rename": "Rename category"
+    },
+    "addGroup": {
+      "title": "Add category group"
+    },
+    "addCategory": {
+      "title": "Add category"
+    },
+    "underfunded": {
+      "allFunded": "Every target is funded this month.",
+      "needed": "<strong>{amount}</strong> still needed across {count, plural, one {# category} other {# categories}}",
+      "overspending": "<strong>{amount}</strong> overspending to cover",
+      "plusOverspending": ", plus <strong>{amount}</strong> overspending to cover",
+      "end": ".",
+      "hiddenIncluded": "{count} hidden included.",
+      "snoozedNotCounted": "{count} snoozed not counted.",
+      "showAll": "Show all",
+      "showOnlyThese": "Show only these"
+    },
+    "quickFilters": {
+      "label": "Quick filters",
+      "all": "All",
+      "snoozed": "Snoozed",
+      "underfunded": "Underfunded",
+      "overfunded": "Overfunded",
+      "available": "Money Available"
+    },
+    "deleteCategory": {
+      "title": "Delete category",
+      "heading": "Delete “<bdi>{category}</bdi>”?",
+      "moveTo": "Move {count, plural, one {# transaction} other {# transactions}} and assignments to…",
+      "choose": "Choose a category",
+      "empty": "It has no transactions or assignments.",
+      "returns": "{amount} from {months, plural, one {# month} other {# months}} returns to Ready to Assign.",
+      "cantUndo": "This can’t be undone. Its target is removed."
+    },
+    "hidden": {
+      "heading": "Hidden ({count})",
+      "explainer": "Hidden categories keep their spot in their real group — unhide one to bring it back"
+    },
+    "uncategorized": {
+      "name": "Uncategorized",
+      "nudge": "{count, plural, =1 {# needs a category} other {# need a category}}",
+      "budgetedTooltip": "Categorize these transactions instead of budgeting here"
+    },
+    "target": {
+      "overspentBar": "Overspent {excess}",
+      "creditOverspentBar": "Credit overspending {excess}",
+      "describe": {
+        "none": "No target",
+        "balance": "Have a balance of {amount}",
+        "balanceBy": "Have a balance of {amount} by {month}",
+        "weekly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every {weekday}",
+        "yearly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every year, due {due}",
+        "yearlyNoDate": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every year, due yearly",
+        "monthly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month",
+        "monthlyBy": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+      },
+      "due": {
+        "byMonth": "by {month}",
+        "noDate": "no date",
+        "weekly": "every {weekday}",
+        "yearly": "due {date}",
+        "byDay": "by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "thisMonth": "this month"
+      },
+      "history": {
+        "range": "{from} – {to}",
+        "onwards": "{from} onwards"
+      },
+      "haveOf": "{have} of {of}",
+      "add": "Add target",
+      "editLabel": "Edit target: {status}",
+      "more": "{amount} more",
+      "status": {
+        "funded": "Funded",
+        "overfunded": "Overfunded",
+        "on_track": "On track",
+        "underfunded": "Underfunded",
+        "overspent": "Overspent",
+        "credit_overspent": "Credit overspending",
+        "snoozed": "Snoozed",
+        "none": "No target"
+      }
+    },
+    "targetEditor": {
+      "formLabel": "Target",
+      "save": "Save target",
+      "unsnooze": "Unsnooze",
+      "snoozeFor": "Snooze for {month}",
+      "remove": "Remove",
+      "kindLabel": "Target type",
+      "kinds": {
+        "SET_ASIDE": "Set aside",
+        "REFILL": "Refill up to",
+        "BALANCE_DATED": "Balance by date",
+        "BALANCE": "Balance with no date"
+      },
+      "amount": "Amount",
+      "repeats": "Repeats",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "byMonth": "By month",
+      "every": "Every",
+      "dueDate": "Due date",
+      "dueDay": "Due day (optional)",
+      "dueDayPlaceholder": "e.g. 15",
+      "appliesOnwards": "Applies from <strong>{from}</strong> onwards.",
+      "appliesUntil": "Applies from <strong>{from}</strong> until {until}.",
+      "earlierKeep": "{month} and earlier keep: {target}.",
+      "earlierNone": "{month} and earlier had no target, and stay that way.",
+      "replacesThisMonth": "This replaces the change already made for this month.",
+      "laterKeeps": "{month} onwards keeps its own change.",
+      "history": "Target history",
+      "neverHad": "Never had a target.",
+      "rangeLabel": "{range}:",
+      "thisMonth": "This month",
+      "needed": "Needed",
+      "fundedSoFar": "Funded so far",
+      "due": "Due",
+      "wholeTarget": "Whole target"
+    }
   }
 }

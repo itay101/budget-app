@@ -1,5 +1,6 @@
 import en from "@/i18n/messages/en.json";
 import he from "@/i18n/messages/he.json";
+import { testTranslator } from "@/i18n/testTranslator";
 
 type Messages = { [key: string]: string | Messages };
 
@@ -11,11 +12,12 @@ function flatten(messages: Messages, prefix = ""): Record<string, string> {
   }, {});
 }
 
+/** The arguments a message reads: `{name}` and `{count, plural, …}` alike. */
 function placeholders(messages: Messages): Record<string, string[]> {
   return Object.fromEntries(
     Object.entries(flatten(messages)).map(([key, value]) => [
       key,
-      [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(),
+      [...new Set([...value.matchAll(/\{\s*(\w+)\s*[,}]/g)].map((m) => m[1]))].sort(),
     ]),
   );
 }
@@ -31,10 +33,32 @@ describe("translations", () => {
     expect(placeholders(he)).toEqual(placeholders(en));
   });
 
+  // testTranslator (what Jest renders with) only knows these, so a message
+  // using another ICU type would pass in the app and fail every test.
+  it("only uses the ICU argument types the test translator knows", () => {
+    for (const messages of [en, he]) {
+      const types = Object.values(flatten(messages)).flatMap((value) =>
+        [...value.matchAll(/\{\s*\w+\s*,\s*(\w+)/g)].map((m) => m[1]),
+      );
+      expect(types.filter((type) => !["plural", "selectordinal", "select"].includes(type))).toEqual([]);
+    }
+  });
+
   it("has no empty strings", () => {
     for (const messages of [en, he]) {
       const empty = Object.entries(flatten(messages)).filter(([, value]) => value.trim() === "");
       expect(empty).toEqual([]);
     }
+  });
+});
+
+describe("budget messages", () => {
+  const t = testTranslator("budget");
+
+  // #182's spec says "N need a category"; one transaction reads "needs".
+  it("words the Uncategorized nudge for one and for many", () => {
+    expect(t("uncategorized.nudge", { count: 0 })).toBe("0 need a category");
+    expect(t("uncategorized.nudge", { count: 1 })).toBe("1 needs a category");
+    expect(t("uncategorized.nudge", { count: 2 })).toBe("2 need a category");
   });
 });

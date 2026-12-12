@@ -10,6 +10,9 @@ const customJestConfig = {
   testEnvironment: "node",
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
+    // next-intl ships as ES modules Jest can't load; components under
+    // test get the English messages instead, no provider needed (#199).
+    "^next-intl$": "<rootDir>/src/i18n/nextIntlJestMock.tsx",
   },
   // Jest's default testMatch picks up any *.spec.ts too, which would
   // otherwise include the Playwright specs in e2e/ - those must only

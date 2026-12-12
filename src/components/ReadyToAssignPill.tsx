@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type Ref } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
@@ -24,40 +25,28 @@ type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
 /**
- * Each Ready to Assign state's copy and colours (#136, variant B). Every
- * state has an icon and a label, so colour is never the only signal. The
- * green and red reuse the Funded and Overspent tokens, which are the same
- * fills #136 settled on. Class names are spelled out in full so Tailwind
- * finds them.
+ * Each Ready to Assign state's icon and colours (#136, variant B); its
+ * label and hint are in the messages under budget.readyToAssign.states.
+ * Every state has an icon and a label, so colour is never the only
+ * signal. The green and red reuse the Funded and Overspent tokens, which
+ * are the same fills #136 settled on. Class names are spelled out in full
+ * so Tailwind finds them.
  */
-const READY_TO_ASSIGN_STYLE: Record<
-  ReadyToAssignState,
-  { label: string; hint: string; icon: string; fill: string }
-> = {
-  positive: {
-    label: "Ready to Assign",
-    hint: "Give it a job before you spend it",
-    icon: "savings",
-    fill: "bg-target-funded-bg text-target-funded-fg",
-  },
-  zero: {
-    label: "All Money Assigned",
-    hint: "Every bit of income has a job",
-    icon: "check_circle",
-    fill: "bg-neutral-100 text-neutral-800",
-  },
-  negative: {
-    label: "You assigned more than you have",
-    hint: "Move money back to Ready to Assign to fix this",
-    icon: "error",
-    fill: "bg-target-overspent-bg text-target-overspent-fg",
-  },
+const READY_TO_ASSIGN_STYLE: Record<ReadyToAssignState, { icon: string; fill: string }> = {
+  positive: { icon: "savings", fill: "bg-target-funded-bg text-target-funded-fg" },
+  zero: { icon: "check_circle", fill: "bg-neutral-100 text-neutral-800" },
+  negative: { icon: "error", fill: "bg-target-overspent-bg text-target-overspent-fg" },
 };
+
+type StateStyle = { icon: string; fill: string };
 
 /** An amount that never reorders next to right-to-left text. */
 function Amount({ milliunits, currency }: { milliunits: number; currency: string }) {
   return <bdi dir="ltr">{formatMilliunits(milliunits, currency)}</bdi>;
 }
+
+/** The rich-text tag the messages wrap amounts in: `<ltr>{amount}</ltr>`. */
+const ltr = (chunks: React.ReactNode) => <bdi dir="ltr">{chunks}</bdi>;
 
 /** One signed Breakdown line. `amount` is the line's size; `sign` is its
  * role in the sum, shown with a true minus sign. */
@@ -77,7 +66,7 @@ function BreakdownLine({
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
       <dt className="text-body text-neutral-600">{label}</dt>
-      <dd className="whitespace-nowrap text-body tabular-nums text-neutral-800">
+      <dd dir="ltr" className="whitespace-nowrap text-body tabular-nums text-neutral-800">
         {shownSign}
         <Amount milliunits={Math.abs(amount)} currency={currency} />
       </dd>
@@ -140,7 +129,8 @@ export function ReadyToAssignPill({
   const autoAssign = useAutoAssign();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const style = READY_TO_ASSIGN_STYLE[breakdown.state];
+  const { state } = breakdown;
+  const style = READY_TO_ASSIGN_STYLE[state];
 
   useEffect(() => {
     if (!open) return;
@@ -166,6 +156,7 @@ export function ReadyToAssignPill({
         triggerRef={triggerRef}
         open={open}
         onOpen={() => setOpen(true)}
+        state={state}
         style={style}
         total={breakdown.total}
         currency={currency}
@@ -232,7 +223,7 @@ function ReadyToAssignDrawer({
 }: {
   closeRef: Ref<HTMLButtonElement>;
   onClose: () => void;
-  style: (typeof READY_TO_ASSIGN_STYLE)[ReadyToAssignState];
+  style: StateStyle;
   breakdown: ReadyToAssignBreakdown;
   currency: string;
   month: string;
@@ -257,76 +248,16 @@ function ReadyToAssignDrawer({
         aria-labelledby="ready-to-assign-title"
         className="absolute inset-x-0 bottom-0 max-h-sheet overflow-y-auto rounded-t-lg border border-neutral-200 bg-neutral-0 p-300 shadow-lg md:inset-y-0 md:start-auto md:end-0 md:max-h-none md:w-96 md:rounded-none md:rounded-s-lg"
       >
-        <div className="mb-200 flex items-center justify-between">
-          <h2 id="ready-to-assign-title" className="text-h3 text-neutral-800">
-            {monthName}
-          </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100"
-          >
-            <Icon name="close" label="Close" />
-          </button>
-        </div>
-
-        <div className={`rounded-lg p-200 ${style.fill}`}>
-          <div className="flex items-center gap-1 text-small font-medium">
-            <Icon name={style.icon} />
-            {style.label}
-          </div>
-          <div className="text-display tabular-nums">
-            <Amount milliunits={breakdown.total} currency={currency} />
-          </div>
-          <p className="text-small">{style.hint}</p>
-        </div>
-
-        <h3 className="mb-1 mt-300 text-small font-medium uppercase tracking-wide text-neutral-600">
-          Breakdown
-        </h3>
-        <dl>
-          <BreakdownLine
-            label={`Left over from ${previousMonthName}`}
-            sign="+"
-            amount={breakdown.leftOver}
-            currency={currency}
-          />
-          <BreakdownLine
-            label={`Inflow: Ready to Assign in ${monthName}`}
-            sign="+"
-            amount={breakdown.inflow}
-            currency={currency}
-          />
-          <BreakdownLine
-            label={`Cash overspending in ${previousMonthName}`}
-            sign="−"
-            amount={breakdown.overspent}
-            currency={currency}
-          />
-          <BreakdownLine
-            label={`Assigned in ${monthName}`}
-            sign="−"
-            amount={breakdown.assigned}
-            currency={currency}
-          />
-          {!isPast && (
-            <BreakdownLine
-              label="Assigned in future months"
-              sign="−"
-              amount={breakdown.assignedFuture}
-              currency={currency}
-            />
-          )}
-          <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
-            <dt className="text-body font-semibold text-neutral-800">Ready to Assign</dt>
-            <dd
-              className={`whitespace-nowrap rounded-sm px-1 text-body font-semibold tabular-nums ${style.fill}`}
-            >
-              =<Amount milliunits={breakdown.total} currency={currency} />
-            </dd>
-          </div>
-        </dl>
+        <DrawerHeader monthName={monthName} closeRef={closeRef} onClose={onClose} />
+        <StateCard state={breakdown.state} style={style} total={breakdown.total} currency={currency} />
+        <BreakdownList
+          breakdown={breakdown}
+          style={style}
+          currency={currency}
+          monthName={monthName}
+          previousMonthName={previousMonthName}
+          isPast={isPast}
+        />
 
         <MonthSummarySection
           summary={summary}
@@ -431,26 +362,27 @@ function MonthSummarySection({
   setExpectedIncome: (formData: FormData) => Promise<void>;
 }) {
   const [open, setOpen] = useState(startsExpanded);
+  const t = useTranslations("budget.monthSummary");
   return (
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      aria-label="Month summary"
+      aria-label={t("title")}
       className="mt-300"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium uppercase tracking-wide text-neutral-600 [&::-webkit-details-marker]:hidden">
-        Month summary
+        {t("title")}
         <Icon name={open ? "expand_less" : "expand_more"} />
       </summary>
       <table className="mt-1 w-full">
         <tbody>
-          <SummaryLine label="Carried Over" amount={summary.carriedOver} currency={currency} />
-          <SummaryLine label="Assigned" amount={summary.assigned} currency={currency} />
-          <SummaryLine label="Activity" amount={summary.activity} currency={currency} />
-          <SummaryLine label="Available" amount={summary.available} currency={currency} total />
+          <SummaryLine label={t("carriedOver")} amount={summary.carriedOver} currency={currency} />
+          <SummaryLine label={t("assigned")} amount={summary.assigned} currency={currency} />
+          <SummaryLine label={t("activity")} amount={summary.activity} currency={currency} />
+          <SummaryLine label={t("available")} amount={summary.available} currency={currency} total />
           {summary.cashOverspending !== 0 && (
             <SummaryLine
-              label="Cash overspending"
+              label={t("cashOverspending")}
               amount={summary.cashOverspending}
               currency={currency}
               className="text-target-overspent-fg"
@@ -458,17 +390,17 @@ function MonthSummarySection({
           )}
           {summary.creditOverspending !== 0 && (
             <SummaryLine
-              label="Credit Overspending"
+              label={t("creditOverspending")}
               amount={summary.creditOverspending}
               currency={currency}
               className="text-target-credit-fg"
             />
           )}
-          <SummaryLine label="Underfunded" amount={summary.underfunded} currency={currency} />
-          <SummaryLine label="Cost to Be Me" amount={summary.costToBeMe} currency={currency} />
+          <SummaryLine label={t("underfunded")} amount={summary.underfunded} currency={currency} />
+          <SummaryLine label={t("costToBeMe")} amount={summary.costToBeMe} currency={currency} />
           {summary.nextMonthCostToBeMe !== null && (
             <SummaryLine
-              label="Next month's Cost to Be Me"
+              label={t("nextMonthCostToBeMe")}
               amount={summary.nextMonthCostToBeMe}
               currency={currency}
             />
@@ -509,6 +441,8 @@ function ExpectedIncomeLines({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { expectedIncome, expectedIncomeLeftOver: leftOver } = summary;
+  const t = useTranslations("budget.expectedIncome");
+  const tCommon = useTranslations("common");
 
   function startEditing() {
     setAmountInput(expectedIncome === null ? "" : String(milliunitsToNumber(expectedIncome)));
@@ -524,7 +458,7 @@ function ExpectedIncomeLines({
         await setExpectedIncome(formData);
         setEditing(false);
       } catch {
-        setError("Couldn't save Expected Income. Try again.");
+        setError(t("saveError"));
       }
     });
   }
@@ -532,10 +466,10 @@ function ExpectedIncomeLines({
   return (
     <div className="mt-1 border-t border-neutral-200 pt-1">
       {editing ? (
-        <form onSubmit={handleSubmit} aria-label="Expected Income" className="flex items-center gap-2 py-1">
+        <form onSubmit={handleSubmit} aria-label={t("label")} className="flex items-center gap-2 py-1">
           <input type="hidden" name="month" value={month} />
           <label htmlFor="expected-income-amount" className="flex-1 text-body text-neutral-600">
-            Expected Income
+            {t("label")}
           </label>
           <MoneyInput
             id="expected-income-amount"
@@ -552,40 +486,37 @@ function ExpectedIncomeLines({
             disabled={pending}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
-            Save
+            {tCommon("save")}
           </button>
           <button
             type="button"
             onClick={() => setEditing(false)}
             className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
           >
-            Cancel
+            {tCommon("cancel")}
           </button>
         </form>
       ) : (
         <div className="flex items-center justify-between gap-4 py-1">
-          <span className="text-body text-neutral-600">Expected Income</span>
+          <span className="text-body text-neutral-600">{t("label")}</span>
           <button
             type="button"
             onClick={startEditing}
             className="whitespace-nowrap rounded-sm px-1 text-body tabular-nums text-neutral-800 hover:bg-neutral-100"
           >
-            {expectedIncome === null ? (
-              <>
-                Set<span className="sr-only"> Expected Income</span>
-              </>
-            ) : (
-              <>
-                <span className="sr-only">Edit Expected Income, </span>
-                <Amount milliunits={expectedIncome} currency={currency} />
-              </>
-            )}
+            {expectedIncome === null
+              ? t.rich("set", { sr: (chunks) => <span className="sr-only">{chunks}</span> })
+              : t.rich("edit", {
+                  sr: (chunks) => <span className="sr-only">{chunks}</span>,
+                  ltr,
+                  amount: formatMilliunits(expectedIncome, currency),
+                })}
           </button>
         </div>
       )}
       {leftOver !== null && (
         <div className="flex items-center justify-between gap-4 py-1">
-          <span className="text-body text-neutral-600">{leftOver >= 0 ? "Surplus" : "Shortfall"}</span>
+          <span className="text-body text-neutral-600">{leftOver >= 0 ? t("surplus") : t("shortfall")}</span>
           <span
             className={`whitespace-nowrap text-body tabular-nums ${
               leftOver >= 0 ? "text-target-funded-fg" : "text-target-overspent-fg"
@@ -629,6 +560,7 @@ function AssignMoneyForm({
   const [amountInput, setAmountInput] = useState(() => prefillAmount(total));
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const [pending, startTransition] = useTransition();
+  const t = useTranslations("budget.assignMoney");
 
   if (categories.length === 0) return null;
 
@@ -646,16 +578,16 @@ function AssignMoneyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-300 space-y-2" aria-label="Assign money">
+    <form onSubmit={handleSubmit} className="mt-300 space-y-2" aria-label={t("title")}>
       <h3 className="text-small font-medium uppercase tracking-wide text-neutral-600">
-        Assign money
+        {t("title")}
       </h3>
       <input type="hidden" name="fromCategoryId" value={READY_TO_ASSIGN} />
       <input type="hidden" name="month" value={month} />
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="block text-small text-neutral-600" htmlFor="assign-amount">
-            Amount
+            {t("amount")}
           </label>
           <MoneyInput
             id="assign-amount"
@@ -670,7 +602,7 @@ function AssignMoneyForm({
         </div>
         <div>
           <label className="block text-small text-neutral-600" htmlFor="assign-to">
-            To
+            {t("to")}
           </label>
           <select
             id="assign-to"
@@ -691,7 +623,7 @@ function AssignMoneyForm({
         categoryAfter={category.available + amount}
         currency={currency}
       />
-      <AssignButton pending={pending} disabled={amount <= 0} />
+      <AssignButton pending={pending} disabled={amount <= 0} label={pending ? t("assigning") : t("assign")} />
     </form>
   );
 }
@@ -709,20 +641,21 @@ function AssignPreview({
   categoryAfter: number;
   currency: string;
 }) {
+  const t = useTranslations("budget.assignMoney");
   const overAssigned = readyAfter < 0;
   const readyClass = overAssigned ? "font-semibold text-target-overspent-fg" : "text-neutral-800";
   return (
     <>
-      <div aria-label="After assigning" className="rounded-sm bg-neutral-100 px-2 py-1 text-small">
+      <div aria-label={t("afterAssigning")} className="rounded-sm bg-neutral-100 px-2 py-1 text-small">
         <p className="flex justify-between gap-2">
-          <span className="text-neutral-600">Ready to Assign after</span>
+          <span className="text-neutral-600">{t("readyAfter")}</span>
           <span className={`tabular-nums ${readyClass}`}>
             <Amount milliunits={readyAfter} currency={currency} />
           </span>
         </p>
         <p className="flex justify-between gap-2">
           <span className="text-neutral-600">
-            <bdi>{categoryName}</bdi> after
+            {t.rich("categoryAfter", { category: categoryName, bdi: (chunks) => <bdi>{chunks}</bdi> })}
           </span>
           <span className="tabular-nums text-neutral-800">
             <Amount milliunits={categoryAfter} currency={currency} />
@@ -731,7 +664,7 @@ function AssignPreview({
       </div>
       {overAssigned && (
         <p role="status" className="text-small text-target-overspent-fg">
-          This assigns more than you have. You can still do it.
+          {t("overAssigned")}
         </p>
       )}
     </>
@@ -744,7 +677,7 @@ function prefillAmount(total: number): string {
   return total > 0 ? String(milliunitsToNumber(total)) : "";
 }
 
-function AssignButton({ pending, disabled }: { pending: boolean; disabled: boolean }) {
+function AssignButton({ pending, disabled, label }: { pending: boolean; disabled: boolean; label: string }) {
   return (
     <div className="flex justify-end">
       <button
@@ -752,7 +685,7 @@ function AssignButton({ pending, disabled }: { pending: boolean; disabled: boole
         disabled={pending || disabled}
         className="rounded-sm bg-brand-700 px-3 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
       >
-        {pending ? "Assigning…" : "Assign"}
+        {label}
       </button>
     </div>
   );
@@ -768,11 +701,137 @@ function fromNestedDialog(target: EventTarget | null): boolean {
   return dialog !== null && dialog.getAttribute("aria-labelledby") !== "ready-to-assign-title";
 }
 
+/** The drawer's month title and close button. */
+function DrawerHeader({
+  monthName,
+  closeRef,
+  onClose,
+}: {
+  monthName: string;
+  closeRef: Ref<HTMLButtonElement>;
+  onClose: () => void;
+}) {
+  const t = useTranslations("common");
+  return (
+    <div className="mb-200 flex items-center justify-between">
+      <h2 id="ready-to-assign-title" className="text-h3 text-neutral-800">
+        {monthName}
+      </h2>
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={onClose}
+        className="rounded-sm p-1 text-neutral-600 hover:bg-neutral-100"
+      >
+        <Icon name="close" label={t("close")} />
+      </button>
+    </div>
+  );
+}
+
+/** The month's figure, coloured by its state, with the state's hint. */
+function StateCard({
+  state,
+  style,
+  total,
+  currency,
+}: {
+  state: ReadyToAssignState;
+  style: StateStyle;
+  total: number;
+  currency: string;
+}) {
+  const t = useTranslations("budget.readyToAssign.states");
+  return (
+    <div className={`rounded-lg p-200 ${style.fill}`}>
+      <div className="flex items-center gap-1 text-small font-medium">
+        <Icon name={style.icon} />
+        {t(`${state}.label`)}
+      </div>
+      <div className="text-display tabular-nums">
+        <Amount milliunits={total} currency={currency} />
+      </div>
+      <p className="text-small">{t(`${state}.hint`)}</p>
+    </div>
+  );
+}
+
+/** The Breakdown, whose signed lines add up to the total (ADR 0009). An
+ * earlier month has no "Assigned in future months" line. */
+function BreakdownList({
+  breakdown,
+  style,
+  currency,
+  monthName,
+  previousMonthName,
+  isPast,
+}: {
+  breakdown: ReadyToAssignBreakdown;
+  style: StateStyle;
+  currency: string;
+  monthName: string;
+  previousMonthName: string;
+  isPast: boolean;
+}) {
+  const t = useTranslations("budget.readyToAssign");
+  return (
+    <>
+      <h3 className="mb-1 mt-300 text-small font-medium uppercase tracking-wide text-neutral-600">
+        {t("breakdown")}
+      </h3>
+      <dl>
+        <BreakdownLine
+          label={t("leftOver", { month: previousMonthName })}
+          sign="+"
+          amount={breakdown.leftOver}
+          currency={currency}
+        />
+        <BreakdownLine
+          label={t("inflow", { month: monthName })}
+          sign="+"
+          amount={breakdown.inflow}
+          currency={currency}
+        />
+        <BreakdownLine
+          label={t("cashOverspending", { month: previousMonthName })}
+          sign="−"
+          amount={breakdown.overspent}
+          currency={currency}
+        />
+        <BreakdownLine
+          label={t("assigned", { month: monthName })}
+          sign="−"
+          amount={breakdown.assigned}
+          currency={currency}
+        />
+        {!isPast && (
+          <BreakdownLine
+            label={t("assignedFuture")}
+            sign="−"
+            amount={breakdown.assignedFuture}
+            currency={currency}
+          />
+        )}
+        <div className="mt-1 flex items-baseline justify-between gap-4 border-t border-neutral-200 pt-2">
+          <dt className="text-body font-semibold text-neutral-800">{t("total")}</dt>
+          <dd
+            dir="ltr"
+            className={`whitespace-nowrap rounded-sm px-1 text-body font-semibold tabular-nums ${style.fill}`}
+          >
+            =<Amount milliunits={breakdown.total} currency={currency} />
+          </dd>
+        </div>
+      </dl>
+    </>
+  );
+}
+
 /** Toolbar pill button, with an optional Next-Month Warning red dot (#226). */
 function ReadyToAssignTrigger({
   triggerRef,
   open,
   onOpen,
+  state,
   style,
   total,
   currency,
@@ -781,11 +840,14 @@ function ReadyToAssignTrigger({
   triggerRef: Ref<HTMLButtonElement>;
   open: boolean;
   onOpen: () => void;
-  style: (typeof READY_TO_ASSIGN_STYLE)[ReadyToAssignState];
+  state: ReadyToAssignState;
+  style: StateStyle;
   total: number;
   currency: string;
   warn: boolean;
 }) {
+  const t = useTranslations("budget.readyToAssign");
+  const label = t(`states.${state}.label`);
   return (
     <button
       ref={triggerRef}
@@ -794,18 +856,16 @@ function ReadyToAssignTrigger({
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={
-        warn
-          ? `${style.label}: ${formatMilliunits(total, currency)}. Next month will start negative`
-          : undefined
+        warn ? t("pillWarningLabel", { label, amount: formatMilliunits(total, currency) }) : undefined
       }
-      title={warn ? "Next month will start negative" : undefined}
+      title={warn ? t("nextMonthNegative") : undefined}
       className={`relative flex items-center gap-1 rounded-full px-3 py-1 text-body font-semibold ${style.fill}`}
     >
       <Icon name={style.icon} />
       <span className="tabular-nums">
         <Amount milliunits={total} currency={currency} />
       </span>
-      <span className="hidden font-normal md:inline">{style.label}</span>
+      <span className="hidden font-normal md:inline">{label}</span>
       {warn ? (
         <span
           aria-hidden="true"
@@ -839,21 +899,28 @@ function NextMonthWarningCallout({
   transferAvailable: (formData: FormData) => Promise<void>;
 }) {
   const uncategorizedHref = activityTransactionsHref(UNCATEGORIZED, month);
+  const t = useTranslations("budget.nextMonthWarning");
 
   return (
     <div
       role="status"
-      aria-label="Next-month Ready to Assign warning"
+      aria-label={t("ariaLabel")}
       className="mt-300 rounded-lg bg-target-overspent-bg p-200 text-target-overspent-fg"
     >
       <p className="text-body font-semibold">
-        {nextMonthName} will start at{" "}
-        <Amount milliunits={warning.nextMonthReadyToAssign} currency={currency} />
+        {t.rich("title", {
+          nextMonth: nextMonthName,
+          amount: formatMilliunits(warning.nextMonthReadyToAssign, currency),
+          ltr,
+        })}
       </p>
       <p className="mt-1 text-small">
-        <Amount milliunits={warning.cashOverspending} currency={currency} /> of cash overspending
-        in {monthName} comes out of {nextMonthName}&apos;s Ready to Assign. Move money from other
-        categories to cover it.
+        {t.rich("body", {
+          amount: formatMilliunits(warning.cashOverspending, currency),
+          month: monthName,
+          nextMonth: nextMonthName,
+          ltr,
+        })}
       </p>
       <ul className="mt-2 space-y-1 text-small">
         {warning.categories.map((category) => {
@@ -866,7 +933,7 @@ function NextMonthWarningCallout({
             return (
               <li key="uncategorized">
                 <Link href={uncategorizedHref} className="font-medium underline-offset-2 hover:underline">
-                  Uncategorized {amount}
+                  {t("uncategorized")} {amount}
                 </Link>
               </li>
             );
@@ -891,7 +958,7 @@ function NextMonthWarningCallout({
             </li>
           );
         })}
-        {warning.moreCount > 0 && <li>+{warning.moreCount} more</li>}
+        {warning.moreCount > 0 && <li>{t("more", { count: warning.moreCount })}</li>}
       </ul>
     </div>
   );

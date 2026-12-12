@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { milliunitsToNumber } from "@/lib/money";
 import { MoneyInput } from "@/components/MoneyInput";
 import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
@@ -37,6 +38,8 @@ export function CategoryAmountCells({
   transferAvailable: (formData: FormData) => Promise<void>;
   categoryOptions: GroupOption[];
 }) {
+  const t = useTranslations("budget.table");
+  const tCommon = useTranslations("common");
   return (
     <>
       <form
@@ -46,7 +49,7 @@ export function CategoryAmountCells({
         <input type="hidden" name="categoryId" value={category.id} />
         <input type="hidden" name="month" value={month} />
         <label className="mb-1 block text-small text-neutral-600 sm:hidden">
-          Budgeted
+          {t("budgeted")}
         </label>
         <div className="flex items-center gap-1">
           <MoneyInput
@@ -58,14 +61,14 @@ export function CategoryAmountCells({
           <button
             type="submit"
             className="rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10"
-            title="Save"
+            title={tCommon("save")}
           >
-            <Icon name="check" label="Save" />
+            <Icon name="check" label={tCommon("save")} />
           </button>
         </div>
       </form>
       <div className="text-neutral-800 sm:col-span-1 sm:text-end">
-        <div className="text-small text-neutral-600 sm:hidden">Activity</div>
+        <div className="text-small text-neutral-600 sm:hidden">{t("activity")}</div>
         <ActivityLink
           categoryId={category.id}
           month={month}
@@ -74,7 +77,7 @@ export function CategoryAmountCells({
         />
       </div>
       <div className="sm:col-span-1 sm:text-end">
-        <div className="text-small text-neutral-600 sm:hidden">Available</div>
+        <div className="text-small text-neutral-600 sm:hidden">{t("available")}</div>
         <MoveMoneyPopover
           categoryId={category.id}
           categoryName={category.name}

@@ -84,9 +84,10 @@ export default async function BudgetPage({
   }
   const { month } = viewed;
   const monthKey = formatBudgetMonth(month);
-  const [t, tNav, locale] = await Promise.all([
+  const [t, tNav, tTable, locale] = await Promise.all([
     getTranslations("monthHeader"),
     getTranslations("nav"),
+    getTranslations("budget.table"),
     getLocale(),
   ]);
   const formatLocale = intlLocale(locale);
@@ -113,7 +114,7 @@ export default async function BudgetPage({
 
   const filter = parseQuickFilter(params.filter);
   const allRows = [...groups.flatMap((group) => group.categories), ...hiddenCategories];
-  const table = budgetTable(filter, groups, hiddenCategories, month);
+  const table = budgetTable(filter, groups, hiddenCategories);
 
   return (
     <div className="space-y-300">
@@ -150,9 +151,9 @@ export default async function BudgetPage({
               categoryOptions={categoryOptions}
               transferAvailable={transferAvailable}
               setExpectedIncome={setExpectedIncome}
-              monthName={monthLabel(month)}
-              nextMonthName={monthLabel(addMonths(month, 1))}
-              previousMonthName={monthLabel(addMonths(month, -1))}
+              monthName={monthLabel(month, "long", formatLocale)}
+              nextMonthName={monthLabel(addMonths(month, 1), "long", formatLocale)}
+              previousMonthName={monthLabel(addMonths(month, -1), "long", formatLocale)}
               isPast={month.getTime() < current.getTime()}
               nextMonthWarning={nextMonthWarning}
               summary={monthSummary}
@@ -175,13 +176,13 @@ export default async function BudgetPage({
           <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
             <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 sm:grid sm:grid-cols-budget lg:grid-cols-budget-targets lg:gap-x-4">
               <div className="flex items-center gap-2">
-                <span>Category</span>
+                <span>{tTable("category")}</span>
                 <AddCategoryGroupPopover createCategoryGroup={createCategoryGroup} />
               </div>
-              <div className="hidden lg:block">Target · {monthLabel(month, "short")}</div>
-              <div className="hidden text-end sm:block">Budgeted</div>
-              <div className="hidden text-end sm:block">Activity</div>
-              <div className="hidden text-end sm:block">Available</div>
+              <div className="hidden lg:block">{tTable("targetColumn", { month: monthLabel(month, "short", formatLocale) })}</div>
+              <div className="hidden text-end sm:block">{tTable("budgeted")}</div>
+              <div className="hidden text-end sm:block">{tTable("activity")}</div>
+              <div className="hidden text-end sm:block">{tTable("available")}</div>
             </div>
 
             <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
@@ -210,7 +211,9 @@ export default async function BudgetPage({
             ))}
 
             {table.emptyMessage && (
-              <div className="px-200 py-300 text-body text-neutral-600">{table.emptyMessage}</div>
+              <div className="px-200 py-300 text-body text-neutral-600">
+                {tTable(table.emptyMessage, { month: monthLabel(month, "long", formatLocale) })}
+              </div>
             )}
 
             {table.hiddenSection.length > 0 && (
