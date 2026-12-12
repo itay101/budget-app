@@ -1,4 +1,4 @@
-import { axisTicks, formatAxisMilliunits } from "@/lib/chartAxis";
+import { axisTicks, formatAxisMilliunits, signedAxisTicks } from "@/lib/chartAxis";
 
 const strip = (s: string) => s.replace(/[⁦⁩]/g, "");
 
@@ -28,6 +28,27 @@ describe("axisTicks", () => {
   it("is just zero when there's nothing to plot", () => {
     expect(axisTicks(0)).toEqual([0]);
     expect(axisTicks(-5_000)).toEqual([0]);
+  });
+});
+
+describe("signedAxisTicks", () => {
+  it("matches axisTicks when nothing is below zero", () => {
+    expect(signedAxisTicks(0, 37_000_000)).toEqual(axisTicks(37_000_000));
+    expect(signedAxisTicks(5_000_000, 37_000_000)).toEqual(axisTicks(37_000_000));
+  });
+
+  it("steps below zero on the same step, with zero always a tick", () => {
+    expect(signedAxisTicks(-3_000_000, 37_000_000)).toEqual([
+      -10_000_000, 0, 10_000_000, 20_000_000, 30_000_000, 40_000_000,
+    ]);
+  });
+
+  it("runs only below zero when everything is negative", () => {
+    expect(signedAxisTicks(-8_500_000, -1_000_000)).toEqual([-10_000_000, -5_000_000, 0]);
+  });
+
+  it("is just zero when there's nothing to plot", () => {
+    expect(signedAxisTicks(0, 0)).toEqual([0]);
   });
 });
 
