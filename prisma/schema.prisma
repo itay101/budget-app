@@ -397,6 +397,12 @@ model User {
   // the app never does today.
   defaultBudgetId String?
   defaultBudget   Budget?   @relation("UserDefaultBudget", fields: [defaultBudgetId], references: [id], onDelete: SetNull)
+  // The UI language this User picked (#199, ADR 0016): one of LOCALES in
+  // src/lib/locale.ts ("en", "he"). Null until they pick one, which means
+  // "follow the browser". A per-user preference like defaultBudgetId, so
+  // changing it writes no AuditEntry. The NEXT_LOCALE cookie is the fast
+  // copy each request reads; the sign-in callback restores it from here.
+  locale        String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
