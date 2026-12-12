@@ -49,14 +49,18 @@ export async function getReflectOptions(budgetId: string): Promise<ReflectOption
 const REGULAR_CATEGORY = { systemKind: null, paymentForAccountId: null } satisfies Prisma.CategoryWhereInput;
 
 /**
- * An Uncategorized row that is spending: not either side of a Transfer
- * (ADR 0007), not a Starting Balance, which is the account's opening money
+ * An Uncategorized row that is spending: money out only, because an
+ * uncategorized inflow is almost always income that hasn't been assigned to
+ * Ready to Assign yet (an imported salary, say) and would otherwise show as
+ * a large negative spend. Also not either side of a Transfer (ADR 0007),
+ * not a Starting Balance, which is the account's opening money
  * rather than anything spent, and not a split's parent, whose lines already
  * count in their own categories (ADR 0016). An uncategorized line still
  * counts here.
  */
 const UNCATEGORIZED_SPENDING = {
   categoryId: null,
+  amount: { lt: 0 },
   transferTransactionId: null,
   splitLines: { none: {} },
   OR: [{ payeeId: null }, { payee: { name: { not: STARTING_BALANCE_PAYEE } } }],

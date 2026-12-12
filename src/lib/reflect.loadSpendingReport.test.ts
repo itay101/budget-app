@@ -15,6 +15,7 @@ const current = new Date(Date.UTC(2026, 11, 1));
 const regular = { systemKind: null, paymentForAccountId: null };
 const uncategorized = {
   categoryId: null,
+  amount: { lt: 0 },
   transferTransactionId: null,
   splitLines: { none: {} },
   OR: [{ payeeId: null }, { payee: { name: { not: "Starting Balance" } } }],
