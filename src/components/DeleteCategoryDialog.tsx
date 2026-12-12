@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
 import { useEscapeKey } from "@/components/useEscapeKey";
@@ -31,10 +32,6 @@ export function CategoryDeleteProvider({ value, children }: { value: CategoryDel
   return <CategoryDeleteContext.Provider value={value}>{children}</CategoryDeleteContext.Provider>;
 }
 
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /**
  * The trash icon in a category's inline rename row, next to Hide or
  * Unhide. Renders nothing for a category that can't be deleted: Inflow:
@@ -48,6 +45,7 @@ export function DeleteCategoryButton({
   category: { id: string; name: string };
   disabled?: boolean;
 }) {
+  const t = useTranslations("budget.deleteCategory");
   const [open, setOpen] = useState(false);
   const categoryDelete = useContext(CategoryDeleteContext);
   const info = categoryDelete?.info[category.id];
@@ -58,10 +56,10 @@ export function DeleteCategoryButton({
         type="button"
         onClick={() => setOpen(true)}
         disabled={disabled}
-        title="Delete category"
+        title={t("title")}
         className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
       >
-        <Icon name="delete" label="Delete category" />
+        <Icon name="delete" label={t("title")} />
       </button>
       {open && (
         <DeleteCategoryDialog
@@ -103,6 +101,8 @@ export function DeleteCategoryDialog({
   onClose: () => void;
   onDeleted: () => void;
 }) {
+  const t = useTranslations("budget.deleteCategory");
+  const tCommon = useTranslations("common");
   const [replacementId, setReplacementId] = useState("");
   const { run, pending, error } = useServerAction(deleteCategory);
   const needsReplacement = info.transactionCount > 0;
@@ -136,13 +136,13 @@ export function DeleteCategoryDialog({
         className="w-full max-w-md space-y-200 rounded-lg bg-neutral-0 p-300 shadow-xl"
       >
         <h2 id="delete-category-title" className="text-h3 font-semibold text-neutral-800">
-          Delete “<bdi>{category.name}</bdi>”?
+          {t.rich("heading", { category: category.name, bdi: (chunks) => <bdi>{chunks}</bdi> })}
         </h2>
 
         {needsReplacement ? (
           <label className="block space-y-1 text-body text-neutral-800">
             <span>
-              Move {plural(info.transactionCount, "transaction", "transactions")} and assignments to…
+              {t("moveTo", { count: info.transactionCount })}
             </span>
             <select
               required
@@ -151,7 +151,7 @@ export function DeleteCategoryDialog({
               className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-body"
             >
               <option value="" disabled>
-                Choose a category
+                {t("choose")}
               </option>
               <CategoryOptgroups groups={options} />
             </select>
@@ -159,11 +159,11 @@ export function DeleteCategoryDialog({
         ) : (
           <p className="text-body text-neutral-800">
             {info.monthCount === 0
-              ? "It has no transactions or assignments."
-              : `${formatMilliunitsLtr(info.assignedTotal, currency)} from ${plural(info.monthCount, "month", "months")} returns to Ready to Assign.`}
+              ? t("empty")
+              : t("returns", { amount: formatMilliunitsLtr(info.assignedTotal, currency), months: info.monthCount })}
           </p>
         )}
-        <p className="text-small text-neutral-600">This can’t be undone. Its target is removed.</p>
+        <p className="text-small text-neutral-600">{t("cantUndo")}</p>
 
         {error && <p className="text-small text-danger">{error}</p>}
 
@@ -174,14 +174,14 @@ export function DeleteCategoryDialog({
             disabled={pending}
             className="rounded-sm px-200 py-1 text-body text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
           >
-            Cancel
+            {tCommon("cancel")}
           </button>
           <button
             type="submit"
             disabled={pending || (needsReplacement && !replacementId)}
             className="rounded-sm bg-danger px-200 py-1 text-body font-medium text-neutral-0 hover:bg-danger/90 disabled:opacity-50"
           >
-            Delete category
+            {t("title")}
           </button>
         </div>
       </form>

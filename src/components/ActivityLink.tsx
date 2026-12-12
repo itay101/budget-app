@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { formatMilliunits } from "@/lib/money";
 import { monthDateRange, parseBudgetMonth } from "@/lib/budgetMonth";
@@ -34,10 +35,11 @@ export function ActivityLink({
   amount: number;
   currency: string;
 }) {
+  const t = useTranslations("budget.table");
   return (
     <Link
       href={activityTransactionsHref(categoryId, month)}
-      title="Show this month's transactions"
+      title={t("showTransactions")}
       className="rounded-sm px-1 py-0.5 hover:bg-neutral-100 hover:underline"
     >
       {formatMilliunits(amount, currency)}

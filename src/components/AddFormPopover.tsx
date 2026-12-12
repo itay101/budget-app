@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { useServerAction } from "@/components/useServerAction";
@@ -43,6 +44,7 @@ export function AddFormPopover<T = void>({
     width: 256, // matches the popover's w-64
   });
   const formRef = useRef<HTMLFormElement>(null);
+  const t = useTranslations("common");
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -93,14 +95,14 @@ export function AddFormPopover<T = void>({
                   onClick={() => setOpen(false)}
                   className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={pending}
                   className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
                 >
-                  {pending ? "Adding…" : submitLabel}
+                  {pending ? t("adding") : submitLabel}
                 </button>
               </div>
             </form>

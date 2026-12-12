@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { AddFormPopover } from "@/components/AddFormPopover";
 
 /**
@@ -13,12 +14,14 @@ export function AddCategoryGroupPopover({
 }: {
   createCategoryGroup: (formData: FormData) => Promise<void>;
 }) {
+  const t = useTranslations("budget.addGroup");
+  const tCommon = useTranslations("common");
   return (
     <AddFormPopover
-      triggerLabel="Add"
+      triggerLabel={tCommon("add")}
       triggerClassName="flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-small font-medium normal-case tracking-normal text-brand-700 hover:bg-brand-700/10"
-      title="Add category group"
-      submitLabel="Add category group"
+      title={t("title")}
+      submitLabel={t("title")}
       onSubmit={createCategoryGroup}
     >
       <div>
@@ -26,7 +29,7 @@ export function AddCategoryGroupPopover({
           className="block text-small text-neutral-600"
           htmlFor="new-group-name"
         >
-          Name
+          {tCommon("name")}
         </label>
         <input
           id="new-group-name"

@@ -19,14 +19,6 @@ export function showUncategorizedRow(count: number, available: number): boolean 
 }
 
 /**
- * The line under the row name. The spec's phrase is "N need a category";
- * a single transaction reads "needs" so the line is grammatical.
- */
-export function uncategorizedNudge(count: number): string {
-  return count === 1 ? "1 needs a category" : `${count} need a category`;
-}
-
-/**
  * Colour of the Available amount. Cash overspending is red, matching every
  * other category, and Credit Overspending with no cash shortfall is amber
  * (ADR 0010). A positive Available is grey: that money can't be spent
