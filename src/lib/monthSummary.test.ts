@@ -169,3 +169,34 @@ describe("nextMonthCostToBeMe", () => {
     expect(total).toBe(200_000);
   });
 });
+
+describe("monthSummaryFor's Expected Income (#184)", () => {
+  const target = monthly(300_000);
+  const rows = [row({ target, need: needFor(target, { carriedIn: 0, assigned: 0 }, month) })];
+
+  it("leaves Expected Income and its difference null when none is set", () => {
+    const summary = monthSummaryFor({ rows, uncategorized: noUncategorized, nextMonthCostToBeMe: 0 });
+    expect(summary.costToBeMe).toBe(300_000);
+    expect(summary).toMatchObject({ expectedIncome: null, expectedIncomeLeftOver: null });
+  });
+
+  it("is a surplus when Expected Income covers Cost to Be Me", () => {
+    const summary = monthSummaryFor({
+      rows,
+      uncategorized: noUncategorized,
+      nextMonthCostToBeMe: 0,
+      expectedIncome: 500_000,
+    });
+    expect(summary).toMatchObject({ expectedIncome: 500_000, expectedIncomeLeftOver: 200_000 });
+  });
+
+  it("is a shortfall when Expected Income falls short of Cost to Be Me", () => {
+    const summary = monthSummaryFor({
+      rows,
+      uncategorized: noUncategorized,
+      nextMonthCostToBeMe: 0,
+      expectedIncome: 0,
+    });
+    expect(summary).toMatchObject({ expectedIncome: 0, expectedIncomeLeftOver: -300_000 });
+  });
+});
