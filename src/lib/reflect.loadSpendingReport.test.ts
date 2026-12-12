@@ -16,6 +16,7 @@ const regular = { systemKind: null, paymentForAccountId: null };
 const uncategorized = {
   categoryId: null,
   transferTransactionId: null,
+  splitLines: { none: {} },
   OR: [{ payeeId: null }, { payee: { name: { not: "Starting Balance" } } }],
 };
 
@@ -46,6 +47,14 @@ describe("spendingWhere (#246)", () => {
       { category: { ...regular, id: { in: ["c1"] } } },
       uncategorized,
     ]);
+  });
+
+  it("leaves split parents out of Uncategorized but keeps every split line (ADR 0016)", () => {
+    const where = spendingWhere("b1", parseReflectFilters({}, current));
+    const [, uncategorizedClause] = where.OR as Record<string, unknown>[];
+    expect(uncategorizedClause.splitLines).toEqual({ none: {} });
+    expect(where).not.toHaveProperty("parentTransactionId");
+    expect(uncategorizedClause).not.toHaveProperty("parentTransactionId");
   });
 });
 
