@@ -72,14 +72,6 @@ const UNCATEGORIZED_SPENDING = {
   ...NOT_STARTING_BALANCE,
 } satisfies Prisma.TransactionWhereInput;
 
-/**
- * The `where` for Spending (#246): on-budget transactions in the month
- * range, in a regular category or Uncategorized (as above). Off-budget
- * accounts never count. An on↔on Transfer has no category, so it's
- * excluded; an on↔off Transfer's on-budget side is categorized and counts
- * like any outflow (ADR 0007). Income (Inflow: Ready to Assign) is left out
- * by the regular-category condition.
- */
 /** On-budget accounts (or the picked ones) and the filters' month range. */
 function accountAndRange(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
   return {
@@ -92,6 +84,14 @@ function accountAndRange(budgetId: string, filters: ReflectFilters): Prisma.Tran
   };
 }
 
+/**
+ * The `where` for Spending (#246): on-budget transactions in the month
+ * range, in a regular category or Uncategorized (as above). Off-budget
+ * accounts never count. An on↔on Transfer has no category, so it's
+ * excluded; an on↔off Transfer's on-budget side is categorized and counts
+ * like any outflow (ADR 0007). Income (Inflow: Ready to Assign) is left out
+ * by the regular-category condition.
+ */
 export function spendingWhere(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
   const picked = new Set(filters.categoryIds);
   const categoryIds = [...picked].filter((id) => id !== REFLECT_UNCATEGORIZED);
@@ -165,13 +165,19 @@ export async function loadIncomeExpenseReport(budgetId: string, filters: Reflect
         payee: { select: { name: true } },
         // A split line has no payee of its own; it's paid by its parent's (ADR 0016).
         parentTransaction: { select: { payee: { select: { name: true } } } },
+        // An off-budget to on-budget Transfer has no payee (ADR 0007); name
+        // it by the account the money came from.
+        transferTransaction: { select: { account: { select: { name: true } } } },
       },
     }),
     loadSpendingReport(budgetId, filters),
   ]);
   return buildIncomeExpenseReport({
     incomeRows: incomeRows.map((row) => ({
-      payeeName: row.payee?.name ?? row.parentTransaction?.payee?.name ?? null,
+      payeeName:
+        row.payee?.name ??
+        row.parentTransaction?.payee?.name ??
+        (row.transferTransaction ? `Transfer from ${row.transferTransaction.account.name}` : null),
       date: row.date,
       amount: row.amount,
     })),
