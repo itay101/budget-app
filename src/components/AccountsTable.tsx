@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
-import { ACCOUNT_TYPE_LOCKED_MESSAGE, ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
+import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
 import { useServerAction } from "@/components/useServerAction";
-import { ON_BUDGET_LOCKED_MESSAGE } from "@/lib/transfers";
 
 type AccountRowData = {
   id: string;
@@ -32,6 +32,7 @@ export function AccountsTable({
   currency: string;
   updateAccount: (formData: FormData) => Promise<void>;
 }) {
+  const t = useTranslations();
   const anyOnBudgetLocked = accounts.some((a) => a.onBudgetLocked);
 
   return (
@@ -39,11 +40,11 @@ export function AccountsTable({
       <div
         className={`hidden gap-2 border-b border-neutral-200 bg-neutral-100 px-200 py-2 text-small font-medium uppercase tracking-wide text-neutral-600 md:grid ${GRID_COLS}`}
       >
-        <div>Name</div>
-        <div>Type</div>
-        <div className="text-center">On budget</div>
-        <div className="text-center">Closed</div>
-        <div className="text-end">Balance</div>
+        <div>{t("common.name")}</div>
+        <div>{t("accounts.type")}</div>
+        <div className="text-center">{t("accounts.onBudget")}</div>
+        <div className="text-center">{t("accounts.closedColumn")}</div>
+        <div className="text-end">{t("accounts.balance")}</div>
       </div>
 
       {anyOnBudgetLocked && (
@@ -51,7 +52,7 @@ export function AccountsTable({
           id="on-budget-lock-note"
           className="border-b border-neutral-100 px-200 py-2 text-small text-neutral-600"
         >
-          {ON_BUDGET_LOCKED_MESSAGE}
+          {t("accounts.onBudgetLocked")}
         </p>
       )}
 
@@ -66,7 +67,7 @@ export function AccountsTable({
 
       {accounts.length === 0 && (
         <div className="px-200 py-300 text-body text-neutral-600">
-          No accounts yet.
+          {t("accounts.noAccounts")}
         </div>
       )}
     </div>
@@ -82,19 +83,20 @@ function AccountTypeSelect({
   locked: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations();
   return (
     <div className="col-span-2 md:col-span-1">
-      <label className="mb-1 block text-small text-neutral-600 md:hidden">Type</label>
+      <label className="mb-1 block text-small text-neutral-600 md:hidden">{t("accounts.type")}</label>
       <select
         value={type}
         disabled={locked}
-        title={locked ? ACCOUNT_TYPE_LOCKED_MESSAGE : undefined}
+        title={locked ? t("accounts.typeLocked") : undefined}
         onChange={(event) => onChange(event.target.value)}
         className={inputClass}
       >
         {ACCOUNT_TYPE_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(`accountTypes.${option.value}`)}
           </option>
         ))}
       </select>
@@ -111,21 +113,22 @@ function OnBudgetCheckbox({
   locked: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useTranslations("accounts");
   return (
     <div className="flex items-center gap-2 md:justify-center">
       <input
         type="checkbox"
-        aria-label="On budget"
+        aria-label={t("onBudget")}
         defaultChecked={checked}
         disabled={locked}
-        title={locked ? ON_BUDGET_LOCKED_MESSAGE : undefined}
+        title={locked ? t("onBudgetLocked") : undefined}
         aria-describedby={locked ? "on-budget-lock-note" : undefined}
         onChange={(event) => onChange(String(event.target.checked))}
         className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
       />
       <span className="text-small text-neutral-600 md:hidden">
-        On budget
-        {locked ? " (locked)" : ""}
+        {t("onBudget")}
+        {locked ? ` ${t("locked")}` : ""}
       </span>
     </div>
   );
@@ -140,6 +143,7 @@ function AccountRow({
   currency: string;
   updateAccount: (formData: FormData) => Promise<void>;
 }) {
+  const t = useTranslations("accounts");
   const [name, setName] = useState(account.name);
   const [type, setType] = useState(account.type);
   const { run, error } = useServerAction(updateAccount);
@@ -192,7 +196,7 @@ function AccountRow({
           onChange={(e) => commit("closed", String(e.target.checked))}
           className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700"
         />
-        <span className="text-small text-neutral-600 md:hidden">Closed</span>
+        <span className="text-small text-neutral-600 md:hidden">{t("closedColumn")}</span>
       </div>
 
       <Link
@@ -202,7 +206,8 @@ function AccountRow({
           (account.balance < 0 ? "text-danger" : "text-success")
         }
       >
-        {formatMilliunits(account.balance, currency)}
+        {/* An isolate keeps the minus sign on the left in Hebrew (#199). */}
+        <span dir="ltr">{formatMilliunits(account.balance, currency)}</span>
       </Link>
     </div>
   );

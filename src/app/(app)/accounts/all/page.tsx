@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { formatMilliunits } from "@/lib/money";
@@ -53,6 +54,7 @@ export default async function AllAccountsPage({
     { transactions, totalCount },
     { categoryGroups, payeeNames, payeeLastCategory, transferAccounts, flagNames },
     scheduledRows,
+    t,
   ] = await Promise.all([
     prisma.account.findMany({
       where: { budgetId: budget.id, closed: false },
@@ -60,6 +62,7 @@ export default async function AllAccountsPage({
     loadTransactionsView({ budgetId: budget.id, filters }),
     getTransactionEditOptions(budget.id),
     loadScheduledView({ budgetId: budget.id }),
+    getTranslations(),
   ]);
 
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
@@ -68,10 +71,9 @@ export default async function AllAccountsPage({
     <div className="space-y-300">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <div>
-          <h1 className="text-h2 text-neutral-800 sm:text-h1">All Accounts</h1>
+          <h1 className="text-h2 text-neutral-800 sm:text-h1">{t("sidebar.allAccounts")}</h1>
           <p className="text-body text-neutral-600">
-            Every transaction across all {accounts.length} account
-            {accounts.length === 1 ? "" : "s"}
+            {t("accounts.allAccountsSubtitle", { count: accounts.length })}
           </p>
         </div>
         <div
@@ -79,6 +81,7 @@ export default async function AllAccountsPage({
             "text-h3 font-semibold sm:text-h2 " +
             (total < 0 ? "text-danger" : "text-success")
           }
+          dir="ltr"
         >
           {formatMilliunits(total, budget.currency)}
         </div>
