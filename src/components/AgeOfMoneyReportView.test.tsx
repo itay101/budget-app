@@ -4,7 +4,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { AgeOfMoneyReportView } from "@/components/AgeOfMoneyReportView";
-import { dayTicks, formatDays } from "@/components/reflect/AgeOfMoneyChart";
+import { daysLabel, dayTicks, formatDays } from "@/components/reflect/AgeOfMoneyChart";
 import { buildAgeOfMoneyReport } from "@/lib/ageOfMoney";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -23,9 +23,9 @@ describe("AgeOfMoneyReportView", () => {
     const html = renderToStaticMarkup(<AgeOfMoneyReportView report={report} />);
     expect(html).toContain(">Age of Money by month<");
     // November's last ten outflows are 10 to 19 days old: 14.5, shown as 15.
-    expect(html).toContain(">15 days<");
+    expect(html).toContain(">\u206615 days\u2069<");
     // December's last ten are Nov 13–20 (12 to 19 days) and Dec 1–2 (30, 31): 18.5, shown as 19.
-    expect(html).toContain(">19 days<");
+    expect(html).toContain(">\u206619 days\u2069<");
     expect(html).toContain(">Cash outflows<");
     expect(html).toContain(">12<");
     // There was no Age of Money before November, so there's no change to show.
@@ -51,6 +51,8 @@ describe("formatDays and dayTicks", () => {
     expect(formatDays(0.6)).toBe("1 day");
     expect(formatDays(14.5)).toBe("15 days");
     expect(formatDays(0)).toBe("0 days");
+    // Isolated so a right-to-left page doesn't show it as "days 6".
+    expect(daysLabel(6)).toBe("\u20666 days\u2069");
   });
 
   it("puts round day ticks over the highest age", () => {
