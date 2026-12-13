@@ -2,7 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { readImportFile } from "@/lib/spreadsheet";
+import { useTranslations } from "next-intl";
+import { ImportFileReadError, readImportFile } from "@/lib/spreadsheet";
 import {
   guessColumn,
   guessHeaderRowIndex,
@@ -41,6 +42,9 @@ import {
 
 type Step = "select" | "detecting" | "mapping" | "preview";
 type Mapping = ColumnMapping;
+
+// The date format choices, in button order (fileImport.mapping.dateOrders).
+const DATE_ORDER_CHOICES = ["auto", "DMY", "MDY"] as const;
 
 // <select> sentinel for "no column chosen" - "" is already the header-index
 // string for column 0, so it can't double as "none".
@@ -138,6 +142,8 @@ export function ImportTransactionsModal({
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [pending, startTransition] = useTransition();
+  const t = useTranslations("fileImport");
+  const tCommon = useTranslations("common");
 
   // Rows strictly before headerRowIndex are preamble/metadata (an account
   // name, a statement period) and are dropped entirely here - they never
@@ -197,7 +203,10 @@ export function ImportTransactionsModal({
     if (table.length < 2) {
       fileError.fail(
         file,
-        "That file doesn't look like it has a header row and at least one transaction.",
+        new ImportFileReadError(
+          "tooShort",
+          "That file doesn't look like it has a header row and at least one transaction.",
+        ),
       );
       return;
     }
@@ -414,10 +423,10 @@ export function ImportTransactionsModal({
           }
           className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
         >
-          <option value={NONE}>{required ? "Choose a column…" : "None"}</option>
+          <option value={NONE}>{required ? t("mapping.chooseColumn") : t("mapping.none")}</option>
           {headers.map((h, i) => (
             <option key={i} value={i}>
-              {h || `Column ${i + 1}`}
+              {h || t("mapping.column", { number: i + 1 })}
             </option>
           ))}
         </select>
@@ -430,26 +439,22 @@ export function ImportTransactionsModal({
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-neutral-0 shadow-xl">
         <div className="flex items-center justify-between border-b border-neutral-200 px-300 py-200">
           <h2 className="text-h3 font-semibold text-neutral-800">
-            Import transactions
+            {t("title")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            title="Close"
+            title={tCommon("close")}
             className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
           >
-            <Icon name="close" label="Close" className="text-[1.2em]" />
+            <Icon name="close" label={tCommon("close")} className="text-[1.2em]" />
           </button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-300 py-300">
           {step === "select" && (
             <div className="space-y-3">
-              <p className="text-body text-neutral-600">
-                Choose a CSV or Excel (.xlsx) file exported from your bank.
-                You&#39;ll be able to match its columns and review every row
-                before anything is imported.
-              </p>
+              <p className="text-body text-neutral-600">{t("select.intro")}</p>
               <input
                 type="file"
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -459,12 +464,9 @@ export function ImportTransactionsModal({
                 }}
                 className="block w-full text-body file:me-3 file:rounded-sm file:border-0 file:bg-brand-700 file:px-3 file:py-1.5 file:text-small file:font-medium file:text-white hover:file:bg-brand-800"
               />
-              <p className="text-small text-neutral-600">
-                Legacy .xls files aren&#39;t supported yet - re-save as .xlsx or
-                CSV first.
-              </p>
+              <p className="text-small text-neutral-600">{t("select.legacyNote")}</p>
               {fileError.error && (
-                <ImportFileError message={fileError.error} reported={fileError.reported} />
+                <ImportFileError error={fileError.error} reported={fileError.reported} />
               )}
             </div>
           )}
@@ -478,9 +480,12 @@ export function ImportTransactionsModal({
           {step === "mapping" && (
             <div className="space-y-4">
               <p className="text-body text-neutral-600">
-                Match {fileName ? <strong>{fileName}</strong> : "the file"}
-                &#39;s columns to a transaction&#39;s fields. Only Date and an
-                amount are required.
+                {fileName
+                  ? t.rich("mapping.intro", {
+                      name: fileName,
+                      file: (chunks) => <strong>{chunks}</strong>,
+                    })
+                  : t("mapping.introNoName")}
               </p>
 
               <DetectedMappingNote autoDetected={autoDetected} />
@@ -488,13 +493,10 @@ export function ImportTransactionsModal({
               {rawTable.length > 1 && (
                 <div>
                   <label className="mb-1 block text-small font-medium text-neutral-700">
-                    Header row
+                    {t("mapping.headerRow")}
                   </label>
                   <p className="mb-2 text-small text-neutral-600">
-                    Some exports include a few lines of account info before
-                    the real column headers - pick the row that actually has
-                    them if the highlighted guess below is wrong. Rows above
-                    it are ignored.
+                    {t("mapping.headerRowHelp")}
                   </p>
                   <div className="overflow-x-auto rounded-sm border border-neutral-200">
                     <table className="w-full text-small">
@@ -537,14 +539,14 @@ export function ImportTransactionsModal({
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {columnSelect("Date", mapping.date, (v) =>
+                {columnSelect(t("mapping.fields.date"), mapping.date, (v) =>
                   setMapping((m) => ({ ...m, date: v })),
                   true,
                 )}
-                {columnSelect("Payee", mapping.payee, (v) =>
+                {columnSelect(t("mapping.fields.payee"), mapping.payee, (v) =>
                   setMapping((m) => ({ ...m, payee: v })),
                 )}
-                {columnSelect("Memo", mapping.memo, (v) =>
+                {columnSelect(t("mapping.fields.memo"), mapping.memo, (v) =>
                   setMapping((m) => ({ ...m, memo: v })),
                 )}
               </div>
@@ -552,21 +554,13 @@ export function ImportTransactionsModal({
               {mapping.date !== null && (
                 <div>
                   <label className="mb-1 block text-small font-medium text-neutral-700">
-                    Date format
+                    {t("mapping.dateFormat")}
                   </label>
                   <p className="mb-2 text-small text-neutral-600">
-                    Only matters for dates written as e.g. 03/08/2026 or
-                    03-08-2026 - ambiguous between day and month. ISO dates
-                    (2026-08-03) don&#39;t need this.
+                    {t("mapping.dateFormatHelp")}
                   </p>
                   <div className="flex gap-1 text-small">
-                    {(
-                      [
-                        ["auto", "Auto-detect"],
-                        ["DMY", "Day/Month/Year"],
-                        ["MDY", "Month/Day/Year"],
-                      ] as const
-                    ).map(([value, label]) => (
+                    {DATE_ORDER_CHOICES.map((value) => (
                       <button
                         key={value}
                         type="button"
@@ -578,7 +572,7 @@ export function ImportTransactionsModal({
                             : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
                         }
                       >
-                        {label}
+                        {t(`mapping.dateOrders.${value}`)}
                       </button>
                     ))}
                   </div>
@@ -587,7 +581,7 @@ export function ImportTransactionsModal({
 
               <div>
                 <label className="mb-1 block text-small font-medium text-neutral-700">
-                  Amount
+                  {t("mapping.amount")}
                 </label>
                 <div className="mb-2 flex gap-1 text-small">
                   <button
@@ -602,7 +596,7 @@ export function ImportTransactionsModal({
                         : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
                     }
                   >
-                    Single column
+                    {t("mapping.singleColumn")}
                   </button>
                   <button
                     type="button"
@@ -616,14 +610,14 @@ export function ImportTransactionsModal({
                         : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")
                     }
                   >
-                    Separate Inflow / Outflow
+                    {t("mapping.splitColumns")}
                   </button>
                 </div>
 
                 {mapping.amountMode === "single" ? (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {columnSelect(
-                      "Amount (negative = outflow)",
+                      t("mapping.fields.amountSigned"),
                       mapping.amount,
                       (v) => setMapping((m) => ({ ...m, amount: v })),
                       true,
@@ -631,10 +625,10 @@ export function ImportTransactionsModal({
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {columnSelect("Inflow", mapping.inflow, (v) =>
+                    {columnSelect(t("mapping.fields.inflow"), mapping.inflow, (v) =>
                       setMapping((m) => ({ ...m, inflow: v })),
                     )}
-                    {columnSelect("Outflow", mapping.outflow, (v) =>
+                    {columnSelect(t("mapping.fields.outflow"), mapping.outflow, (v) =>
                       setMapping((m) => ({ ...m, outflow: v })),
                     )}
                   </div>
@@ -646,10 +640,7 @@ export function ImportTransactionsModal({
                       name="info"
                       className="mt-0.5 shrink-0 text-[1.1em]"
                     />
-                    This account carries a balance as debt, so amounts are
-                    automatically flipped (positive → outflow, negative →
-                    inflow) - a statement&#39;s charge amount is usually a
-                    plain positive number even though it&#39;s money owed.
+                    {t("mapping.flipNote")}
                   </p>
                 )}
               </div>
@@ -665,11 +656,15 @@ export function ImportTransactionsModal({
               />
               <div className="flex flex-wrap items-center justify-between gap-2 text-small text-neutral-600">
                 <span>
-                  {rows.length} row{rows.length === 1 ? "" : "s"} parsed ·{" "}
-                  {includedCount} will be imported
-                  {duplicateCount > 0 && ` · ${duplicateCount} possible duplicate${duplicateCount === 1 ? "" : "s"}`}
-                  {errorCount > 0 && ` · ${errorCount} couldn't be parsed`}
-                  {checkingDuplicates && " · checking for duplicates…"}
+                  {[
+                    t("preview.parsed", { count: rows.length }),
+                    t("preview.willImport", { count: includedCount }),
+                    duplicateCount > 0 && t("preview.duplicates", { count: duplicateCount }),
+                    errorCount > 0 && t("preview.errors", { count: errorCount }),
+                    checkingDuplicates && t("preview.checking"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -677,14 +672,14 @@ export function ImportTransactionsModal({
                     onClick={() => toggleAll(true)}
                     className="text-brand-700 hover:underline"
                   >
-                    Select all
+                    {t("preview.selectAll")}
                   </button>
                   <button
                     type="button"
                     onClick={() => toggleAll(false)}
                     className="text-brand-700 hover:underline"
                   >
-                    Select none
+                    {t("preview.selectNone")}
                   </button>
                 </div>
               </div>
@@ -694,10 +689,10 @@ export function ImportTransactionsModal({
                   <thead className="bg-neutral-100 text-neutral-600">
                     <tr>
                       <th className="w-8 px-2 py-1" />
-                      <th className="px-2 py-1 text-start font-medium">Date</th>
-                      <th className="px-2 py-1 text-start font-medium">Payee</th>
-                      <th className="px-2 py-1 text-start font-medium">Memo</th>
-                      <th className="px-2 py-1 text-end font-medium">Amount</th>
+                      <th className="px-2 py-1 text-start font-medium">{t("preview.columns.date")}</th>
+                      <th className="px-2 py-1 text-start font-medium">{t("preview.columns.payee")}</th>
+                      <th className="px-2 py-1 text-start font-medium">{t("preview.columns.memo")}</th>
+                      <th className="px-2 py-1 text-end font-medium">{t("preview.columns.amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -706,9 +701,9 @@ export function ImportTransactionsModal({
                         key={r.rowIndex}
                         title={
                           r.error
-                            ? r.error
+                            ? t(`preview.rowErrors.${r.error}`)
                             : r.duplicate
-                              ? "Possible duplicate"
+                              ? t("preview.possibleDuplicate")
                               : undefined
                         }
                         className={
@@ -772,7 +767,7 @@ export function ImportTransactionsModal({
             disabled={pending}
             className="rounded-sm px-3 py-1.5 text-small text-neutral-600 hover:bg-neutral-100 disabled:opacity-50"
           >
-            {step === "select" ? "Cancel" : "Back"}
+            {step === "select" ? tCommon("cancel") : t("back")}
           </button>
 
           {step === "mapping" && (
@@ -782,7 +777,7 @@ export function ImportTransactionsModal({
               disabled={!mappingValid}
               className="rounded-sm bg-brand-700 px-3 py-1.5 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
             >
-              Continue to preview
+              {t("mapping.continue")}
             </button>
           )}
 
@@ -793,9 +788,7 @@ export function ImportTransactionsModal({
               disabled={pending || includedCount === 0}
               className="rounded-sm bg-brand-700 px-3 py-1.5 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
             >
-              {pending
-                ? "Importing…"
-                : `Import ${includedCount} transaction${includedCount === 1 ? "" : "s"}`}
+              {pending ? t("preview.importing") : t("preview.importCount", { count: includedCount })}
             </button>
           )}
         </div>
