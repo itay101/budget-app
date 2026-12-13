@@ -10,7 +10,8 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { useServerAction } from "@/components/useServerAction";
+import { inlineErrorText, useFormatError, useServerAction } from "@/components/useServerAction";
+import { UserError } from "@/lib/userError";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -131,5 +132,41 @@ describe("useServerAction", () => {
     });
 
     expect(result.current.pending).toBe(false);
+  });
+});
+
+describe("useFormatError (#199)", () => {
+  function format(err: unknown): string {
+    const { result } = renderHook(() => useFormatError());
+    return result.current(err);
+  }
+
+  it("translates a UserError from its digest, all a production build sends the browser", () => {
+    const thrown = new UserError("budgetExists", { currency: "ILS" });
+    const received = Object.assign(new Error("message omitted"), { digest: thrown.digest });
+    expect(format(received)).toBe("A budget for ILS already exists.");
+  });
+
+  it("translates a { key, values } an action returned inline", () => {
+    expect(format({ key: "emailRequired" })).toBe("Email is required");
+  });
+
+  it("shows the generic message for any other server error", () => {
+    const received = Object.assign(new Error("An error occurred in the Server Components render"), {
+      digest: "1234567",
+    });
+    expect(format(received)).toBe("Something went wrong. Please try again.");
+  });
+
+  it("shows the generic message for a key it has no text for", () => {
+    expect(format({ key: "noSuchError" })).toBe("Something went wrong. Please try again.");
+  });
+
+  it("keeps an inline third-party message as it is", () => {
+    const { result } = renderHook(() => useFormatError());
+    expect(inlineErrorText("Email rate limit exceeded", result.current)).toBe(
+      "Email rate limit exceeded",
+    );
+    expect(inlineErrorText({ key: "emailRequired" }, result.current)).toBe("Email is required");
   });
 });

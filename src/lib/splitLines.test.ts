@@ -55,16 +55,20 @@ describe("splitLinesError (#244)", () => {
   });
 
   it("needs at least two lines", () => {
-    expect(splitLinesError(-100_000, [{ amount: -100_000 }])).toMatch(/at least two/);
-    expect(splitLinesError(0, [])).toMatch(/at least two/);
+    expect(splitLinesError(-100_000, [{ amount: -100_000 }])).toEqual({ key: "splitNeedsTwoLines" });
+    expect(splitLinesError(0, [])).toEqual({ key: "splitNeedsTwoLines" });
   });
 
   it("needs an amount on every line", () => {
-    expect(splitLinesError(-100_000, [{ amount: -100_000 }, { amount: 0 }])).toMatch(/needs an amount/);
+    expect(splitLinesError(-100_000, [{ amount: -100_000 }, { amount: 0 }])).toEqual({
+      key: "splitLineNeedsAmount",
+    });
   });
 
   it("refuses lines that are off by even one milliunit", () => {
-    expect(splitLinesError(-100_000, [{ amount: -60_000 }, { amount: -39_999 }])).toMatch(/add up/);
+    expect(splitLinesError(-100_000, [{ amount: -60_000 }, { amount: -39_999 }])).toEqual({
+      key: "splitLinesMustAddUp",
+    });
   });
 });
 

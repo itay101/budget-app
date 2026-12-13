@@ -1,7 +1,6 @@
 import { auditedCreate } from "./audit";
 import {
   CREDIT_CARD_PAYMENTS_GROUP,
-  PAYMENT_CATEGORY_IN_USE,
   accountQualifiesForPaymentCategory,
   ensurePaymentCategory,
   startingBalanceCategoryId,
@@ -180,6 +179,6 @@ describe("syncPaymentCategory", () => {
         before: account(),
         after: account({ type: "CHECKING" }),
       }),
-    ).rejects.toThrow(PAYMENT_CATEGORY_IN_USE);
+    ).rejects.toMatchObject({ key: "paymentCategoryInUse" });
   });
 });

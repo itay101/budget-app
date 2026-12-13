@@ -1,8 +1,6 @@
 import { deleteCategory } from "@/app/(app)/budget/actions";
 import { prisma } from "@/lib/prisma";
 import { requireCategoryAccess } from "@/lib/authorization";
-import { DELETE_CATEGORY_CHANGED, DELETE_CATEGORY_NEEDS_REPLACEMENT } from "@/lib/categoryMerge";
-import { PAYMENT_CATEGORY_DELETE } from "@/lib/paymentCategories";
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ getCurrentUser: jest.fn() }));
@@ -92,7 +90,7 @@ describe("deleteCategory guards (ADR 0012)", () => {
   });
 
   it("refuses a Payment Category", async () => {
-    await expect(deleteCategory(form("card"))).rejects.toThrow(PAYMENT_CATEGORY_DELETE);
+    await expect(deleteCategory(form("card"))).rejects.toMatchObject({ key: "paymentCategoryDelete" });
     expect(prisma.category.delete).not.toHaveBeenCalled();
   });
 
@@ -109,7 +107,7 @@ describe("deleteCategory guards (ADR 0012)", () => {
 
   it("refuses when transactions exist but no replacement was given, as from a stale dialog", async () => {
     transactions.mockResolvedValue([{ id: "t-1" }] as never);
-    await expect(deleteCategory(form("old"))).rejects.toThrow(DELETE_CATEGORY_NEEDS_REPLACEMENT);
+    await expect(deleteCategory(form("old"))).rejects.toMatchObject({ key: "deleteCategoryNeedsReplacement" });
     expect(prisma.transaction.updateMany).not.toHaveBeenCalled();
     expect(prisma.category.delete).not.toHaveBeenCalled();
   });
@@ -221,7 +219,7 @@ describe("deleteCategory with a replacement", () => {
 
   it("refuses, rolling back, when a transaction was added during the delete", async () => {
     jest.mocked(prisma.transaction.count).mockResolvedValue(1);
-    await expect(deleteCategory(form("old", "rent"))).rejects.toThrow(DELETE_CATEGORY_CHANGED);
+    await expect(deleteCategory(form("old", "rent"))).rejects.toMatchObject({ key: "deleteCategoryChanged" });
     expect(prisma.category.delete).not.toHaveBeenCalled();
   });
 });
@@ -265,7 +263,7 @@ describe("deleteCategory and Scheduled Transactions (#243 / ADR 0015)", () => {
 
   it("refuses, rolling back, when a schedule was added during the delete", async () => {
     jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
-    await expect(deleteCategory(form("old"))).rejects.toThrow(DELETE_CATEGORY_CHANGED);
+    await expect(deleteCategory(form("old"))).rejects.toMatchObject({ key: "deleteCategoryChanged" });
     expect(prisma.category.delete).not.toHaveBeenCalled();
   });
 });

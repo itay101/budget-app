@@ -112,3 +112,14 @@ describe("account type messages", () => {
     );
   });
 });
+
+describe("error messages", () => {
+  // UserError (src/lib/userError.ts) fills in its English message without
+  // ICU, so the errors namespace can only use plain {name} arguments.
+  it("only use plain {name} arguments", () => {
+    for (const messages of [en.errors, he.errors]) {
+      const icu = Object.values(messages).filter((value) => /\{\s*\w+\s*,/.test(value));
+      expect(icu).toEqual([]);
+    }
+  });
+});

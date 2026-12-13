@@ -39,16 +39,14 @@ describe("transferCategoryRule (ADR 0007)", () => {
 
 describe("transferCategoryError", () => {
   it("rejects a category when the side allows none", () => {
-    expect(transferCategoryError("none", "cat-1")).toBe(
-      "This transfer can't have a category",
-    );
+    expect(transferCategoryError("none", "cat-1")).toEqual({ key: "transferCantHaveCategory" });
     expect(transferCategoryError("none", null)).toBeNull();
   });
 
   it("requires a category on the on-budget side", () => {
-    expect(transferCategoryError("required", null)).toBe(
-      "Categorize the on-budget side of this transfer",
-    );
+    expect(transferCategoryError("required", null)).toEqual({
+      key: "categorizeTransferOnBudgetSide",
+    });
     expect(transferCategoryError("required", "cat-1")).toBeNull();
   });
 });
