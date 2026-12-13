@@ -12,6 +12,7 @@ import {
 } from "@/lib/budget";
 import { isCurrencyCode } from "@/lib/currencies";
 import { getBudgetTemplate } from "@/lib/budgetTemplates";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/locale";
 import { getCurrentUser } from "@/lib/auth";
 import { requireBudgetAccess, requireBudgetOwnership } from "@/lib/authorization";
 import { revokeInvite } from "@/lib/invites";
@@ -42,6 +43,10 @@ export async function createBudget(formData: FormData) {
   if (!getBudgetTemplate(templateId)) {
     throw new Error("Choose how the budget starts");
   }
+  // The Locale the template was previewed in, so the budget starts with
+  // the category names the picker showed (#199).
+  const requestedLocale = formData.get("locale");
+  const locale = isLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
 
   const user = await getCurrentUser();
 
@@ -57,7 +62,7 @@ export async function createBudget(formData: FormData) {
   let budget;
   try {
     budget = await prisma.$transaction((tx) =>
-      createBudgetFromTemplate(tx, { name, currency, ownerId: user.id, templateId }),
+      createBudgetFromTemplate(tx, { name, currency, ownerId: user.id, templateId, locale }),
     );
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

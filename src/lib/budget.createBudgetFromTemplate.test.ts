@@ -1,5 +1,6 @@
 import { createBudgetFromTemplate } from "@/lib/budget";
 import { getBudgetTemplate } from "@/lib/budgetTemplates";
+import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
 
 jest.mock("@/lib/prisma", () => ({ prisma: {} }));
 
@@ -50,6 +51,18 @@ describe("createBudgetFromTemplate", () => {
     );
     const categories = tx.category.createManyAndReturn.mock.calls[0][0].data as { name: string }[];
     expect(categories.map((c) => c.name)).toEqual(template.groups.flatMap((g) => g.categories));
+  });
+
+  it("seeds the template's groups and categories in the given Locale", async () => {
+    const tx = mockTx();
+    await createBudgetFromTemplate(tx as never, { ...owner, templateId: "minimalist", locale: "he" });
+
+    const groups = tx.categoryGroup.createManyAndReturn.mock.calls[0][0].data as { name: string }[];
+    const categories = tx.category.createManyAndReturn.mock.calls[0][0].data as { name: string }[];
+    const expected = localizeTemplateGroups(getBudgetTemplate("minimalist")!.groups, "he");
+    expect(groups.map((g) => g.name)).toEqual(expected.map((g) => g.name));
+    expect(categories.map((c) => c.name)).toEqual(expected.flatMap((g) => g.categories));
+    expect(categories.map((c) => c.name)).toContain("🍔 אוכל");
   });
 
   it("seeds only the system Inflow: Ready to Assign category for Blank (ADR 0008)", async () => {

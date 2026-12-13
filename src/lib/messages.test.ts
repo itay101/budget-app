@@ -2,6 +2,8 @@ import en from "@/i18n/messages/en.json";
 import he from "@/i18n/messages/he.json";
 import { testTranslator } from "@/i18n/testTranslator";
 import { ACCOUNT_TYPES } from "@/lib/accountTypes";
+import { BUDGET_TEMPLATES } from "@/lib/budgetTemplates";
+import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { DATE_RANGE_PRESETS } from "@/lib/dateRange";
 import { FLAG_COLORS } from "@/lib/flags";
 import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
@@ -90,6 +92,23 @@ describe("account type messages", () => {
   it("names every date range preset", () => {
     expect(Object.keys(en.filters.presets).sort()).toEqual(
       DATE_RANGE_PRESETS.map((p) => p.key).sort(),
+    );
+  });
+
+  // The budget switcher names currencies (currencies.<code>) and the new
+  // budget dialog names and describes templates (templates.<id>) by these
+  // keys. English must say what the data says, so the two can't drift.
+  it("names every currency, in English as the currency list does", () => {
+    expect(en.currencies).toEqual(
+      Object.fromEntries(CURRENCY_OPTIONS.map((c) => [c.code, c.name])),
+    );
+  });
+
+  it("names and describes every budget template, in English as the template data does", () => {
+    expect(en.templates).toEqual(
+      Object.fromEntries(
+        BUDGET_TEMPLATES.map((t) => [t.id, { name: t.name, description: t.description }]),
+      ),
     );
   });
 });

@@ -59,8 +59,19 @@ describe("createBudget", () => {
       currency: "NZD",
       ownerId: "u-1",
       templateId: "minimalist",
+      locale: "en",
     });
     expect(jar.set).toHaveBeenCalledWith("budgetId", "b-new", { path: "/" });
+  });
+
+  it("seeds the categories in the Locale the template was picked in", async () => {
+    await createBudget(form({ ...valid, locale: "he" }));
+    expect(mockCreate).toHaveBeenCalledWith(tx, expect.objectContaining({ locale: "he" }));
+  });
+
+  it("falls back to English for an unsupported Locale", async () => {
+    await createBudget(form({ ...valid, locale: "xx" }));
+    expect(mockCreate).toHaveBeenCalledWith(tx, expect.objectContaining({ locale: "en" }));
   });
 
   it("accepts Blank", async () => {

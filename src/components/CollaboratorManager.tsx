@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { formatError, useServerAction } from "@/components/useServerAction";
 
@@ -86,29 +87,30 @@ function PendingInviteRow({
   onResend: (inviteId: string) => void;
   onCancel: (inviteId: string) => void;
 }) {
+  const t = useTranslations("collaborators");
   return (
     <div className="flex items-center gap-1.5">
       <span className="min-w-0 flex-1 truncate text-small text-neutral-600">
         {invite.email}
       </span>
-      <span className="shrink-0 text-[10px] text-neutral-600">pending</span>
+      <span className="shrink-0 text-[10px] text-neutral-600">{t("pending")}</span>
       <button
         type="button"
         disabled={disabled}
         onClick={() => onResend(invite.id)}
-        title="Resend invite"
+        title={t("resendInvite")}
         className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-brand-700/10 hover:text-brand-700"
       >
-        <Icon name="send" className="text-[16px]" label="Resend invite" />
+        <Icon name="send" className="text-[16px]" label={t("resendInvite")} />
       </button>
       <button
         type="button"
         disabled={disabled}
         onClick={() => onCancel(invite.id)}
-        title="Cancel invite"
+        title={t("cancelInvite")}
         className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-danger/10 hover:text-danger"
       >
-        <Icon name="close" className="text-[16px]" label="Cancel invite" />
+        <Icon name="close" className="text-[16px]" label={t("cancelInvite")} />
       </button>
     </div>
   );
@@ -133,14 +135,17 @@ function CollaboratorRow({
   onTransferOwnership: (userId: string) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const t = useTranslations("collaborators");
+  const tc = useTranslations("common");
 
   if (confirming) {
     return (
       <div className="space-y-1.5 rounded-sm border border-brand-700/30 bg-brand-700/5 p-1.5">
         <p className="text-small text-neutral-800">
-          Make <span className="font-semibold">{collaborator.email}</span>{" "}
-          the owner? They&apos;ll be able to manage collaborators and delete
-          this budget — you&apos;ll keep your own access as a collaborator.
+          {t.rich("transferPrompt", {
+            email: collaborator.email,
+            strong: (chunks) => <span className="font-semibold">{chunks}</span>,
+          })}
         </p>
         <div className="flex justify-end gap-2">
           <button
@@ -148,7 +153,7 @@ function CollaboratorRow({
             onClick={() => setConfirming(false)}
             className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
           >
-            Cancel
+            {tc("cancel")}
           </button>
           <button
             type="button"
@@ -156,7 +161,7 @@ function CollaboratorRow({
             onClick={() => onTransferOwnership(collaborator.userId)}
             className="rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >
-            Make owner
+            {t("makeOwner")}
           </button>
         </div>
       </div>
@@ -172,21 +177,61 @@ function CollaboratorRow({
         type="button"
         disabled={disabled}
         onClick={() => setConfirming(true)}
-        title="Transfer ownership"
+        title={t("transferOwnership")}
         className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-brand-700/10 hover:text-brand-700"
       >
-        <Icon name="swap_horiz" className="text-[16px]" label="Transfer ownership" />
+        <Icon name="swap_horiz" className="text-[16px]" label={t("transferOwnership")} />
       </button>
       <button
         type="button"
         disabled={disabled}
         onClick={() => onRemove(collaborator.userId)}
-        title="Remove collaborator"
+        title={t("removeCollaborator")}
         className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-danger/10 hover:text-danger"
       >
-        <Icon name="close" className="text-[16px]" label="Remove collaborator" />
+        <Icon name="close" className="text-[16px]" label={t("removeCollaborator")} />
       </button>
     </div>
+  );
+}
+
+/** The invite-by-email form under a budget's collaborators, with its own error line. */
+function InviteForm({
+  draft,
+  onDraftChange,
+  pending,
+  error,
+  onSubmit,
+}: {
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  pending: boolean;
+  error: string | null;
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+}) {
+  const t = useTranslations("collaborators");
+  return (
+    <>
+      <form onSubmit={onSubmit} className="flex items-center gap-1 pt-1">
+        <input
+          value={draft}
+          onChange={(e) => onDraftChange(e.target.value)}
+          type="email"
+          required
+          placeholder={t("invitePlaceholder")}
+          aria-label={t("inviteLabel")}
+          className="min-w-0 flex-1 rounded-sm border border-neutral-200 bg-neutral-0 px-2 py-1 text-small focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        />
+        <button
+          type="submit"
+          disabled={pending}
+          className="shrink-0 rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+        >
+          {t("invite")}
+        </button>
+      </form>
+      {error && <p className="text-small text-danger">{error}</p>}
+    </>
   );
 }
 
@@ -213,6 +258,7 @@ export function CollaboratorManager({
   pendingInvites: PendingInvite[];
 }) {
   const [inviteDraft, setInviteDraft] = useState("");
+  const t = useTranslations("collaborators");
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const inviteAction = useServerAction(sendInvite);
@@ -281,27 +327,15 @@ export function CollaboratorManager({
         />
       ))}
       {collaborators.length === 0 && pendingInvites.length === 0 && (
-        <p className="text-small text-neutral-600">No collaborators yet.</p>
+        <p className="text-small text-neutral-600">{t("none")}</p>
       )}
-      <form onSubmit={handleInvite} className="flex items-center gap-1 pt-1">
-        <input
-          value={inviteDraft}
-          onChange={(e) => setInviteDraft(e.target.value)}
-          type="email"
-          required
-          placeholder="Invite by email…"
-          aria-label="Invite by email"
-          className="min-w-0 flex-1 rounded-sm border border-neutral-200 bg-neutral-0 px-2 py-1 text-small focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-        />
-        <button
-          type="submit"
-          disabled={pending}
-          className="shrink-0 rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
-        >
-          Invite
-        </button>
-      </form>
-      {inviteError && <p className="text-small text-danger">{inviteError}</p>}
+      <InviteForm
+        draft={inviteDraft}
+        onDraftChange={setInviteDraft}
+        pending={pending}
+        error={inviteError}
+        onSubmit={handleInvite}
+      />
     </div>
   );
 }
