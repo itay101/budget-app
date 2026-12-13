@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { sendSignInLink, signInWithGoogle } from "@/app/sign-in/actions";
+import { inlineErrorText, useFormatError } from "@/components/useServerAction";
 
 export function SignInForm({ next }: { next?: string }) {
   const t = useTranslations("signIn");
@@ -10,13 +11,14 @@ export function SignInForm({ next }: { next?: string }) {
   const [isGooglePending, startGoogleTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const formatError = useFormatError();
 
   function onSubmit(formData: FormData) {
     setError(null);
     startTransition(async () => {
       const result = await sendSignInLink(formData);
       if (result.error) {
-        setError(result.error);
+        setError(inlineErrorText(result.error, formatError));
         return;
       }
       setSent(true);
@@ -30,7 +32,7 @@ export function SignInForm({ next }: { next?: string }) {
     startGoogleTransition(async () => {
       const result = await signInWithGoogle(formData);
       if (result?.error) {
-        setError(result.error);
+        setError(inlineErrorText(result.error, formatError));
       }
     });
   }

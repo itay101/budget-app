@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { formatError } from "@/components/useServerAction";
+import { inlineErrorText, useFormatError } from "@/components/useServerAction";
+import type { InlineActionError } from "@/lib/userErrorInfo";
 
 /**
  * Duck-types Next.js's internal `NEXT_REDIRECT` error thrown by
@@ -45,7 +46,7 @@ export function DeactivateAccountControl({
   deactivateAccount,
 }: {
   email: string;
-  deactivateAccount: () => Promise<{ error?: string }>;
+  deactivateAccount: () => Promise<{ error?: InlineActionError }>;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -58,6 +59,7 @@ export function DeactivateAccountControl({
   // second click fire a concurrent deactivation request while the first
   // is still in flight — see the same note on useServerAction.
   const [pending, setPending] = useState(false);
+  const formatError = useFormatError();
 
   function cancel() {
     setConfirming(false);
@@ -72,7 +74,7 @@ export function DeactivateAccountControl({
     try {
       const result = await deactivateAccount();
       if (result?.error) {
-        setError(result.error);
+        setError(inlineErrorText(result.error, formatError));
         return;
       }
     } catch (err) {

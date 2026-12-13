@@ -56,6 +56,7 @@ import {
   type SplitLineDraft,
 } from "@/lib/splitLines";
 import { SplitLineListRow, SplitLinesEditor, SplitLinesToggle } from "@/components/SplitLinesEditor";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 type CategoryOption = { id: string; name: string };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -149,7 +150,7 @@ function startSplit(draft: Draft): SplitLineDraft[] {
 }
 
 /** Why the split can't be saved yet, or null (lines sum to the total). */
-function splitSaveError(lines: SplitLineDraft[] | null, total: number): string | null {
+function splitSaveError(lines: SplitLineDraft[] | null, total: number): UserErrorInfo | null {
   if (!lines) return null;
   return splitLinesError(total, lines.map((line) => ({ amount: splitLineAmount(line) })));
 }
@@ -1116,7 +1117,8 @@ function TransactionRow({
   const lineTransferAccounts = transferAccounts.filter(
     (a) => a.id !== ownAccountId && a.name !== transaction.accountName,
   );
-  const saveError = splitSaveError(splitLines, amountFromDraft(draft));
+  const splitError = splitSaveError(splitLines, amountFromDraft(draft));
+  const saveError = splitError && t(`errors.${splitError.key}`, splitError.values);
 
   return (
     <div
@@ -1593,10 +1595,11 @@ function NewTransactionRow({
   // #244: a split saves as one transaction; scheduled splits aren't
   // supported, so a row that would be scheduled can't be split.
   const canSplit = Boolean(saveSplitTransaction) && !transferOtherName && !scheduling;
+  const splitError = splitSaveError(splitLines, amountFromDraft(draft));
   const saveError =
     splitLines && scheduling
       ? t("transactions.scheduledNoSplit")
-      : splitSaveError(splitLines, amountFromDraft(draft));
+      : splitError && t(`errors.${splitError.key}`, splitError.values);
 
   function run(): Promise<unknown> {
     if (splitLines) {

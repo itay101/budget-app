@@ -1,9 +1,40 @@
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import {
+  browserErrorMessage,
+  readUserError,
+  type InlineActionError,
+  type UserErrorKey,
+} from "@/lib/userErrorInfo";
 
-const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
+/**
+ * Turns what a failed action threw, or the `{ key, values }` it returned,
+ * into text in the reader's language (#199). A UserError
+ * (src/lib/userError.ts) is read from its digest, the only part a
+ * production build sends the browser. Any other server error reaches the
+ * browser with React's "message omitted" text, so it reads as the generic
+ * message; an error thrown in the browser keeps its own.
+ */
+export function useFormatError(): (err: unknown) => string {
+  const t = useTranslations("errors");
+  return (err) => {
+    const userError = readUserError(err);
+    const key = userError?.key as UserErrorKey | undefined;
+    if (key && t.has(key)) return t(key, userError?.values);
+    return browserErrorMessage(err) ?? t("generic");
+  };
+}
 
-export function formatError(err: unknown): string {
-  return err instanceof Error ? err.message : DEFAULT_ERROR_MESSAGE;
+/**
+ * The text for an error an action returned inline (`{ error }`): a
+ * UserError's key and values, translated, or a third-party (Supabase)
+ * message, which only comes in English and is shown as is.
+ */
+export function inlineErrorText(
+  error: InlineActionError,
+  formatError: (err: unknown) => string,
+): string {
+  return typeof error === "string" ? error : formatError(error);
 }
 
 /**
@@ -43,6 +74,7 @@ export function useServerAction<T>(
   const [, startTransition] = useTransition();
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const formatError = useFormatError();
 
   function run(fields: Record<string, string | undefined>): Promise<T | undefined> {
     const formData = new FormData();

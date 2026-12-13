@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
-import { formatError, useServerAction } from "@/components/useServerAction";
+import { inlineErrorText, useFormatError, useServerAction } from "@/components/useServerAction";
+import type { InlineActionError } from "@/lib/userErrorInfo";
 
 type Collaborator = { userId: string; email: string };
 type PendingInvite = { id: string; email: string };
@@ -15,56 +16,64 @@ type PendingInvite = { id: string; email: string };
  * instead of repeating each action's signature in its own props type.
  */
 export type CollaboratorActions = {
-  sendInvite: (formData: FormData) => Promise<{ error?: string }>;
+  sendInvite: (formData: FormData) => Promise<{ error?: InlineActionError }>;
   cancelInvite: (formData: FormData) => Promise<void>;
-  resendInvite: (formData: FormData) => Promise<{ error?: string }>;
+  resendInvite: (formData: FormData) => Promise<{ error?: InlineActionError }>;
   removeCollaborator: (formData: FormData) => Promise<void>;
   transferOwnership: (formData: FormData) => Promise<void>;
 };
 
-/**
- * Runs a `useServerAction().run` whose action reports failure inline (an
- * `{ error }` return, e.g. sendInvite/resendInvite) rather than only by
- * throwing — pushes the try/catch and "was there an inline error" branch
- * out of CollaboratorManager's own handlers and into one shared helper.
- */
-async function runInlineErrorAction(
-  run: (fields: Record<string, string | undefined>) => Promise<{ error?: string } | undefined>,
-  fields: Record<string, string | undefined>,
-  setError: (error: string | null) => void,
-): Promise<boolean> {
-  try {
-    const result = await run(fields);
-    const error = result?.error ?? null;
-    setError(error);
-    return error === null;
-  } catch (err) {
-    setError(formatError(err));
-    return false;
-  }
-}
+type RunAction<T> = (fields: Record<string, string | undefined>) => Promise<T>;
 
 /**
- * Runs a `useServerAction().run` whose action reports failure only by
- * throwing (no inline `{ error }` — cancelInvite/removeCollaborator/
- * transferOwnership), clearing `setError` first so a stale error from a
- * previous, different action can't linger over this one's outcome (each
- * `useServerAction` only clears its own `.error` on success, so reading
- * three of them by fixed priority — the bug this replaced — could keep
- * showing a resolved cancelInvite failure after a later remove/transfer
- * succeeded, or hide that action's own error).
+ * CollaboratorManager's two error lines and the two ways it runs an action
+ * into them, in the reader's language (#199):
+ *
+ * - `runInvite` is for an action that reports failure inline (an
+ *   `{ error }` return, e.g. sendInvite/resendInvite) as well as by
+ *   throwing; it shows the error under the invite form and says whether
+ *   the action succeeded.
+ * - `runAction` is for an action that reports failure only by throwing
+ *   (cancelInvite/removeCollaborator/transferOwnership). It clears the
+ *   action error first so a stale error from a previous, different action
+ *   can't linger over this one's outcome (each `useServerAction` only
+ *   clears its own `.error` on success, so reading three of them by fixed
+ *   priority, the bug this replaced, could keep showing a resolved
+ *   cancelInvite failure after a later remove/transfer succeeded, or hide
+ *   that action's own error).
  */
-async function runTrackingError(
-  run: (fields: Record<string, string | undefined>) => Promise<unknown>,
-  fields: Record<string, string | undefined>,
-  setError: (error: string | null) => void,
-): Promise<void> {
-  setError(null);
-  try {
-    await run(fields);
-  } catch (err) {
-    setError(formatError(err));
+function useCollaboratorErrors() {
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const formatError = useFormatError();
+
+  async function runInvite(
+    run: RunAction<{ error?: InlineActionError } | undefined>,
+    fields: Record<string, string | undefined>,
+  ): Promise<boolean> {
+    try {
+      const error = (await run(fields))?.error;
+      setInviteError(error === undefined ? null : inlineErrorText(error, formatError));
+      return error === undefined;
+    } catch (err) {
+      setInviteError(formatError(err));
+      return false;
+    }
   }
+
+  async function runAction(
+    run: RunAction<unknown>,
+    fields: Record<string, string | undefined>,
+  ): Promise<void> {
+    setActionError(null);
+    try {
+      await run(fields);
+    } catch (err) {
+      setActionError(formatError(err));
+    }
+  }
+
+  return { inviteError, actionError, runInvite, runAction };
 }
 
 /** True if any of the given `useServerAction` results is still in flight. */
@@ -259,8 +268,7 @@ export function CollaboratorManager({
 }) {
   const [inviteDraft, setInviteDraft] = useState("");
   const t = useTranslations("collaborators");
-  const [inviteError, setInviteError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const { inviteError, actionError, runInvite, runAction } = useCollaboratorErrors();
   const inviteAction = useServerAction(sendInvite);
   const cancelInviteAction = useServerAction(cancelInvite);
   const resendInviteAction = useServerAction(resendInvite);
@@ -277,28 +285,24 @@ export function CollaboratorManager({
 
   async function handleInvite(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const sent = await runInlineErrorAction(
-      inviteAction.run,
-      { budgetId, email: inviteDraft },
-      setInviteError,
-    );
+    const sent = await runInvite(inviteAction.run, { budgetId, email: inviteDraft });
     if (sent) setInviteDraft("");
   }
 
   async function handleCancelInvite(inviteId: string) {
-    await runTrackingError(cancelInviteAction.run, { inviteId }, setActionError);
+    await runAction(cancelInviteAction.run, { inviteId });
   }
 
   async function handleResendInvite(inviteId: string) {
-    await runInlineErrorAction(resendInviteAction.run, { inviteId }, setInviteError);
+    await runInvite(resendInviteAction.run, { inviteId });
   }
 
   async function handleRemoveCollaborator(userId: string) {
-    await runTrackingError(removeCollaboratorAction.run, { budgetId, userId }, setActionError);
+    await runAction(removeCollaboratorAction.run, { budgetId, userId });
   }
 
   async function handleTransferOwnership(userId: string) {
-    await runTrackingError(transferOwnershipAction.run, { budgetId, userId }, setActionError);
+    await runAction(transferOwnershipAction.run, { budgetId, userId });
   }
 
   return (
