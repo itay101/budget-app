@@ -906,5 +906,81 @@
       "days": "{days, plural, one {{value} day} other {{value} days}}",
       "axisDays": "{days}d"
     }
+  },
+  "fileImport": {
+    "title": "Import transactions",
+    "back": "Back",
+    "select": {
+      "intro": "Choose a CSV or Excel (.xlsx) file exported from your bank. You'll be able to match its columns and review every row before anything is imported.",
+      "legacyNote": "Legacy .xls files aren't supported yet - re-save as .xlsx or CSV first."
+    },
+    "fileErrors": {
+      "legacyXls": "Legacy .xls files aren't supported - re-save as .xlsx or CSV first.",
+      "tooShort": "That file doesn't look like it has a header row and at least one transaction.",
+      "unreadable": "Couldn't read that file.",
+      "reported": "We kept a copy of this file and reported the problem so it can be fixed."
+    },
+    "detection": {
+      "detecting": "Detecting the columns in <file>{name}</file>…",
+      "detectingNoName": "Detecting the columns in the file…",
+      "masked": "A masked sample of the first few rows is sent to an AI model: digits and letters are replaced, so no real payees or amounts leave the app.",
+      "skip": "Skip and match the columns myself",
+      "prefilled": "These columns were detected automatically, but not confidently enough to skip this step - check them before continuing.",
+      "skipped": "These columns were detected automatically - fix anything that's wrong and continue.",
+      "failed": "Couldn't detect the columns automatically - match them below.",
+      "detected": "Columns were detected automatically.",
+      "fix": "Fix column mapping"
+    },
+    "mapping": {
+      "intro": "Match <file>{name}</file>'s columns to a transaction's fields. Only Date and an amount are required.",
+      "introNoName": "Match the file's columns to a transaction's fields. Only Date and an amount are required.",
+      "headerRow": "Header row",
+      "headerRowHelp": "Some exports include a few lines of account info before the real column headers - pick the row that actually has them if the highlighted guess below is wrong. Rows above it are ignored.",
+      "chooseColumn": "Choose a column…",
+      "none": "None",
+      "column": "Column {number}",
+      "fields": {
+        "date": "Date",
+        "payee": "Payee",
+        "memo": "Memo",
+        "amountSigned": "Amount (negative = outflow)",
+        "inflow": "Inflow",
+        "outflow": "Outflow"
+      },
+      "dateFormat": "Date format",
+      "dateFormatHelp": "Only matters for dates written as e.g. 03/08/2026 or 03-08-2026 - ambiguous between day and month. ISO dates (2026-08-03) don't need this.",
+      "dateOrders": {
+        "auto": "Auto-detect",
+        "DMY": "Day/Month/Year",
+        "MDY": "Month/Day/Year"
+      },
+      "amount": "Amount",
+      "singleColumn": "Single column",
+      "splitColumns": "Separate Inflow / Outflow",
+      "flipNote": "This account carries a balance as debt, so amounts are automatically flipped (positive → outflow, negative → inflow) - a statement's charge amount is usually a plain positive number even though it's money owed.",
+      "continue": "Continue to preview"
+    },
+    "preview": {
+      "parsed": "{count, plural, one {# row} other {# rows}} parsed",
+      "willImport": "{count} will be imported",
+      "duplicates": "{count, plural, one {# possible duplicate} other {# possible duplicates}}",
+      "errors": "{count} couldn't be parsed",
+      "checking": "checking for duplicates…",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "columns": {
+        "date": "Date",
+        "payee": "Payee",
+        "memo": "Memo",
+        "amount": "Amount"
+      },
+      "possibleDuplicate": "Possible duplicate",
+      "rowErrors": {
+        "date": "Invalid or missing date",
+        "amount": "Invalid or missing amount"
+      },
+      "importing": "Importing…",
+      "importCount": "{count, plural, one {Import # transaction} other {Import # transactions}}"
+    }
   }
 }
