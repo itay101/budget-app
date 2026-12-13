@@ -25,13 +25,16 @@ export type ColumnMapping = {
   outflow: number | null;
 };
 
+/** Why a row can't be imported, as a key of fileImport.preview.rowErrors (#199). */
+export type ImportRowError = "date" | "amount";
+
 export type PreviewRow = {
   rowIndex: number; // 1-based position in the data rows, for the error list
   date: string; // ISO "yyyy-mm-dd", "" when it didn't parse
   payeeName: string;
   memo: string;
   amount: number; // dollars, sign included; 0 when it didn't parse
-  error: string | null;
+  error: ImportRowError | null;
   duplicate: boolean;
   included: boolean;
 };
@@ -101,9 +104,9 @@ export function buildImportPreview({
     const date = parseImportDate(cell(mapping.date), resolvedDateOrder);
     const amount = rowAmount(cell, mapping, flipSign);
 
-    let error: string | null = null;
+    let error: ImportRowError | null = null;
     if (!date) {
-      error = "Invalid or missing date";
+      error = "date";
       // A date that fails to parse despite looking fine on screen is
       // exactly the failure mode an invisible character or a Unicode
       // look-alike produces (see cleanCell) - neither shows up in a
@@ -122,7 +125,7 @@ export function buildImportPreview({
           order: resolvedDateOrder,
         });
       }
-    } else if (amount === null) error = "Invalid or missing amount";
+    } else if (amount === null) error = "amount";
 
     return {
       rowIndex: i + 1,

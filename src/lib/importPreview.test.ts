@@ -76,8 +76,8 @@ describe("buildImportPreview", () => {
       flipSign: false,
     });
     expect(rows.map((r) => [r.error, r.included])).toEqual([
-      ["Invalid or missing date", false],
-      ["Invalid or missing amount", false],
+      ["date", false],
+      ["amount", false],
     ]);
   });
 
