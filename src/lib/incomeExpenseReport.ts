@@ -13,14 +13,23 @@ export const INCOME_NO_PAYEE_ID = "no-payee";
 
 export type IncomeRow = {
   payeeName: string | null;
+  /** For money in from a Tracking account with no payee (ADR 0007): that account's name. */
+  transferFrom?: string | null;
   date: Date;
   /** Milliunits. Positive = money in. */
   amount: number;
 };
 
+/**
+ * An income line. `name` is the payee, or an English stand-in for a line
+ * with none; `transferFrom` names the account a payee-less Transfer came
+ * from, so a page can say "Transfer from …" in the reader's language (#199).
+ */
+export type IncomeLine = SpendingLine & { transferFrom?: string };
+
 export type IncomeSection = {
   /** One line per payee, largest income first. */
-  lines: SpendingLine[];
+  lines: IncomeLine[];
   monthTotals: number[];
   total: number;
 };
@@ -48,16 +57,27 @@ function average(total: number, months: number): number {
   return months === 0 ? 0 : roundDiv(total, months);
 }
 
+function incomeLineId(row: IncomeRow): string {
+  if (row.payeeName !== null) return `payee:${row.payeeName}`;
+  return row.transferFrom ? `transfer:${row.transferFrom}` : INCOME_NO_PAYEE_ID;
+}
+
+function incomeLineName(row: IncomeRow): Pick<IncomeLine, "name" | "transferFrom"> {
+  if (row.payeeName !== null) return { name: row.payeeName };
+  if (row.transferFrom) return { name: `Transfer from ${row.transferFrom}`, transferFrom: row.transferFrom };
+  return { name: "No payee" };
+}
+
 function incomeByPayee(rows: IncomeRow[], months: string[]): IncomeSection {
   const monthIndex = new Map(months.map((m, i) => [m, i]));
-  const perPayee = new Map<string, SpendingLine>();
+  const perPayee = new Map<string, IncomeLine>();
   for (const row of rows) {
     const index = monthIndex.get(formatBudgetMonth(row.date));
     if (index === undefined) continue;
-    const id = row.payeeName === null ? INCOME_NO_PAYEE_ID : `payee:${row.payeeName}`;
+    const id = incomeLineId(row);
     const line = perPayee.get(id) ?? {
       id,
-      name: row.payeeName ?? "No payee",
+      ...incomeLineName(row),
       monthTotals: months.map(() => 0),
       total: 0,
     };

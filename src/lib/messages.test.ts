@@ -6,6 +6,7 @@ import { BUDGET_TEMPLATES } from "@/lib/budgetTemplates";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { DATE_RANGE_PRESETS } from "@/lib/dateRange";
 import { FLAG_COLORS } from "@/lib/flags";
+import { REFLECT_PRESETS } from "@/lib/reflectFilters";
 import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
 
 type Messages = { [key: string]: string | Messages };
@@ -93,6 +94,10 @@ describe("account type messages", () => {
     expect(Object.keys(en.filters.presets).sort()).toEqual(
       DATE_RANGE_PRESETS.map((p) => p.key).sort(),
     );
+  });
+
+  it("names every Reflect date range preset", () => {
+    expect(Object.keys(en.reflect.filters.presets).sort()).toEqual([...REFLECT_PRESETS].sort());
   });
 
   // The budget switcher names currencies (currencies.<code>) and the new

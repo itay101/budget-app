@@ -1,5 +1,5 @@
 /**
- * SpendingReportView has no hooks or client state, so a static render is
+ * SpendingReportView has no client state, so a static render is
  * enough to check its markup (no jsdom needed).
  */
 import { renderToStaticMarkup } from "react-dom/server";

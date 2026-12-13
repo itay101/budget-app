@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { axisTicks, formatAxisMilliunits } from "@/lib/chartAxis";
-import { monthName, percentOf, shortMonth } from "@/components/reflect/ReportParts";
+import { percentOf, useMonthFormat } from "@/components/reflect/ReportParts";
 
 export type ChartSeries = {
   label: string;
@@ -69,11 +70,12 @@ export function tooltipPlacement(index: number, count: number): string {
 
 /** Month names under the plot, with ’YY on the first month and on each January. */
 export function MonthAxis({ months }: { months: string[] }) {
+  const format = useMonthFormat();
   return (
     <ol aria-hidden className="mt-100 flex h-200">
       {months.map((month, i) => (
         <li key={month} className="flex-1 text-center text-small text-neutral-600">
-          {monthName(month)}
+          {format.name(month)}
           {(i === 0 || month.endsWith("-01")) && <span className="ms-1 text-neutral-600/70">’{month.slice(2, 4)}</span>}
         </li>
       ))}
@@ -108,6 +110,8 @@ export function MonthColumnChart({
   const single = series.length === 1;
   const peak = single ? series[0].values.indexOf(max) : -1;
   const tallest = (i: number) => Math.max(0, ...series.map((s) => s.values[i]));
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
 
   return (
     <div className="flex gap-200 px-300 pb-300">
@@ -129,12 +133,17 @@ export function MonthColumnChart({
           <ol className="absolute inset-0 flex">
             {months.map((month, i) => {
               const barTop = at(tallest(i));
-              const figures = series.map((s) => `${s.label} ${formatMilliunitsLtr(s.values[i], currency)}`);
+              const figures = series.map((s) =>
+                t("figure", { label: s.label, amount: formatMilliunitsLtr(s.values[i], currency) }),
+              );
               return (
                 <li
                   key={month}
                   tabIndex={0}
-                  aria-label={`${shortMonth(month)}: ${single ? formatMilliunitsLtr(series[0].values[i], currency) : figures.join(", ")}`}
+                  aria-label={t("monthFigure", {
+                    month: format.short(month),
+                    figures: single ? formatMilliunitsLtr(series[0].values[i], currency) : figures.join(", "),
+                  })}
                   className="group relative flex h-full flex-1 items-end justify-center gap-0.5 rounded-t-md outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-brand-700"
                 >
                   {series.map((s) => (
@@ -159,7 +168,7 @@ export function MonthColumnChart({
                     className={`pointer-events-none invisible absolute ${tooltipPlacement(i, months.length)} z-20 mb-100 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible`}
                     style={{ bottom: `${barTop}%` }}
                   >
-                    <span className="block text-neutral-200">{shortMonth(month)}</span>
+                    <span className="block text-neutral-200">{format.short(month)}</span>
                     {single ? (
                       <span className="block font-medium">{formatMilliunitsLtr(series[0].values[i], currency)}</span>
                     ) : (

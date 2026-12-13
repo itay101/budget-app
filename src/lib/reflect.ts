@@ -181,10 +181,8 @@ export async function loadIncomeExpenseReport(budgetId: string, filters: Reflect
   ]);
   return buildIncomeExpenseReport({
     incomeRows: incomeRows.map((row) => ({
-      payeeName:
-        row.payee?.name ??
-        row.parentTransaction?.payee?.name ??
-        (row.transferTransaction ? `Transfer from ${row.transferTransaction.account.name}` : null),
+      payeeName: row.payee?.name ?? row.parentTransaction?.payee?.name ?? null,
+      transferFrom: row.transferTransaction?.account.name ?? null,
       date: row.date,
       amount: row.amount,
     })),

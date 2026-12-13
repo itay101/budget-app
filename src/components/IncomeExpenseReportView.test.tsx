@@ -1,5 +1,5 @@
 /**
- * IncomeExpenseReportView has no hooks or client state, so a static render
+ * IncomeExpenseReportView has no client state, so a static render
  * is enough to check its markup.
  */
 import { renderToStaticMarkup } from "react-dom/server";
@@ -29,6 +29,19 @@ describe("IncomeExpenseReportView", () => {
     expect(count(html, ">Home<")).toBe(1);
     expect(html).toContain(">Net<");
     expect(html).toContain(">40%<");
+  });
+
+  it("names the lines with no payee from the messages", () => {
+    const withTransfer = buildIncomeExpenseReport({
+      expenses: buildSpendingReport({ months: ["2026-12"], categories: [], rows: [] }),
+      incomeRows: [
+        { payeeName: null, transferFrom: "Brokerage", date: day("2026-12-01"), amount: 2_000_000 },
+        { payeeName: null, date: day("2026-12-02"), amount: 500 },
+      ],
+    });
+    const html = renderToStaticMarkup(<IncomeExpenseReportView report={withTransfer} currency="USD" />);
+    expect(html).toContain(">Transfer from Brokerage<");
+    expect(html).toContain(">No payee<");
   });
 
   it("says the category filter narrows expenses only, but just when it's set", () => {

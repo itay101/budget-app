@@ -806,5 +806,105 @@
     "inviteSendFailed": "שליחת ההזמנה נכשלה.",
     "budgetHasCollaborators": "קודם צריך להעביר את הבעלות על ״{name}״ או למחוק אותו, כי עדיין יש בו שותפים.",
     "googleSignInFailed": "לא הצלחנו להתחיל התחברות עם Google"
+  },
+  "reflect": {
+    "tabs": {
+      "ariaLabel": "דוחות",
+      "spending": "הוצאות",
+      "incomeExpense": "הכנסות מול הוצאות",
+      "netWorth": "שווי נקי",
+      "ageOfMoney": "גיל הכסף"
+    },
+    "filters": {
+      "ariaLabel": "מסנני הדוח",
+      "dateRange": "טווח תאריכים",
+      "presets": {
+        "this-month": "החודש",
+        "3m": "3 החודשים האחרונים",
+        "6m": "6 החודשים האחרונים",
+        "12m": "12 החודשים האחרונים",
+        "ytd": "מתחילת השנה"
+      },
+      "customRange": "טווח מותאם",
+      "range": "{from} – {to}",
+      "from": "מחודש",
+      "to": "עד חודש",
+      "accounts": "חשבונות",
+      "accountCount": "{count, plural, =0 {כל החשבונות} one {חשבון אחד} other {# חשבונות}}",
+      "categories": "קטגוריות",
+      "categoryCount": "{count, plural, =0 {כל הקטגוריות} one {קטגוריה אחת} other {# קטגוריות}}",
+      "closed": "(סגור)",
+      "uncategorized": "ללא קטגוריה",
+      "apply": "החלה",
+      "clear": "ניקוי המסננים"
+    },
+    "table": {
+      "average": "ממוצע",
+      "total": "סה״כ",
+      "byMonth": "לפי חודש"
+    },
+    "months": "{count, plural, one {חודש אחד} two {חודשיים} other {# חודשים}}",
+    "perMonth": "{amount} בחודש",
+    "endOf": "סוף {month}",
+    "sinceStartOf": "מתחילת {month}",
+    "change": "שינוי",
+    "monthFigure": "{month}: {figures}",
+    "figure": "{label} {amount}",
+    "spending": {
+      "total": "סך ההוצאות",
+      "averagePerMonth": "ממוצע לחודש",
+      "highestMonth": "החודש הגבוה ביותר",
+      "trendTitle": "הוצאות לפי חודש",
+      "trendSubtitle": "ממוצע {amount} בחודש",
+      "series": "הוצאות",
+      "averageLine": "ממוצע",
+      "breakdownTitle": "פילוח",
+      "breakdownSubtitle": "החלק מסך ההוצאות, לפי קבוצת קטגוריות",
+      "tableTitle": "לפי קטגוריה וחודש",
+      "category": "קטגוריה",
+      "uncategorized": "ללא קטגוריה",
+      "empty": "אין הוצאות בטווח הזה."
+    },
+    "incomeExpense": {
+      "income": "הכנסות",
+      "expenses": "הוצאות",
+      "net": "נטו",
+      "saved": "נחסך",
+      "over": "{count, plural, one {בחודש אחד} two {בחודשיים} other {ב־# חודשים}}",
+      "ofIncome": "מההכנסות",
+      "trendTitle": "הכנסות והוצאות לפי חודש",
+      "trendSubtitle": "נטו {amount} בחודש בממוצע",
+      "rowLabel": "מוטב או קבוצת קטגוריות",
+      "noPayee": "ללא מוטב",
+      "transferFrom": "העברה מ־{account}",
+      "uncategorized": "ללא קטגוריה",
+      "categoriesNote": "מסנן הקטגוריות מצמצם רק את ההוצאות; ההכנסות מוצגות במלואן.",
+      "empty": "אין הכנסות או הוצאות בטווח הזה."
+    },
+    "netWorth": {
+      "netWorth": "שווי נקי",
+      "assets": "נכסים",
+      "debts": "חובות",
+      "trendTitle": "שווי נקי לפי חודש",
+      "trendSubtitle": "{amount} לאורך הטווח",
+      "tableSubtitle": "יתרות בסוף כל חודש",
+      "account": "חשבון",
+      "tracking": "מעקב",
+      "closed": "סגור",
+      "empty": "לאף חשבון אין יתרה בטווח הזה."
+    },
+    "ageOfMoney": {
+      "title": "גיל הכסף",
+      "cashOutflows": "יציאות מזומן",
+      "inRange": "בטווח",
+      "trendTitle": "גיל הכסף לפי חודש",
+      "trendSubtitle": "הגיל הממוצע של {count} יציאות המזומן האחרונות",
+      "tableSubtitle": "גיל הכסף בסוף כל חודש",
+      "measure": "מדד",
+      "notEnough": "כדי לחשב את גיל הכסף צריך לפחות {needed} יציאות מזומן. {count, plural, one {עד עכשיו יש אחת.} other {עד עכשיו יש #.}}",
+      "notYet": "עדיין אין מספיק יציאות",
+      "days": "{days, plural, one {{value} יום} other {{value} ימים}}",
+      "axisDays": "{days} י׳"
+    }
   }
 }
