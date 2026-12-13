@@ -101,7 +101,10 @@ function lookup(namespace: string | undefined, key: string): string {
   return node;
 }
 
-export type TestTranslator = (key: string, values?: Values) => string;
+export type TestTranslator = ((key: string, values?: Values) => string) & {
+  /** Whether `key` names a message, like next-intl's `t.has`. */
+  has: (key: string) => boolean;
+};
 
 const cache = new Map<string, TestTranslator>();
 
@@ -110,7 +113,16 @@ export function testTranslator(namespace?: string): TestTranslator {
   const cacheKey = namespace ?? "";
   let t = cache.get(cacheKey);
   if (!t) {
-    t = (key, values) => formatMessage(lookup(namespace, key), values);
+    t = Object.assign((key: string, values?: Values) => formatMessage(lookup(namespace, key), values), {
+      has: (key: string) => {
+        try {
+          lookup(namespace, key);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    });
     cache.set(cacheKey, t);
   }
   return t;

@@ -44,6 +44,7 @@ function renderTags(text: string, tags: TagRenderers): ReactNode[] {
 export function useTranslations(namespace?: string) {
   const t = testTranslator(namespace);
   return Object.assign((key: string, values?: Record<string, string | number | Date>) => t(key, values), {
+    has: t.has,
     rich(key: string, values: RichValues = {}) {
       const plain: Record<string, string | number | Date> = {};
       const tags: TagRenderers = {};
