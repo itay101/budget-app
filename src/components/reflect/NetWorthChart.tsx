@@ -1,7 +1,7 @@
 import { formatMilliunitsLtr } from "@/lib/money";
 import { signedAxisTicks } from "@/lib/chartAxis";
 import { roundDiv } from "@/lib/spendingReport";
-import { Gridlines, MonthAxis, ValueAxis } from "@/components/reflect/MonthColumnChart";
+import { Gridlines, MonthAxis, ValueAxis, tooltipPlacement } from "@/components/reflect/MonthColumnChart";
 import { shortMonth } from "@/components/reflect/ReportParts";
 
 const ASSETS = { label: "Assets", className: "bg-series-1" };
@@ -106,7 +106,7 @@ export function NetWorthChart({
                   />
                   <span
                     aria-hidden
-                    className="pointer-events-none invisible absolute left-1/2 z-20 mb-200 -translate-x-1/2 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible"
+                    className={`pointer-events-none invisible absolute ${tooltipPlacement(i, months.length)} z-20 mb-200 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible`}
                     style={{ bottom: `${top}%` }}
                   >
                     <span className="block text-neutral-200">{shortMonth(month)}</span>

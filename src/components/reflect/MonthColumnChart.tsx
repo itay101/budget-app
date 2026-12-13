@@ -56,6 +56,17 @@ export function Gridlines({ ticks, at }: AxisProps) {
   ));
 }
 
+/**
+ * Where a month's tooltip sits: centred over its column, but held inside
+ * the plot at the first and last month so the card's edge doesn't cut it
+ * off. Logical sides, so it holds in right-to-left too.
+ */
+export function tooltipPlacement(index: number, count: number): string {
+  if (count > 1 && index === 0) return "start-0";
+  if (count > 1 && index === count - 1) return "end-0";
+  return "left-1/2 -translate-x-1/2";
+}
+
 /** Month names under the plot, with ’YY on the first month and on each January. */
 export function MonthAxis({ months }: { months: string[] }) {
   return (
@@ -145,7 +156,7 @@ export function MonthColumnChart({
                   )}
                   <span
                     aria-hidden
-                    className="pointer-events-none invisible absolute left-1/2 z-20 mb-100 -translate-x-1/2 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible"
+                    className={`pointer-events-none invisible absolute ${tooltipPlacement(i, months.length)} z-20 mb-100 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible`}
                     style={{ bottom: `${barTop}%` }}
                   >
                     <span className="block text-neutral-200">{shortMonth(month)}</span>
