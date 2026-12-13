@@ -6,8 +6,10 @@ import { BUDGET_TEMPLATES } from "@/lib/budgetTemplates";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { DATE_RANGE_PRESETS } from "@/lib/dateRange";
 import { FLAG_COLORS } from "@/lib/flags";
+import type { ImportRowError } from "@/lib/importPreview";
 import { REFLECT_PRESETS } from "@/lib/reflectFilters";
 import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
+import type { ImportFileErrorCode } from "@/lib/spreadsheet";
 
 type Messages = { [key: string]: string | Messages };
 
@@ -126,5 +128,31 @@ describe("error messages", () => {
       const icu = Object.values(messages).filter((value) => /\{\s*\w+\s*,/.test(value));
       expect(icu).toEqual([]);
     }
+  });
+});
+
+describe("file import messages", () => {
+  // The import window shows a row's error as fileImport.preview.rowErrors.<code>
+  // and a read error as fileImport.fileErrors.<code>; `satisfies` makes a new
+  // code fail to compile here until it has a message.
+  const ROW_ERRORS = { date: true, amount: true } satisfies Record<ImportRowError, true>;
+  const FILE_ERRORS = { legacyXls: true, tooShort: true, unreadable: true } satisfies Record<
+    ImportFileErrorCode | "unreadable",
+    true
+  >;
+
+  it("explains every row error", () => {
+    expect(Object.keys(en.fileImport.preview.rowErrors).sort()).toEqual(Object.keys(ROW_ERRORS).sort());
+  });
+
+  it("explains every file read error", () => {
+    const { reported: _reported, ...codes } = en.fileImport.fileErrors;
+    expect(Object.keys(codes).sort()).toEqual(Object.keys(FILE_ERRORS).sort());
+  });
+
+  it("counts the import button for one and for many", () => {
+    const t = testTranslator("fileImport.preview");
+    expect(t("importCount", { count: 1 })).toBe("Import 1 transaction");
+    expect(t("importCount", { count: 3 })).toBe("Import 3 transactions");
   });
 });

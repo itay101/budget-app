@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
-import { readImportFile, unprefixRootNamespace } from "@/lib/spreadsheet";
+import { ImportFileReadError, readImportFile, unprefixRootNamespace } from "@/lib/spreadsheet";
 
 const XLSX_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -108,5 +108,19 @@ describe("readImportFile (.xlsx)", () => {
     await expect(new ExcelJS.Workbook().xlsx.load(prefixed)).rejects.toThrow();
 
     await expect(readImportFile(xlsxFile(prefixed))).resolves.toEqual(expected);
+  });
+});
+
+describe("readImportFile (.xls)", () => {
+  // The import window translates the error by its code, and the failure
+  // report files the English message.
+  it("rejects a legacy .xls upload with a coded, English error", async () => {
+    const file = new File(["not really a workbook"], "statement.xls", { type: "application/vnd.ms-excel" });
+    const error = await readImportFile(file).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ImportFileReadError);
+    expect(error).toMatchObject({
+      code: "legacyXls",
+      message: "Legacy .xls files aren't supported - re-save as .xlsx or CSV first.",
+    });
   });
 });
