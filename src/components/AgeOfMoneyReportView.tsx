@@ -1,6 +1,6 @@
 import { AGE_OF_MONEY_OUTFLOWS, type AgeOfMoneyReport } from "@/lib/ageOfMoney";
 import { Card, MonthTableHead, StatTile, TABLE_CELL, shortMonth } from "@/components/reflect/ReportParts";
-import { AgeOfMoneyChart, formatDays } from "@/components/reflect/AgeOfMoneyChart";
+import { AgeOfMoneyChart, daysLabel, formatDays } from "@/components/reflect/AgeOfMoneyChart";
 
 /**
  * A change in days with its sign: "+4 days", "-2 days", "0 days", in a
@@ -25,7 +25,7 @@ function Summary({ report }: { report: AgeOfMoneyReport }) {
     <dl className="grid grid-cols-1 gap-200 sm:grid-cols-3">
       <StatTile
         label="Age of Money"
-        value={report.currentAge === null ? "—" : formatDays(report.currentAge)}
+        value={report.currentAge === null ? "—" : daysLabel(report.currentAge)}
         note={last < 0 ? undefined : `End of ${shortMonth(report.months[last])}`}
       />
       <StatTile
@@ -59,7 +59,7 @@ function MonthTable({ report }: { report: AgeOfMoneyReport }) {
               </th>
               {report.ages.map((age, i) => (
                 <td key={i} className={cell}>
-                  {age === null ? "—" : formatDays(age)}
+                  {age === null ? "—" : daysLabel(age)}
                 </td>
               ))}
             </tr>

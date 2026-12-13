@@ -9,6 +9,14 @@ export function formatDays(days: number): string {
 }
 
 /**
+ * formatDays inside a left-to-right isolate, for showing on the page. In a
+ * right-to-left layout the bare text would read "days 6".
+ */
+export function daysLabel(days: number): string {
+  return `\u2066${formatDays(days)}\u2069`;
+}
+
+/**
  * Round day ticks for the value axis. axisTicks works in thousandths of a
  * unit, so a day is passed in as 1,000 and the ticks come back the same way.
  */
@@ -50,7 +58,7 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
           <ol className="absolute inset-0 flex">
             {months.map((month, i) => {
               const age = ages[i];
-              const label = age === null ? NOT_YET : formatDays(age);
+              const label = age === null ? NOT_YET : daysLabel(age);
               const barTop = age === null ? 0 : at(age);
               return (
                 <li
@@ -72,7 +80,7 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
                       className="absolute left-1/2 -translate-x-1/2 pb-1 text-small font-medium whitespace-nowrap text-neutral-800 group-hover:invisible group-focus-visible:invisible"
                       style={{ bottom: `${barTop}%` }}
                     >
-                      {formatDays(age)}
+                      {daysLabel(age)}
                     </span>
                   )}
                   <span
