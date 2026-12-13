@@ -12,8 +12,11 @@ test("the Age of Money tab keeps the range and hides the account and category fi
   await expect(page).toHaveURL(/\/reflect\/age-of-money\?range=3m$/);
   await expect(page.getByRole("link", { name: "Age of Money" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Last 3 months" })).toHaveAttribute("aria-current", "true");
-  await expect(page.getByText("All accounts")).toHaveCount(0);
-  await expect(page.getByText("All categories")).toHaveCount(0);
+  // The sidebar has its own "All accounts" link, so look only in the filter bar.
+  const filters = page.getByRole("form", { name: "Report filters" });
+  await expect(filters).toBeVisible();
+  await expect(filters.getByText("All accounts")).toHaveCount(0);
+  await expect(filters.getByText("All categories")).toHaveCount(0);
 });
 
 test("a range before any spending says Age of Money needs more outflows", async ({ page }) => {
