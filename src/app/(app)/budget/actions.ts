@@ -21,15 +21,11 @@ import { numberToMilliunits } from "@/lib/money";
 import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
 import { effectiveExpectedIncome, parseExpectedIncomeInput } from "@/lib/expectedIncome";
 import { assertNotSystem } from "@/lib/systemCategories";
-import {
-  PAYMENT_CATEGORY_DELETE,
-  PAYMENT_CATEGORY_MOVE,
-  PAYMENT_CATEGORY_RENAME,
-  PAYMENT_CATEGORY_UNHIDE,
-} from "@/lib/paymentCategories";
-import { DELETE_CATEGORY_CHANGED, DELETE_CATEGORY_NEEDS_REPLACEMENT, planCategoryMerge } from "@/lib/categoryMerge";
+import { planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
+import { UserError } from "@/lib/userError";
+import type { UserErrorKey } from "@/lib/userErrorInfo";
 
 /**
  * Creates a new category group, appended after every existing group in
@@ -39,7 +35,7 @@ export async function createCategoryGroup(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
 
   if (!name) {
-    throw new Error("Category group name is required");
+    throw new UserError("categoryGroupNameRequired");
   }
 
   const budget = await getCurrentBudget();
@@ -78,7 +74,7 @@ export async function createCategory(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
 
   if (!categoryGroupId || !name) {
-    throw new Error("Category group and name are required");
+    throw new UserError("categoryGroupAndNameRequired");
   }
   const { user, budgetId, systemKind } = await requireCategoryGroupAccess(categoryGroupId);
   assertNotSystem(systemKind);
@@ -119,7 +115,7 @@ export async function renameCategoryGroup(formData: FormData) {
     throw new Error("categoryGroupId is required");
   }
   if (!name) {
-    throw new Error("Category group name is required");
+    throw new UserError("categoryGroupNameRequired");
   }
   const { user, budgetId, systemKind } = await requireCategoryGroupAccess(categoryGroupId);
   assertNotSystem(systemKind);
@@ -160,11 +156,11 @@ export async function renameCategory(formData: FormData) {
     throw new Error("categoryId is required");
   }
   if (!name) {
-    throw new Error("Category name is required");
+    throw new UserError("categoryNameRequired");
   }
   const { user, budgetId, systemKind, paymentForAccountId } = await requireCategoryAccess(categoryId);
   assertNotSystem(systemKind);
-  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_RENAME);
+  if (paymentForAccountId) throw new UserError("paymentCategoryRename");
 
   const before = await prisma.category.findUniqueOrThrow({
     where: { id: categoryId },
@@ -210,7 +206,7 @@ export async function setCategoryHidden(formData: FormData) {
       where: { id: paymentForAccountId },
       select: { closed: true },
     });
-    if (account?.closed) throw new Error(PAYMENT_CATEGORY_UNHIDE);
+    if (account?.closed) throw new UserError("paymentCategoryUnhide");
   }
 
   const before = await prisma.category.findUniqueOrThrow({
@@ -275,7 +271,7 @@ async function assertNothingPointsAt(tx: Prisma.TransactionClient, categoryId: s
     tx.scheduledTransaction.count({ where: { categoryId } }),
   ]);
   if (transactions + schedules > 0) {
-    throw new Error(DELETE_CATEGORY_CHANGED);
+    throw new UserError("deleteCategoryChanged");
   }
 }
 
@@ -300,16 +296,16 @@ export async function deleteCategory(formData: FormData) {
   }
   const { user, budgetId, systemKind, paymentForAccountId } = await requireCategoryAccess(categoryId);
   assertNotSystem(systemKind);
-  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_DELETE);
+  if (paymentForAccountId) throw new UserError("paymentCategoryDelete");
 
   if (replacementCategoryId) {
     if (replacementCategoryId === categoryId) {
-      throw new Error("A category can't be merged into itself");
+      throw new UserError("categoryMergeIntoItself");
     }
     const replacement = await requireCategoryAccess(replacementCategoryId);
     assertNotSystem(replacement.systemKind);
     if (replacement.budgetId !== budgetId) {
-      throw new Error("The replacement category must be in the same budget");
+      throw new UserError("replacementOtherBudget");
     }
   }
 
@@ -326,7 +322,7 @@ export async function deleteCategory(formData: FormData) {
       select: { id: true },
     });
     if (transactions.length > 0 && !replacementCategoryId) {
-      throw new Error(DELETE_CATEGORY_NEEDS_REPLACEMENT);
+      throw new UserError("deleteCategoryNeedsReplacement");
     }
     // Without transactions there's nothing to merge: a replacement is
     // ignored and the assignments return to Ready to Assign (ADR 0012).
@@ -466,7 +462,7 @@ export async function deleteCategoryGroup(formData: FormData) {
     where: { categoryGroupId },
   });
   if (categoryCount > 0) {
-    throw new Error("Only empty category groups can be deleted");
+    throw new UserError("onlyEmptyGroupsDeletable");
   }
 
   const before = await prisma.categoryGroup.findUniqueOrThrow({
@@ -520,14 +516,14 @@ export async function moveCategory(formData: FormData) {
   // or the Credit Card Payments group. A Payment Category stays put.
   assertNotSystem(categoryKind);
   assertNotSystem(groupKind);
-  if (paymentForAccountId) throw new Error(PAYMENT_CATEGORY_MOVE);
+  if (paymentForAccountId) throw new UserError("paymentCategoryMove");
   // Both ids are independently authorized above, but a move across
   // budgets would still corrupt data (a Category's budget is implied by
   // its CategoryGroup) even between two budgets the same user can
   // access — e.g. two of their own budgets, or one they own and one they
   // collaborate on.
   if (sourceBudgetId !== targetBudgetId) {
-    throw new Error("Cannot move a category to a different budget");
+    throw new UserError("categoryMoveOtherBudget");
   }
 
   const movedBefore = await prisma.category.findUniqueOrThrow({
@@ -593,7 +589,7 @@ export async function transferAvailable(formData: FormData) {
   }
   const amount = numberToMilliunits(Number(amountInput) || 0);
   if (amount <= 0) {
-    throw new Error("Amount must be greater than zero");
+    throw new UserError("amountMustBePositive");
   }
   // Either side may be READY_TO_ASSIGN (#134, #217). Ready to Assign is
   // derived, so a move to or from it changes only the other category.
@@ -602,7 +598,7 @@ export async function transferAvailable(formData: FormData) {
   // Ready to Assign itself is the sentinel, never the Inflow category's row.
   const { budgetId, actorId } = await requireAssignableCategories(
     legs.map((leg) => leg.categoryId),
-    "Cannot move money between different budgets",
+    "moveMoneyAcrossBudgets",
   );
   const month = await requireNavigableMonth(budgetId, monthInput);
 
@@ -844,7 +840,7 @@ export async function snoozeTarget(formData: FormData) {
   const { categoryId, month, actorId, budgetId } = context;
 
   if (!(await targetInEffect(context))) {
-    throw new Error("This category has no target to snooze");
+    throw new UserError("noTargetToSnooze");
   }
   const existing = await prisma.categoryTargetSnooze.findUnique({
     where: { categoryId_month: { categoryId, month } },
@@ -902,11 +898,11 @@ export async function unsnoozeTarget(formData: FormData) {
  * accessible, never the system Inflow: Ready to Assign category, and all
  * in one budget. Shared by Move Money and Auto-Assign.
  */
-async function requireAssignableCategories(categoryIds: string[], acrossBudgets: string) {
+async function requireAssignableCategories(categoryIds: string[], acrossBudgets: UserErrorKey) {
   const access = await Promise.all(categoryIds.map((id) => requireCategoryAccess(id)));
   for (const { systemKind } of access) assertNotSystem(systemKind);
   const budgetId = access[0].budgetId;
-  if (access.some((a) => a.budgetId !== budgetId)) throw new Error(acrossBudgets);
+  if (access.some((a) => a.budgetId !== budgetId)) throw new UserError(acrossBudgets);
   return { budgetId, actorId: access[0].user.id };
 }
 
@@ -945,7 +941,7 @@ async function requireAutoAssignContext(formData: FormData) {
   const rows = parseAssignedRows(formData);
   const { budgetId, actorId } = await requireAssignableCategories(
     rows.map((row) => row.categoryId),
-    "Cannot Auto-Assign across different budgets",
+    "autoAssignAcrossBudgets",
   );
   const month = await requireNavigableMonth(budgetId, String(formData.get("month") ?? ""));
   return { option: optionInput, rows, budgetId, month, actorId };
@@ -978,7 +974,7 @@ async function applyAssignedRows(
     // edited row is skipped, not a reason to refuse the rest (#219).
     const net = applicable.reduce((sum, row) => sum + row.to - row.from, 0);
     if (maxNet !== undefined && net > 0 && net > maxNet) {
-      throw new Error("Not enough Ready to Assign for this Auto-Assign. Refresh and try again");
+      throw new UserError("notEnoughForAutoAssign");
     }
     for (const row of applicable) {
       const where = { categoryId_month: { categoryId: row.categoryId, month } };

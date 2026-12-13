@@ -6,6 +6,7 @@
  */
 
 import { numberToMilliunits } from "@/lib/money";
+import { UserError } from "@/lib/userError";
 
 export interface ExpectedIncomeRow {
   startMonth: Date;
@@ -33,7 +34,7 @@ export function parseExpectedIncomeInput(input: string): number | null {
   if (trimmed === "") return null;
   const amount = Number(trimmed);
   if (!Number.isFinite(amount) || amount < 0) {
-    throw new Error("Expected Income must be an amount of 0 or more");
+    throw new UserError("expectedIncomeNegative");
   }
   return numberToMilliunits(amount);
 }

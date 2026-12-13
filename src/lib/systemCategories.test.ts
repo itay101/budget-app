@@ -91,20 +91,20 @@ describe("categoryUsableError", () => {
   });
 
   it("refuses Inflow: Ready to Assign on an off-budget account, which never counts as income", () => {
-    expect(categoryUsableError(readyToAssign, offBudget)).toBe(
-      "Inflow: Ready to Assign can only be used on an on-budget account",
-    );
+    expect(categoryUsableError(readyToAssign, offBudget)).toEqual({ key: "readyToAssignOffBudget" });
   });
 
   it("refuses a Payment Category on any transaction", () => {
-    expect(categoryUsableError({ ...ordinary, paymentForAccountId: "visa" }, onBudget)).toBe(
-      "A Payment Category can't be used on a transaction",
-    );
+    expect(categoryUsableError({ ...ordinary, paymentForAccountId: "visa" }, onBudget)).toEqual({
+      key: "paymentCategoryOnTransaction",
+    });
   });
 
   it("refuses a category from another budget, or one that doesn't exist", () => {
-    expect(categoryUsableError({ ...ordinary, budgetId: "budget-2" }, onBudget)).toBe("Category not found");
-    expect(categoryUsableError(null, onBudget)).toBe("Category not found");
+    expect(categoryUsableError({ ...ordinary, budgetId: "budget-2" }, onBudget)).toEqual({
+      key: "categoryNotFound",
+    });
+    expect(categoryUsableError(null, onBudget)).toEqual({ key: "categoryNotFound" });
   });
 });
 

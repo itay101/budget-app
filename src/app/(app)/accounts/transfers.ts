@@ -14,6 +14,7 @@ import {
   transferPayeeName,
 } from "@/lib/transfers";
 import { applyBalanceDelta, applyBalanceDeltas } from "./ledger";
+import { UserError } from "@/lib/userError";
 
 type Tx = Prisma.TransactionClient;
 
@@ -93,7 +94,7 @@ function categoryIdsForPair(
 ): { fromCategoryId: string | null; toCategoryId: string | null } {
   const rule = transferCategoryRule(fromOnBudget, toOnBudget);
   const fromError = transferCategoryError(rule.from, fromCategoryId);
-  if (fromError) throw new Error(fromError);
+  if (fromError) throw UserError.from(fromError);
   // The twin never carries a category on create: on↔off puts the category
   // on the on-budget side only, and when the user is entering from the
   // off-budget account the form's categoryId is that required on-budget
@@ -159,7 +160,7 @@ export async function createTransferPair(
   );
 
   if (linkTransactionId && parentTransactionId) {
-    throw new Error("A split line can't link an existing transaction");
+    throw new UserError("splitLineCantLink");
   }
 
   if (linkTransactionId) {
@@ -182,7 +183,7 @@ export async function createTransferPair(
       },
     });
     if (!candidate) {
-      throw new Error("That transaction can't be linked as this transfer");
+      throw new UserError("transactionCantBeLinked");
     }
 
     const from = await auditedCreate({
@@ -393,7 +394,7 @@ export async function updateTransferPair(
   if (data.categoryId !== undefined) {
     const rule = transferCategoryRule(row.account.onBudget, twin.account.onBudget);
     const error = transferCategoryError(rule.from, data.categoryId);
-    if (error) throw new Error(error);
+    if (error) throw UserError.from(error);
   }
 
   const rowAfter = {
@@ -436,13 +437,13 @@ export async function updateTransferPair(
   const rule = transferCategoryRule(row.account.onBudget, twinOnBudget);
   {
     const error = transferCategoryError(rule.from, rowAfter.categoryId);
-    if (error) throw new Error(error);
+    if (error) throw UserError.from(error);
   }
   // Twin category: none when the rule forbids it; otherwise keep whatever
   // the twin already has (required on-budget category stays on that side).
   const twinCategoryId = rule.to === "none" ? null : twin.categoryId;
   if (rule.to === "required" && twinCategoryId === null) {
-    throw new Error("Categorize the on-budget side of this transfer");
+    throw new UserError("categorizeTransferOnBudgetSide");
   }
 
   const twinAfter = {

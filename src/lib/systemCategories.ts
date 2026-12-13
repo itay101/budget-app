@@ -1,5 +1,7 @@
 import type { CategoryGroupSystemKind, CategorySystemKind, Prisma } from "@prisma/client";
 import { diffFields, recordAuditEntries } from "./audit";
+import { UserError } from "@/lib/userError";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /**
  * The system-owned category rows every Budget has (ADR 0008): one
@@ -82,10 +84,10 @@ export function assertNotSystem(
   systemKind: CategorySystemKind | CategoryGroupSystemKind | null | undefined,
 ): void {
   if (systemKind === "CREDIT_CARD_PAYMENTS") {
-    throw new Error("Credit Card Payments can't be changed");
+    throw new UserError("creditCardPaymentsLocked");
   }
   if (systemKind) {
-    throw new Error(`${READY_TO_ASSIGN_CATEGORY_NAME} can't be changed`);
+    throw new UserError("readyToAssignLocked");
   }
 }
 
@@ -107,12 +109,10 @@ export type CategoryForTransaction = {
 export function categoryUsableError(
   category: CategoryForTransaction,
   { budgetId, accountOnBudget }: { budgetId: string; accountOnBudget: boolean },
-): string | null {
-  if (!category || category.budgetId !== budgetId) return "Category not found";
-  if (category.paymentForAccountId) return "A Payment Category can't be used on a transaction";
-  if (category.systemKind === "READY_TO_ASSIGN" && !accountOnBudget) {
-    return `${READY_TO_ASSIGN_CATEGORY_NAME} can only be used on an on-budget account`;
-  }
+): UserErrorInfo | null {
+  if (!category || category.budgetId !== budgetId) return { key: "categoryNotFound" };
+  if (category.paymentForAccountId) return { key: "paymentCategoryOnTransaction" };
+  if (category.systemKind === "READY_TO_ASSIGN" && !accountOnBudget) return { key: "readyToAssignOffBudget" };
   return null;
 }
 
@@ -140,5 +140,5 @@ export async function assertCategoryUsable(
     },
     { budgetId, accountOnBudget: account.onBudget },
   );
-  if (error) throw new Error(error);
+  if (error) throw UserError.from(error);
 }

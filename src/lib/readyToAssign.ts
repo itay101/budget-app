@@ -1,4 +1,5 @@
 import { addMonths, formatBudgetMonth } from "@/lib/budgetMonth";
+import { UserError } from "@/lib/userError";
 
 /**
  * Per-category, per-month totals in milliunits: category id → Budget Month
@@ -247,11 +248,7 @@ export interface MoveLeg {
  */
 export function moveLegs(fromId: string, toId: string, amount: number): MoveLeg[] {
   if (fromId === toId) {
-    throw new Error(
-      fromId === READY_TO_ASSIGN
-        ? "Cannot move money from Ready to Assign to Ready to Assign"
-        : "Cannot move money to the same category",
-    );
+    throw new UserError(fromId === READY_TO_ASSIGN ? "moveMoneyReadyToAssignToItself" : "moveMoneySameCategory");
   }
   const legs: MoveLeg[] = [];
   if (fromId !== READY_TO_ASSIGN) legs.push({ categoryId: fromId, delta: -amount });

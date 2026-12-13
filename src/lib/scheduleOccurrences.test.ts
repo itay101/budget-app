@@ -152,8 +152,11 @@ describe("firstDateError (#243)", () => {
     expect(firstDateError(d("2031-12-05"), today)).toBeNull();
   });
   it("refuses the past and beyond five years", () => {
-    expect(firstDateError(d("2026-12-04"), today)).toMatch(/past/);
-    expect(firstDateError(d("2031-12-06"), today)).toMatch(/5 years/);
+    expect(firstDateError(d("2026-12-04"), today)).toEqual({ key: "scheduleStartsInPast" });
+    expect(firstDateError(d("2031-12-06"), today)).toEqual({
+      key: "scheduleTooFarAhead",
+      values: { years: 5 },
+    });
   });
 });
 

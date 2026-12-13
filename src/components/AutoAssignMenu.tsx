@@ -13,6 +13,7 @@ import {
   type AutoAssignOption,
   type AutoAssignPlan,
 } from "@/lib/autoAssign";
+import { useFormatError } from "@/components/useServerAction";
 
 /** The translator for budget.autoAssign, which the toast messages take. */
 export type AutoAssignT = ReturnType<typeof useTranslations<"budget.autoAssign">>;
@@ -66,6 +67,7 @@ export function AutoAssignMenu({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const t = useTranslations("budget.autoAssign");
+  const formatError = useFormatError();
   const tCommon = useTranslations("common");
   const plans = new Map(AUTO_ASSIGN_OPTIONS.map((option) => [option, planRun(option, categories, limit)]));
 
@@ -84,7 +86,7 @@ export function AutoAssignMenu({
           setPreviewing(null);
           setError(null);
         } catch (e) {
-          setError(e instanceof Error ? e.message : t("failed"));
+          setError(formatError(e));
         }
       });
     const optionLabel = t(`options.${previewing}`);
@@ -186,6 +188,7 @@ export function AutoAssignToasts({
 }) {
   const [undoNote, setUndoNote] = useState<string | null>(null);
   const t = useTranslations("budget.autoAssign");
+  const formatError = useFormatError();
 
   async function undo(done: AutoAssignDone) {
     onRunClosed();
@@ -197,7 +200,7 @@ export function AutoAssignToasts({
       const result = await undoAutoAssign(formData);
       setUndoNote(undoMessage(result.applied.length, result.skipped.length, t));
     } catch (e) {
-      setUndoNote(t("undoFailed", { reason: e instanceof Error ? e.message : t("tryAgain") }));
+      setUndoNote(t("undoFailed", { reason: formatError(e) }));
     }
   }
 

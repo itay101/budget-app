@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import type { FlagColor } from "@prisma/client";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
-import { formatError, useServerAction } from "@/components/useServerAction";
+import { useFormatError, useServerAction } from "@/components/useServerAction";
 import { useFlagLabel, useTransactionFlags } from "@/components/TransactionFlags";
 import { FLAG_COLORS, FLAG_NAME_MAX_LENGTH, type FlagNames } from "@/lib/flags";
 
@@ -160,6 +160,7 @@ function FlagPicker({
   const flags = useTransactionFlags();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formatError = useFormatError();
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 224, // matches w-56
     align: "right",

@@ -56,6 +56,7 @@ import { allAccountsTransactionWhere, splitScopeWhere } from "@/lib/transactions
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
 import { monthSummaryFor, nextMonthCostToBeMe, type MonthSummary } from "@/lib/monthSummary";
 import { effectiveExpectedIncome } from "@/lib/expectedIncome";
+import { UserError } from "@/lib/userError";
 
 /**
  * This app supports multiple budgets per user — one per currency (see
@@ -1074,7 +1075,7 @@ export async function requireNavigableMonth(budgetId: string, input: string): Pr
     throw new Error("month must be YYYY-MM");
   }
   if (!isInRange(month, await getBudgetMonthRange(budgetId))) {
-    throw new Error("month is outside this budget's range");
+    throw new UserError("monthOutOfRange");
   }
   return month;
 }

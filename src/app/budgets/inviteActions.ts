@@ -9,6 +9,8 @@ import { requireBudgetOwnership } from "@/lib/authorization";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revokeInvite } from "@/lib/invites";
 import { auditedCreate } from "@/lib/audit";
+import { UserError } from "@/lib/userError";
+import type { InlineActionError } from "@/lib/userErrorInfo";
 
 /**
  * Supabase's own stable error codes (see
@@ -42,7 +44,7 @@ function isAlreadyRegisteredError(error: AuthError): boolean {
  */
 export async function sendInvite(
   formData: FormData,
-): Promise<{ error?: string }> {
+): Promise<{ error?: InlineActionError }> {
   const budgetId = String(formData.get("budgetId") ?? "");
   const email = String(formData.get("email") ?? "")
     .trim()
@@ -52,29 +54,27 @@ export async function sendInvite(
     throw new Error("budgetId is required");
   }
   if (!email) {
-    return { error: "Email is required" };
+    return { error: { key: "emailRequired" } };
   }
 
   const { user } = await requireBudgetOwnership(budgetId);
 
   if (email === user.email) {
-    return { error: "You can't invite yourself." };
+    return { error: { key: "cantInviteYourself" } };
   }
 
   const existingMembership = await prisma.budgetMembership.findFirst({
     where: { budgetId, user: { email } },
   });
   if (existingMembership) {
-    return { error: `${email} is already a collaborator on this budget.` };
+    return { error: { key: "alreadyCollaborator", values: { email } } };
   }
 
   const existingInvite = await prisma.invite.findUnique({
     where: { budgetId_email: { budgetId, email } },
   });
   if (existingInvite) {
-    return {
-      error: `${email} already has a pending invite — cancel it, or use Resend, instead.`,
-    };
+    return { error: { key: "invitePending", values: { email } } };
   }
 
   const origin = (await headers()).get("origin");
@@ -97,7 +97,7 @@ export async function sendInvite(
     // an AuthError — surface that as an inline error too, instead of an
     // unhandled rejection that crashes the whole popover.
     return {
-      error: err instanceof Error ? err.message : "Failed to send the invite.",
+      error: err instanceof Error ? err.message : { key: "inviteSendFailed" },
     };
   }
   const { data, error } = inviteResult;
@@ -141,15 +141,27 @@ export async function sendInvite(
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
-      return {
-        error: `${email} already has a pending invite for this budget.`,
-      };
+      return { error: { key: "invitePendingForBudget", values: { email } } };
     }
     throw err;
   }
 
   revalidatePath("/", "layout");
   return {};
+}
+
+/** The pending Invite a form's `inviteId` names, or a "not found" UserError. */
+async function findInviteFromForm(formData: FormData) {
+  const inviteId = String(formData.get("inviteId") ?? "");
+  if (!inviteId) {
+    throw new Error("inviteId is required");
+  }
+
+  const invite = await prisma.invite.findUnique({ where: { id: inviteId } });
+  if (!invite) {
+    throw new UserError("inviteNotFound");
+  }
+  return invite;
 }
 
 /**
@@ -159,15 +171,7 @@ export async function sendInvite(
  * the same "Budget not found" a stranger would (requireBudgetOwnership).
  */
 export async function cancelInvite(formData: FormData): Promise<void> {
-  const inviteId = String(formData.get("inviteId") ?? "");
-  if (!inviteId) {
-    throw new Error("inviteId is required");
-  }
-
-  const invite = await prisma.invite.findUnique({ where: { id: inviteId } });
-  if (!invite) {
-    throw new Error("Invite not found");
-  }
+  const invite = await findInviteFromForm(formData);
 
   const { user } = await requireBudgetOwnership(invite.budgetId);
 
@@ -182,19 +186,11 @@ export async function cancelInvite(formData: FormData): Promise<void> {
  */
 export async function resendInvite(
   formData: FormData,
-): Promise<{ error?: string }> {
-  const inviteId = String(formData.get("inviteId") ?? "");
-  if (!inviteId) {
-    throw new Error("inviteId is required");
-  }
-
-  const invite = await prisma.invite.findUnique({ where: { id: inviteId } });
-  if (!invite) {
-    throw new Error("Invite not found");
-  }
+): Promise<{ error?: InlineActionError }> {
+  const invite = await findInviteFromForm(formData);
 
   const cancelData = new FormData();
-  cancelData.set("inviteId", inviteId);
+  cancelData.set("inviteId", invite.id);
   await cancelInvite(cancelData);
 
   const sendData = new FormData();
