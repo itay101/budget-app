@@ -10,13 +10,9 @@ import { addMonths, formatBudgetMonth, parseBudgetMonth } from "@/lib/budgetMont
 
 export type ReflectPreset = "this-month" | "3m" | "6m" | "12m" | "ytd";
 
-export const REFLECT_PRESETS: { key: ReflectPreset; label: string }[] = [
-  { key: "this-month", label: "This month" },
-  { key: "3m", label: "Last 3 months" },
-  { key: "6m", label: "Last 6 months" },
-  { key: "12m", label: "Last 12 months" },
-  { key: "ytd", label: "Year to date" },
-];
+/** The presets in the order the filter bar shows them; their names are
+ * messages (`reflect.filters.presets`, #199). */
+export const REFLECT_PRESETS: ReflectPreset[] = ["this-month", "3m", "6m", "12m", "ytd"];
 
 const DEFAULT_REFLECT_PRESET: ReflectPreset = "6m";
 
@@ -42,7 +38,7 @@ export type ReflectFilters = {
 type Params = { [key: string]: string | string[] | undefined };
 
 function isPreset(value: unknown): value is ReflectPreset {
-  return REFLECT_PRESETS.some((p) => p.key === value);
+  return REFLECT_PRESETS.some((p) => p === value);
 }
 
 function first(value: string | string[] | undefined): string | undefined {

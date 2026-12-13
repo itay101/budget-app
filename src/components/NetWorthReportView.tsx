@@ -1,6 +1,7 @@
+import { useTranslations } from "next-intl";
 import { formatMilliunits, formatMilliunitsLtr } from "@/lib/money";
 import type { NetWorthAccount, NetWorthReport } from "@/lib/netWorthReport";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, shortMonth } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
 import { NetWorthChart, NetWorthLegend } from "@/components/reflect/NetWorthChart";
 
 /** Green when it went up (or is above zero), red when down (or below). */
@@ -16,34 +17,37 @@ function signed(value: number, currency: string): string {
 function Summary({ report, currency }: { report: NetWorthReport; currency: string }) {
   const last = report.months.length - 1;
   const at = (values: number[]) => (last < 0 ? 0 : values[last]);
-  const asOf = last < 0 ? undefined : `End of ${shortMonth(report.months[last])}`;
-  const since = report.months.length === 0 ? undefined : `Since the start of ${shortMonth(report.months[0])}`;
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
+  const asOf = last < 0 ? undefined : t("endOf", { month: format.short(report.months[last]) });
+  const since = report.months.length === 0 ? undefined : t("sinceStartOf", { month: format.short(report.months[0]) });
   return (
     <dl className="grid grid-cols-1 gap-200 sm:grid-cols-2 lg:grid-cols-4">
       <StatTile
-        label="Net worth"
+        label={t("netWorth.netWorth")}
         value={formatMilliunitsLtr(at(report.netWorth), currency)}
         valueClassName={at(report.netWorth) < 0 ? "text-danger" : "text-neutral-800"}
         note={asOf}
       />
       <StatTile
-        label="Change"
+        label={t("change")}
         value={signed(report.change, currency)}
         valueClassName={signClass(report.change)}
         note={since}
       />
-      <StatTile label="Assets" value={formatMilliunitsLtr(at(report.assets), currency)} note={asOf} />
-      <StatTile label="Debts" value={formatMilliunitsLtr(at(report.debts), currency)} note={asOf} />
+      <StatTile label={t("netWorth.assets")} value={formatMilliunitsLtr(at(report.assets), currency)} note={asOf} />
+      <StatTile label={t("netWorth.debts")} value={formatMilliunitsLtr(at(report.debts), currency)} note={asOf} />
     </dl>
   );
 }
 
 function Trend({ report, currency }: { report: NetWorthReport; currency: string }) {
+  const t = useTranslations("reflect.netWorth");
   return (
     <Card
       id="net-worth-trend"
-      title="Net worth by month"
-      subtitle={`${signed(report.change, currency)} over the range`}
+      title={t("trendTitle")}
+      subtitle={t("trendSubtitle", { amount: signed(report.change, currency) })}
       aside={<NetWorthLegend />}
     >
       <NetWorthChart
@@ -60,8 +64,8 @@ function Trend({ report, currency }: { report: NetWorthReport; currency: string 
 const cell = TABLE_CELL;
 
 /** Why an account's row is set apart: it isn't on the budget, or it's closed. */
-function accountNote(account: NetWorthAccount): string | null {
-  const notes = [!account.onBudget && "Tracking", account.closed && "Closed"].filter(Boolean);
+function accountNote(account: NetWorthAccount, t: (key: "tracking" | "closed") => string): string | null {
+  const notes = [!account.onBudget && t("tracking"), account.closed && t("closed")].filter(Boolean);
   return notes.length === 0 ? null : notes.join(", ");
 }
 
@@ -106,17 +110,19 @@ function Row({
 
 /** Each account's balance at the end of each month, then the totals. */
 function MonthTable({ report, currency }: { report: NetWorthReport; currency: string }) {
+  const t = useTranslations("reflect");
+  const tn = useTranslations("reflect.netWorth");
   return (
-    <Card id="net-worth-table" title="By month" subtitle="Balances at the end of each month">
+    <Card id="net-worth-table" title={t("table.byMonth")} subtitle={tn("tableSubtitle")}>
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <MonthTableHead months={report.months} label="Account" summaries={[]} />
+          <MonthTableHead months={report.months} label={tn("account")} summaries={[]} />
           <tbody className="border-t border-neutral-200">
             {report.accounts.map((account) => (
               <Row
                 key={account.id}
                 name={account.name}
-                note={accountNote(account)}
+                note={accountNote(account, tn)}
                 values={account.balances}
                 currency={currency}
                 kind="line"
@@ -124,11 +130,11 @@ function MonthTable({ report, currency }: { report: NetWorthReport; currency: st
             ))}
           </tbody>
           <tbody className="border-t border-neutral-200">
-            <Row name="Assets" values={report.assets} currency={currency} kind="section" />
-            <Row name="Debts" values={report.debts} currency={currency} kind="section" />
+            <Row name={tn("assets")} values={report.assets} currency={currency} kind="section" />
+            <Row name={tn("debts")} values={report.debts} currency={currency} kind="section" />
           </tbody>
           <tbody className="border-t-2 border-neutral-200">
-            <Row name="Net worth" values={report.netWorth} currency={currency} kind="net" />
+            <Row name={tn("netWorth")} values={report.netWorth} currency={currency} kind="net" />
           </tbody>
         </table>
       </div>
@@ -142,12 +148,13 @@ function MonthTable({ report, currency }: { report: NetWorthReport; currency: st
  * (off-budget) accounts count too.
  */
 export function NetWorthReportView({ report, currency }: { report: NetWorthReport; currency: string }) {
+  const t = useTranslations("reflect.netWorth");
   return (
     <div className="space-y-300">
       <Summary report={report} currency={currency} />
       {report.accounts.length === 0 || report.months.length === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-100 px-300 py-400 text-center">
-          <p className="text-body text-neutral-600">No account has a balance in this range.</p>
+          <p className="text-body text-neutral-600">{t("empty")}</p>
         </div>
       ) : (
         <>

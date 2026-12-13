@@ -1,15 +1,7 @@
+import { useTranslations } from "next-intl";
 import { AGE_OF_MONEY_OUTFLOWS, type AgeOfMoneyReport } from "@/lib/ageOfMoney";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, shortMonth } from "@/components/reflect/ReportParts";
-import { AgeOfMoneyChart, daysLabel, formatDays } from "@/components/reflect/AgeOfMoneyChart";
-
-/**
- * A change in days with its sign: "+4 days", "-2 days", "0 days", in a
- * left-to-right isolate so the sign stays in front of the number in Hebrew.
- */
-function signedDays(days: number): string {
-  const whole = Math.round(days);
-  return `\u2066${whole > 0 ? "+" : ""}${formatDays(whole)}\u2069`;
-}
+import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
+import { AgeOfMoneyChart, useDaysLabel } from "@/components/reflect/AgeOfMoneyChart";
 
 /** Green when money got older (more of a buffer), red when younger. */
 function signClass(days: number): string {
@@ -21,23 +13,26 @@ function Summary({ report }: { report: AgeOfMoneyReport }) {
   const last = report.months.length - 1;
   const change =
     report.currentAge !== null && report.startingAge !== null ? report.currentAge - report.startingAge : null;
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
+  const daysLabel = useDaysLabel();
   return (
     <dl className="grid grid-cols-1 gap-200 sm:grid-cols-3">
       <StatTile
-        label="Age of Money"
+        label={t("ageOfMoney.title")}
         value={report.currentAge === null ? "—" : daysLabel(report.currentAge)}
-        note={last < 0 ? undefined : `End of ${shortMonth(report.months[last])}`}
+        note={last < 0 ? undefined : t("endOf", { month: format.short(report.months[last]) })}
       />
       <StatTile
-        label="Change"
-        value={change === null ? "—" : signedDays(change)}
+        label={t("change")}
+        value={change === null ? "—" : daysLabel(change, { signed: true })}
         valueClassName={change === null ? "text-neutral-800" : signClass(change)}
-        note={report.months.length === 0 ? undefined : `Since the start of ${shortMonth(report.months[0])}`}
+        note={report.months.length === 0 ? undefined : t("sinceStartOf", { month: format.short(report.months[0]) })}
       />
       <StatTile
-        label="Cash outflows"
+        label={t("ageOfMoney.cashOutflows")}
         value={String(report.outflows.reduce((sum, n) => sum + n, 0))}
-        note="In the range"
+        note={t("ageOfMoney.inRange")}
       />
     </dl>
   );
@@ -47,15 +42,17 @@ const cell = TABLE_CELL;
 
 /** Age of Money and the cash outflows behind it, month by month. */
 function MonthTable({ report }: { report: AgeOfMoneyReport }) {
+  const t = useTranslations("reflect");
+  const daysLabel = useDaysLabel();
   return (
-    <Card id="age-of-money-table" title="By month" subtitle="Age of Money at the end of each month">
+    <Card id="age-of-money-table" title={t("table.byMonth")} subtitle={t("ageOfMoney.tableSubtitle")}>
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <MonthTableHead months={report.months} label="Measure" summaries={[]} />
+          <MonthTableHead months={report.months} label={t("ageOfMoney.measure")} summaries={[]} />
           <tbody className="border-t border-neutral-200">
             <tr className="font-medium">
               <th scope="row" className="sticky start-0 bg-neutral-0 px-300 py-100 text-start whitespace-nowrap">
-                Age of Money
+                {t("ageOfMoney.title")}
               </th>
               {report.ages.map((age, i) => (
                 <td key={i} className={cell}>
@@ -68,7 +65,7 @@ function MonthTable({ report }: { report: AgeOfMoneyReport }) {
                 scope="row"
                 className="sticky start-0 bg-neutral-0 py-100 ps-300 pe-200 text-start font-normal whitespace-nowrap"
               >
-                Cash outflows
+                {t("ageOfMoney.cashOutflows")}
               </th>
               {report.outflows.map((count, i) => (
                 <td key={i} className={cell}>
@@ -89,14 +86,14 @@ function MonthTable({ report }: { report: AgeOfMoneyReport }) {
  * end of each month.
  */
 export function AgeOfMoneyReportView({ report }: { report: AgeOfMoneyReport }) {
+  const t = useTranslations("reflect.ageOfMoney");
   if (report.ages.every((age) => age === null)) {
     return (
       <div className="space-y-300">
         <Summary report={report} />
         <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-100 px-300 py-400 text-center">
           <p className="text-body text-neutral-600">
-            Age of Money needs at least {AGE_OF_MONEY_OUTFLOWS} cash outflows. There{" "}
-            {report.totalOutflows === 1 ? "is 1" : `are ${report.totalOutflows}`} so far.
+            {t("notEnough", { needed: AGE_OF_MONEY_OUTFLOWS, count: report.totalOutflows })}
           </p>
         </div>
       </div>
@@ -107,8 +104,8 @@ export function AgeOfMoneyReportView({ report }: { report: AgeOfMoneyReport }) {
       <Summary report={report} />
       <Card
         id="age-of-money-trend"
-        title="Age of Money by month"
-        subtitle={`Average age of the last ${AGE_OF_MONEY_OUTFLOWS} cash outflows`}
+        title={t("trendTitle")}
+        subtitle={t("trendSubtitle", { count: AGE_OF_MONEY_OUTFLOWS })}
       >
         <AgeOfMoneyChart months={report.months} ages={report.ages} />
       </Card>

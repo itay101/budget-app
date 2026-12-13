@@ -1,5 +1,5 @@
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
-import { monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
 import {
   roundDiv,
   SPENDING_UNCATEGORIZED_ID,
@@ -7,7 +7,15 @@ import {
   type SpendingLine,
   type SpendingReport,
 } from "@/lib/spendingReport";
-import { Amount, Card, MonthTableHead, percentOf, StatTile, TABLE_CELL } from "@/components/reflect/ReportParts";
+import {
+  Amount,
+  Card,
+  MonthTableHead,
+  percentOf,
+  StatTile,
+  TABLE_CELL,
+  useMonthFormat,
+} from "@/components/reflect/ReportParts";
 import { MonthColumnChart } from "@/components/reflect/MonthColumnChart";
 
 /** A group's category rows; Uncategorized is one row, so it isn't repeated under itself. */
@@ -15,22 +23,30 @@ function categoryRows(group: SpendingGroup): SpendingLine[] {
   return group.id === SPENDING_UNCATEGORIZED_ID ? [] : group.categories;
 }
 
+/** A row's name; the Uncategorized row is named in the reader's language. */
+function useLineName() {
+  const t = useTranslations("reflect.spending");
+  return (line: SpendingLine) => (line.id === SPENDING_UNCATEGORIZED_ID ? t("uncategorized") : line.name);
+}
+
 function Summary({ report, currency }: { report: SpendingReport; currency: string }) {
   const highest = report.monthTotals.reduce((best, value, i) => (value > report.monthTotals[best] ? i : best), 0);
   const hasHighest = report.monthTotals[highest] > 0;
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
   return (
     <dl className="grid grid-cols-1 gap-200 sm:grid-cols-3">
       <StatTile
-        label="Total spending"
+        label={t("spending.total")}
         value={formatMilliunitsLtr(report.total, currency)}
-        note={`${report.months.length} ${report.months.length === 1 ? "month" : "months"}`}
+        note={t("months", { count: report.months.length })}
       />
-      <StatTile label="Average per month" value={formatMilliunitsLtr(report.averagePerMonth, currency)} />
+      <StatTile label={t("spending.averagePerMonth")} value={formatMilliunitsLtr(report.averagePerMonth, currency)} />
       {hasHighest && (
         <StatTile
-          label="Highest month"
+          label={t("spending.highestMonth")}
           value={formatMilliunitsLtr(report.monthTotals[highest], currency)}
-          note={monthLabel(parseBudgetMonth(report.months[highest])!)}
+          note={format.long(report.months[highest])}
         />
       )}
     </dl>
@@ -39,17 +55,18 @@ function Summary({ report, currency }: { report: SpendingReport; currency: strin
 
 /** Spending per month, with a dashed average line. */
 function MonthlyTrend({ report, currency }: { report: SpendingReport; currency: string }) {
+  const t = useTranslations("reflect.spending");
   return (
     <Card
       id="spending-trend"
-      title="Spending by month"
-      subtitle={`Average ${formatMilliunitsLtr(report.averagePerMonth, currency)} a month`}
+      title={t("trendTitle")}
+      subtitle={t("trendSubtitle", { amount: formatMilliunitsLtr(report.averagePerMonth, currency) })}
     >
       <MonthColumnChart
         months={report.months}
-        series={[{ label: "Spending", values: report.monthTotals, barClassName: "bg-brand-700" }]}
+        series={[{ label: t("series"), values: report.monthTotals, barClassName: "bg-brand-700" }]}
         currency={currency}
-        reference={{ label: "Avg", value: report.averagePerMonth }}
+        reference={{ label: t("averageLine"), value: report.averagePerMonth }}
       />
     </Card>
   );
@@ -82,12 +99,13 @@ function BreakdownRow({
   expandable?: boolean;
   nested?: boolean;
 }) {
+  const lineName = useLineName();
   return (
     <div className={`flex items-center gap-200 ${nested ? "py-100 ps-8" : "py-200"}`}>
       {!nested && (expandable ? <Chevron /> : <span aria-hidden className="size-4 shrink-0" />)}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-baseline justify-between gap-200">
-          <span className={`min-w-0 truncate text-body text-neutral-800 ${nested ? "" : "font-medium"}`}>{line.name}</span>
+          <span className={`min-w-0 truncate text-body text-neutral-800 ${nested ? "" : "font-medium"}`}>{lineName(line)}</span>
           <span className="shrink-0 text-body tabular-nums text-neutral-800">
             <Amount value={line.total} currency={currency} />
           </span>
@@ -110,8 +128,9 @@ function BreakdownRow({
 function Breakdown({ report, currency }: { report: SpendingReport; currency: string }) {
   const max = Math.max(0, ...report.groups.map((g) => g.total));
   const share = (value: number) => (report.total > 0 && value > 0 ? roundDiv(value * 100, report.total) : 0);
+  const t = useTranslations("reflect.spending");
   return (
-    <Card id="spending-breakdown" title="Breakdown" subtitle="Share of total spending, by category group">
+    <Card id="spending-breakdown" title={t("breakdownTitle")} subtitle={t("breakdownSubtitle")}>
       <ul className="divide-y divide-neutral-200 border-t border-neutral-200">
         {report.groups.map((group) => {
           const categories = categoryRows(group);
@@ -158,16 +177,18 @@ function MonthTable({ report, currency }: { report: SpendingReport; currency: st
   const average = (line: SpendingLine) => roundDiv(line.total, report.months.length);
   const cell = TABLE_CELL;
   const nameCell = "sticky start-0 px-300 py-100 text-start";
+  const t = useTranslations("reflect.spending");
+  const lineName = useLineName();
   return (
-    <Card id="spending-table" title="By category and month">
+    <Card id="spending-table" title={t("tableTitle")}>
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <MonthTableHead months={report.months} label="Category" />
+          <MonthTableHead months={report.months} label={t("category")} />
           {report.groups.map((group) => (
             <tbody key={group.id} className="border-t border-neutral-200">
               <tr className="font-medium">
                 <th scope="row" className={`${nameCell} bg-neutral-0`}>
-                  {group.name}
+                  {lineName(group)}
                 </th>
                 {group.monthTotals.map((value, i) => (
                   <td key={i} className={cell}>
@@ -213,13 +234,14 @@ function MonthTable({ report, currency }: { report: SpendingReport; currency: st
  * spending shows a negative figure in green.
  */
 export function SpendingReportView({ report, currency }: { report: SpendingReport; currency: string }) {
+  const t = useTranslations("reflect.spending");
   return (
     <div className="space-y-300">
       <Summary report={report} currency={currency} />
 
       {report.groups.length === 0 ? (
         <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-100 px-300 py-400 text-center">
-          <p className="text-body text-neutral-600">No spending in this range.</p>
+          <p className="text-body text-neutral-600">{t("empty")}</p>
         </div>
       ) : (
         <>

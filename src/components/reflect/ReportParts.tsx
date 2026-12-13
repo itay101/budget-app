@@ -1,17 +1,25 @@
 import type { ReactNode } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
+import { intlLocale, type Locale } from "@/lib/locale";
 import { roundDiv } from "@/lib/spendingReport";
 
 /** Shared pieces of the Reflect reports (#246), so every report looks alike. */
 
-export function shortMonth(key: string): string {
-  return monthLabel(parseBudgetMonth(key)!, "short");
-}
-
-/** Just the month's short name ("Jul"), for a chart's month axis. */
-export function monthName(key: string): string {
-  return parseBudgetMonth(key)!.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+/**
+ * A report's month keys (`YYYY-MM`) in the reader's language (#199):
+ * `short` is "Jul 2026", `long` "July 2026", and `name` just "Jul", for a
+ * chart's month axis.
+ */
+export function useMonthFormat() {
+  const locale = intlLocale(useLocale() as Locale);
+  const month = (key: string) => parseBudgetMonth(key)!;
+  return {
+    short: (key: string) => monthLabel(month(key), "short", locale),
+    long: (key: string) => monthLabel(month(key), "long", locale),
+    name: (key: string) => month(key).toLocaleString(locale, { month: "short", timeZone: "UTC" }),
+  };
 }
 
 /** A bar's length as a whole percent of the largest value; zero for nothing or a negative. */
@@ -88,12 +96,15 @@ export const TABLE_CELL = "px-200 py-100 text-end tabular-nums whitespace-nowrap
 export function MonthTableHead({
   months,
   label,
-  summaries = ["Average", "Total"],
+  summaries,
 }: {
   months: string[];
   label: string;
   summaries?: string[];
 }) {
+  const t = useTranslations("reflect.table");
+  const format = useMonthFormat();
+  const columns = summaries ?? [t("average"), t("total")];
   return (
     <thead>
       <tr className="bg-neutral-100 text-neutral-600">
@@ -102,10 +113,10 @@ export function MonthTableHead({
         </th>
         {months.map((month) => (
           <th key={month} scope="col" className={TABLE_CELL + " font-medium"}>
-            {shortMonth(month)}
+            {format.short(month)}
           </th>
         ))}
-        {summaries.map((summary, i) => (
+        {columns.map((summary, i) => (
           <th
             key={summary}
             scope="col"

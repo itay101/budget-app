@@ -1,20 +1,22 @@
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { signedAxisTicks } from "@/lib/chartAxis";
 import { roundDiv } from "@/lib/spendingReport";
 import { Gridlines, MonthAxis, ValueAxis, tooltipPlacement } from "@/components/reflect/MonthColumnChart";
-import { shortMonth } from "@/components/reflect/ReportParts";
+import { useMonthFormat } from "@/components/reflect/ReportParts";
 
-const ASSETS = { label: "Assets", className: "bg-series-1" };
-const DEBTS = { label: "Debts", className: "bg-series-2" };
+const ASSETS = { key: "assets", className: "bg-series-1" } as const;
+const DEBTS = { key: "debts", className: "bg-series-2" } as const;
 
 /** The legend: two bar swatches and the net worth line. */
 export function NetWorthLegend() {
+  const t = useTranslations("reflect.netWorth");
   return (
     <ul className="flex flex-wrap gap-200 text-small text-neutral-800">
       {[ASSETS, DEBTS].map((s) => (
-        <li key={s.label} className="flex items-center gap-100">
+        <li key={s.key} className="flex items-center gap-100">
           <span aria-hidden className={`size-3 rounded-sm ${s.className}`} />
-          {s.label}
+          {t(s.key)}
         </li>
       ))}
       <li className="flex items-center gap-100">
@@ -22,7 +24,7 @@ export function NetWorthLegend() {
           <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-neutral-800" />
           <span className="absolute top-1/2 left-1/2 size-2 -translate-1/2 rounded-full bg-neutral-800" />
         </span>
-        Net worth
+        {t("netWorth")}
       </li>
     </ul>
   );
@@ -66,6 +68,10 @@ export function NetWorthChart({
   const at = (value: number) => (span > 0 ? roundDiv((value - low) * 1000, span) / 10 : 0);
   const zero = at(0);
   const points = netWorth.map((value, i) => `${i * 100 + 50},${100 - at(value)}`).join(" ");
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
+  const figure = (key: "assets" | "debts" | "netWorth", value: number) =>
+    t("figure", { label: t(`netWorth.${key}`), amount: formatMilliunitsLtr(value, currency) });
 
   return (
     <div className="flex gap-200 px-300 pb-300">
@@ -82,7 +88,14 @@ export function NetWorthChart({
                 <li
                   key={month}
                   tabIndex={0}
-                  aria-label={`${shortMonth(month)}: Assets ${formatMilliunitsLtr(assets[i], currency)}, Debts ${formatMilliunitsLtr(debts[i], currency)}, Net worth ${formatMilliunitsLtr(netWorth[i], currency)}`}
+                  aria-label={t("monthFigure", {
+                    month: format.short(month),
+                    figures: [
+                      figure("assets", assets[i]),
+                      figure("debts", debts[i]),
+                      figure("netWorth", netWorth[i]),
+                    ].join(", "),
+                  })}
                   className="group relative h-full flex-1 rounded-md outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-brand-700"
                 >
                   {assets[i] > 0 && (
@@ -109,11 +122,11 @@ export function NetWorthChart({
                     className={`pointer-events-none invisible absolute ${tooltipPlacement(i, months.length)} z-20 mb-200 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible`}
                     style={{ bottom: `${top}%` }}
                   >
-                    <span className="block text-neutral-200">{shortMonth(month)}</span>
-                    <TipRow label="Assets" value={assets[i]} currency={currency} swatch={`rounded-sm ${ASSETS.className}`} />
-                    <TipRow label="Debts" value={debts[i]} currency={currency} swatch={`rounded-sm ${DEBTS.className}`} />
+                    <span className="block text-neutral-200">{format.short(month)}</span>
+                    <TipRow label={t("netWorth.assets")} value={assets[i]} currency={currency} swatch={`rounded-sm ${ASSETS.className}`} />
+                    <TipRow label={t("netWorth.debts")} value={debts[i]} currency={currency} swatch={`rounded-sm ${DEBTS.className}`} />
                     <span className="mt-1 block border-t border-neutral-600 pt-1">
-                      <TipRow label="Net worth" value={netWorth[i]} currency={currency} swatch="rounded-full bg-neutral-0" />
+                      <TipRow label={t("netWorth.netWorth")} value={netWorth[i]} currency={currency} swatch="rounded-full bg-neutral-0" />
                     </span>
                   </span>
                 </li>

@@ -1,21 +1,34 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 
-/** The Reflect reports (#246). Each new report adds its tab here. */
+/** The Reflect reports (#246). Each new report adds its tab here, and its name to `reflect.tabs`. */
 const REFLECT_REPORTS = [
-  { href: "/reflect/spending", label: "Spending" },
-  { href: "/reflect/income-expense", label: "Income vs Expense" },
-  { href: "/reflect/net-worth", label: "Net Worth" },
-  { href: "/reflect/age-of-money", label: "Age of Money" },
+  { href: "/reflect/spending", label: "spending" },
+  { href: "/reflect/income-expense", label: "incomeExpense" },
+  { href: "/reflect/net-worth", label: "netWorth" },
+  { href: "/reflect/age-of-money", label: "ageOfMoney" },
 ] as const;
+
+/** The top of every Reflect report: the heading and the tabs. */
+export function ReflectHeader({ active, query }: { active: string; query: string }) {
+  const t = useTranslations("nav");
+  return (
+    <>
+      <h1 className="text-h2 text-neutral-800 sm:text-h1">{t("reflect")}</h1>
+      <ReflectTabs active={active} query={query} />
+    </>
+  );
+}
 
 /**
  * Tabs between the Reflect reports. `query` is the current filters'
  * query string, so switching report keeps the same range, accounts and
  * categories.
  */
-export function ReflectTabs({ active, query }: { active: string; query: string }) {
+function ReflectTabs({ active, query }: { active: string; query: string }) {
+  const t = useTranslations("reflect.tabs");
   return (
-    <nav aria-label="Reports" className="flex gap-100 border-b border-neutral-200">
+    <nav aria-label={t("ariaLabel")} className="flex gap-100 border-b border-neutral-200">
       {REFLECT_REPORTS.map((report) => {
         const current = report.href === active;
         return (
@@ -30,7 +43,7 @@ export function ReflectTabs({ active, query }: { active: string; query: string }
                 : "border-transparent text-neutral-600 hover:text-neutral-800")
             }
           >
-            {report.label}
+            {t(report.label)}
           </Link>
         );
       })}

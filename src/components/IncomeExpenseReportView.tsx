@@ -1,6 +1,7 @@
+import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
-import { roundDiv, type SpendingLine } from "@/lib/spendingReport";
-import type { IncomeExpenseReport } from "@/lib/incomeExpenseReport";
+import { roundDiv, SPENDING_UNCATEGORIZED_ID } from "@/lib/spendingReport";
+import { INCOME_NO_PAYEE_ID, type IncomeExpenseReport, type IncomeLine } from "@/lib/incomeExpenseReport";
 import { Card, MonthTableHead, StatTile, TABLE_CELL } from "@/components/reflect/ReportParts";
 import { ChartLegend, MonthColumnChart, type ChartSeries } from "@/components/reflect/MonthColumnChart";
 
@@ -10,45 +11,47 @@ function netClass(value: number): string {
 }
 
 function Summary({ report, currency }: { report: IncomeExpenseReport; currency: string }) {
-  const months = `${report.months.length} ${report.months.length === 1 ? "month" : "months"}`;
+  const t = useTranslations("reflect");
+  const perMonth = (amount: number) => t("perMonth", { amount: formatMilliunitsLtr(amount, currency) });
   return (
     <dl className="grid grid-cols-1 gap-200 sm:grid-cols-2 lg:grid-cols-4">
       <StatTile
-        label="Income"
+        label={t("incomeExpense.income")}
         value={formatMilliunitsLtr(report.income.total, currency)}
-        note={`${formatMilliunitsLtr(report.averageIncome, currency)} a month`}
+        note={perMonth(report.averageIncome)}
       />
       <StatTile
-        label="Expenses"
+        label={t("incomeExpense.expenses")}
         value={formatMilliunitsLtr(report.expenses.total, currency)}
-        note={`${formatMilliunitsLtr(report.averageExpenses, currency)} a month`}
+        note={perMonth(report.averageExpenses)}
       />
       <StatTile
-        label="Net"
+        label={t("incomeExpense.net")}
         value={formatMilliunitsLtr(report.net, currency)}
         valueClassName={netClass(report.net)}
-        note={`Over ${months}`}
+        note={t("incomeExpense.over", { count: report.months.length })}
       />
       <StatTile
-        label="Saved"
+        label={t("incomeExpense.saved")}
         value={report.savingsRate === null ? "—" : `${report.savingsRate}%`}
         valueClassName={report.savingsRate === null ? "text-neutral-800" : netClass(report.savingsRate)}
-        note="Of income"
+        note={t("incomeExpense.ofIncome")}
       />
     </dl>
   );
 }
 
 function Trend({ report, currency }: { report: IncomeExpenseReport; currency: string }) {
+  const t = useTranslations("reflect.incomeExpense");
   const series: ChartSeries[] = [
-    { label: "Income", values: report.income.monthTotals, barClassName: "bg-series-1" },
-    { label: "Expenses", values: report.expenses.monthTotals, barClassName: "bg-series-2" },
+    { label: t("income"), values: report.income.monthTotals, barClassName: "bg-series-1" },
+    { label: t("expenses"), values: report.expenses.monthTotals, barClassName: "bg-series-2" },
   ];
   return (
     <Card
       id="income-expense-trend"
-      title="Income and expenses by month"
-      subtitle={`Net ${formatMilliunitsLtr(report.averageNet, currency)} a month on average`}
+      title={t("trendTitle")}
+      subtitle={t("trendSubtitle", { amount: formatMilliunitsLtr(report.averageNet, currency) })}
       aside={<ChartLegend series={series} />}
     >
       <MonthColumnChart
@@ -57,7 +60,7 @@ function Trend({ report, currency }: { report: IncomeExpenseReport; currency: st
         currency={currency}
         tooltipFooter={(i) => (
           <span className="mt-1 flex border-t border-neutral-600 pt-1">
-            Net
+            {t("net")}
             <span className="ms-auto ps-200 font-medium">
               {formatMilliunitsLtr(report.netMonthTotals[i], currency)}
             </span>
@@ -111,29 +114,42 @@ function Row({
   );
 }
 
+/** A line's name in the reader's language, for the lines the report names itself. */
+function useLineName() {
+  const t = useTranslations("reflect.incomeExpense");
+  return (line: IncomeLine) => {
+    if (line.transferFrom) return t("transferFrom", { account: line.transferFrom });
+    if (line.id === INCOME_NO_PAYEE_ID) return t("noPayee");
+    if (line.id === SPENDING_UNCATEGORIZED_ID) return t("uncategorized");
+    return line.name;
+  };
+}
+
 /** Income by payee, expenses by category group, and net, month by month. */
 function MonthTable({ report, currency }: { report: IncomeExpenseReport; currency: string }) {
   const months = report.months.length;
-  const lines = (items: SpendingLine[]) =>
+  const t = useTranslations("reflect");
+  const lineName = useLineName();
+  const lines = (items: IncomeLine[]) =>
     items.map((line) => (
-      <Row key={line.id} {...line} months={months} currency={currency} kind="line" />
+      <Row key={line.id} {...line} name={lineName(line)} months={months} currency={currency} kind="line" />
     ));
   return (
-    <Card id="income-expense-table" title="By month">
+    <Card id="income-expense-table" title={t("table.byMonth")}>
       <div className="overflow-x-auto border-t border-neutral-200">
         <table className="min-w-full text-small text-neutral-800">
-          <MonthTableHead months={report.months} label="Payee or category group" />
+          <MonthTableHead months={report.months} label={t("incomeExpense.rowLabel")} />
           <tbody className="border-t border-neutral-200">
-            <Row name="Income" {...report.income} months={months} currency={currency} kind="section" />
+            <Row name={t("incomeExpense.income")} {...report.income} months={months} currency={currency} kind="section" />
             {lines(report.income.lines)}
           </tbody>
           <tbody className="border-t border-neutral-200">
-            <Row name="Expenses" {...report.expenses} months={months} currency={currency} kind="section" />
+            <Row name={t("incomeExpense.expenses")} {...report.expenses} months={months} currency={currency} kind="section" />
             {lines(report.expenses.groups)}
           </tbody>
           <tbody className="border-t-2 border-neutral-200">
             <Row
-              name="Net"
+              name={t("incomeExpense.net")}
               monthTotals={report.netMonthTotals}
               total={report.net}
               months={months}
@@ -163,15 +179,16 @@ export function IncomeExpenseReportView({
   categoriesPicked?: boolean;
 }) {
   const empty = report.income.lines.length === 0 && report.expenses.groups.length === 0;
+  const t = useTranslations("reflect.incomeExpense");
   return (
     <div className="space-y-300">
       <Summary report={report} currency={currency} />
       {categoriesPicked && (
-        <p className="text-small text-neutral-600">The category filter narrows expenses only; income shows in full.</p>
+        <p className="text-small text-neutral-600">{t("categoriesNote")}</p>
       )}
       {empty ? (
         <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-100 px-300 py-400 text-center">
-          <p className="text-body text-neutral-600">No income or spending in this range.</p>
+          <p className="text-body text-neutral-600">{t("empty")}</p>
         </div>
       ) : (
         <>

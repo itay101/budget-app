@@ -1,19 +1,20 @@
+import { useTranslations } from "next-intl";
 import { axisTicks } from "@/lib/chartAxis";
 import { Gridlines, MonthAxis, tooltipPlacement } from "@/components/reflect/MonthColumnChart";
-import { percentOf, shortMonth } from "@/components/reflect/ReportParts";
-
-/** An age in whole days: "1 day", "23 days". */
-export function formatDays(days: number): string {
-  const whole = Math.round(days);
-  return `${whole} ${whole === 1 ? "day" : "days"}`;
-}
+import { percentOf, useMonthFormat } from "@/components/reflect/ReportParts";
 
 /**
- * formatDays inside a left-to-right isolate, for showing on the page. In a
- * right-to-left layout the bare text would read "days 6".
+ * An age in whole days in the reader's language: "1 day", "23 days", or
+ * with `signed`, a change: "+4 days", "-2 days", "0 days". The number sits
+ * in a left-to-right isolate so its sign stays in front of it in Hebrew.
  */
-export function daysLabel(days: number): string {
-  return `\u2066${formatDays(days)}\u2069`;
+export function useDaysLabel() {
+  const t = useTranslations("reflect.ageOfMoney");
+  return (days: number, { signed = false }: { signed?: boolean } = {}) => {
+    const whole = Math.round(days);
+    const sign = signed && whole > 0 ? "+" : "";
+    return t("days", { days: Math.abs(whole), value: `\u2066${sign}${whole}\u2069` });
+  };
 }
 
 /**
@@ -23,8 +24,6 @@ export function daysLabel(days: number): string {
 export function dayTicks(maxDays: number): number[] {
   return axisTicks(Math.ceil(Math.max(0, maxDays)) * 1_000).map((tick) => tick / 1_000);
 }
-
-const NOT_YET = "Not enough outflows yet";
 
 /**
  * Age of Money at the end of each month, one column per month on a day
@@ -37,6 +36,9 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
   const top = ticks[ticks.length - 1];
   const at = (days: number) => (top > 0 ? percentOf(Math.round(days * 10), top * 10) : 0);
   const last = months.length - 1;
+  const t = useTranslations("reflect");
+  const format = useMonthFormat();
+  const daysLabel = useDaysLabel();
 
   return (
     <div className="flex gap-200 px-300 pb-300">
@@ -47,7 +49,7 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
             className="absolute end-0 translate-y-1/2 text-small whitespace-nowrap text-neutral-600"
             style={{ bottom: `${at(tick)}%` }}
           >
-            {tick}d
+            {t("ageOfMoney.axisDays", { days: tick })}
           </span>
         ))}
       </div>
@@ -58,13 +60,13 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
           <ol className="absolute inset-0 flex">
             {months.map((month, i) => {
               const age = ages[i];
-              const label = age === null ? NOT_YET : daysLabel(age);
+              const label = age === null ? t("ageOfMoney.notYet") : daysLabel(age);
               const barTop = age === null ? 0 : at(age);
               return (
                 <li
                   key={month}
                   tabIndex={0}
-                  aria-label={`${shortMonth(month)}: ${label}`}
+                  aria-label={t("monthFigure", { month: format.short(month), figures: label })}
                   className="group relative flex h-full flex-1 items-end justify-center rounded-t-md outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-brand-700"
                 >
                   {age !== null && (
@@ -88,7 +90,7 @@ export function AgeOfMoneyChart({ months, ages }: { months: string[]; ages: (num
                     className={`pointer-events-none invisible absolute ${tooltipPlacement(i, months.length)} z-20 mb-100 rounded-md bg-neutral-800 px-100 py-1 text-small whitespace-nowrap text-neutral-0 shadow-lg group-hover:visible group-focus-visible:visible`}
                     style={{ bottom: `${barTop}%` }}
                   >
-                    <span className="block text-neutral-200">{shortMonth(month)}</span>
+                    <span className="block text-neutral-200">{format.short(month)}</span>
                     <span className="block font-medium">{label}</span>
                   </span>
                 </li>
