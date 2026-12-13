@@ -6,6 +6,7 @@ import { REFLECT_UNCATEGORIZED, monthsInRange, type ReflectFilters } from "@/lib
 import { buildSpendingReport, type SpendingReport } from "@/lib/spendingReport";
 import { buildIncomeExpenseReport, type IncomeExpenseReport } from "@/lib/incomeExpenseReport";
 import { buildNetWorthReport, type NetWorthReport } from "@/lib/netWorthReport";
+import { buildAgeOfMoneyReport, type AgeOfMoneyReport } from "@/lib/ageOfMoney";
 
 /**
  * Read-only loaders for the Reflect reports (#246). Nothing here writes;
@@ -224,4 +225,56 @@ export async function loadNetWorthReport(budgetId: string, filters: ReflectFilte
     openingByAccount: new Map(opening.map((o) => [o.accountId, o._sum.amount ?? 0])),
     rows,
   });
+}
+
+/**
+ * A cash account for Age of Money: on the budget and not a Credit Card or
+ * Line of Credit. A card purchase spends no cash until the card is paid,
+ * so card accounts are left out and the payment (a Transfer from a cash
+ * account) is the outflow instead (ADR 0010).
+ */
+const CASH_ACCOUNT = {
+  onBudget: true,
+  type: { notIn: ["CREDIT_CARD", "LINE_OF_CREDIT"] },
+} satisfies Prisma.AccountWhereInput;
+
+/**
+ * The `where` for Age of Money (#246): every flow through the budget's
+ * cash accounts up to the end of the range, earlier months too, since the
+ * money spent in the range may have come in long before it. Starting
+ * Balances are left out, as is a Transfer between two cash accounts,
+ * which moves money without spending it (ADR 0007); a Transfer to a card,
+ * a loan or a tracking account counts as money out, and one from a
+ * tracking account as money in. Only parents count, not split lines
+ * (ADR 0016). Age of Money covers the whole budget, so the account and
+ * category filters don't apply.
+ */
+function ageOfMoneyWhere(budgetId: string, filters: ReflectFilters): Prisma.TransactionWhereInput {
+  return {
+    account: { budgetId, ...CASH_ACCOUNT },
+    parentTransactionId: null,
+    date: { lt: addMonths(filters.to, 1) },
+    AND: [
+      NOT_STARTING_BALANCE,
+      {
+        OR: [
+          { transferTransactionId: null },
+          {
+            transferTransaction: {
+              account: { OR: [{ onBudget: false }, { type: { in: ["CREDIT_CARD", "LINE_OF_CREDIT"] } }] },
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export async function loadAgeOfMoneyReport(budgetId: string, filters: ReflectFilters): Promise<AgeOfMoneyReport> {
+  const flows = await prisma.transaction.findMany({
+    where: ageOfMoneyWhere(budgetId, filters),
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    select: { date: true, amount: true },
+  });
+  return buildAgeOfMoneyReport({ months: monthsInRange(filters.from, filters.to), flows });
 }
