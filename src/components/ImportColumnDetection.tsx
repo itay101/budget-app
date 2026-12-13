@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -20,37 +21,31 @@ export function DetectingStep({
   fileName: string;
   onSkip: () => void;
 }) {
+  const t = useTranslations("fileImport.detection");
   if (!active) return null;
   return (
     <div className="space-y-3" role="status">
       <p className="text-body text-neutral-600">
-        Detecting the columns in {fileName ? <strong>{fileName}</strong> : "the file"}…
+        {fileName
+          ? t.rich("detecting", { name: fileName, file: (chunks) => <strong>{chunks}</strong> })
+          : t("detectingNoName")}
       </p>
-      <p className="text-small text-neutral-600">
-        A masked sample of the first few rows is sent to an AI model: digits and
-        letters are replaced, so no real payees or amounts leave the app.
-      </p>
+      <p className="text-small text-neutral-600">{t("masked")}</p>
       <button type="button" onClick={onSkip} className="text-small text-brand-700 hover:underline">
-        Skip and match the columns myself
+        {t("skip")}
       </button>
     </div>
   );
 }
 
-const MAPPING_NOTES: Record<Exclude<AutoDetected, null>, string> = {
-  prefilled:
-    "These columns were detected automatically, but not confidently enough to skip this step - check them before continuing.",
-  skipped: "These columns were detected automatically - fix anything that's wrong and continue.",
-  failed: "Couldn't detect the columns automatically - match them below.",
-};
-
 /** On the mapping step: whether its columns came from detection, or detection failed. */
 export function DetectedMappingNote({ autoDetected }: { autoDetected: AutoDetected }) {
+  const t = useTranslations("fileImport.detection");
   if (!autoDetected) return null;
   return (
     <p className="flex items-start gap-1.5 text-small text-neutral-600">
       <Icon name="info" className="mt-0.5 shrink-0 text-[1.1em]" />
-      {MAPPING_NOTES[autoDetected]}
+      {t(autoDetected)}
     </p>
   );
 }
@@ -65,12 +60,13 @@ export function DetectedPreviewBanner({
   onFix: () => void;
   disabled: boolean;
 }) {
+  const t = useTranslations("fileImport.detection");
   if (autoDetected !== "skipped") return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-brand-700/10 px-2 py-1.5 text-small text-neutral-700">
       <span className="flex items-center gap-1.5">
         <Icon name="info" className="shrink-0 text-[1.1em]" />
-        Columns were detected automatically.
+        {t("detected")}
       </span>
       <button
         type="button"
@@ -78,7 +74,7 @@ export function DetectedPreviewBanner({
         disabled={disabled}
         className="font-medium text-brand-700 hover:underline disabled:opacity-50"
       >
-        Fix column mapping
+        {t("fix")}
       </button>
     </div>
   );

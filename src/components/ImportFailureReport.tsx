@@ -1,8 +1,25 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { reportImportFailure } from "@/app/(app)/accounts/importFailureActions";
 import { MAX_IMPORT_FAILURE_BYTES } from "@/lib/importFailureLimits";
+import { ImportFileReadError, type ImportFileErrorCode } from "@/lib/spreadsheet";
+
+/**
+ * A read error as shown: `code` picks a translated message when the app
+ * knows the failure; otherwise the reader sees `message`, the parser's own
+ * text.
+ */
+export type ImportFileErrorState = { message: string; code: ImportFileErrorCode | "unreadable" | null };
+
+/** The English text a failure is reported with, and the message key to show for it. */
+function describeFailure(cause: unknown): ImportFileErrorState {
+  if (cause instanceof ImportFileReadError) return { message: cause.message, code: cause.code };
+  if (typeof cause === "string") return { message: cause, code: null };
+  if (cause instanceof Error) return { message: cause.message, code: null };
+  return { message: "Couldn't read that file.", code: "unreadable" };
+}
 
 /**
  * File Import's read error plus its failure reporting (#194,
@@ -12,7 +29,7 @@ import { MAX_IMPORT_FAILURE_BYTES } from "@/lib/importFailureLimits";
  * false when reporting isn't configured.
  */
 export function useImportFileError(accountId: string) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ImportFileErrorState | null>(null);
   const [reported, setReported] = useState(false);
   // The file being handled now, so a slow report for an earlier pick
   // can't mark a later file's error as reported.
@@ -25,13 +42,9 @@ export function useImportFileError(accountId: string) {
   }
 
   function fail(file: File, cause: unknown) {
-    const errorMessage =
-      typeof cause === "string"
-        ? cause
-        : cause instanceof Error
-          ? cause.message
-          : "Couldn't read that file.";
-    setError(errorMessage);
+    const failure = describeFailure(cause);
+    const errorMessage = failure.message;
+    setError(failure);
     const formData = new FormData();
     formData.set("accountId", accountId);
     formData.set("errorMessage", errorMessage);
@@ -52,15 +65,12 @@ export function useImportFileError(accountId: string) {
 }
 
 /** The file-select step's red read error, plus the "reported" note. */
-export function ImportFileError({ message, reported }: { message: string; reported: boolean }) {
+export function ImportFileError({ error, reported }: { error: ImportFileErrorState; reported: boolean }) {
+  const t = useTranslations("fileImport.fileErrors");
   return (
     <>
-      <p className="text-small text-danger">{message}</p>
-      {reported && (
-        <p className="text-small text-neutral-600">
-          We kept a copy of this file and reported the problem so it can be fixed.
-        </p>
-      )}
+      <p className="text-small text-danger">{error.code ? t(error.code) : error.message}</p>
+      {reported && <p className="text-small text-neutral-600">{t("reported")}</p>}
     </>
   );
 }

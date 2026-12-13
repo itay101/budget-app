@@ -29,16 +29,35 @@ export function isLegacyXlsFile(file: File): boolean {
   return /\.xls$/i.test(file.name) || file.type === "application/vnd.ms-excel";
 }
 
+/** The File Import read failures the app can explain in the reader's language (fileImport.fileErrors). */
+export type ImportFileErrorCode = "legacyXls" | "tooShort";
+
+/**
+ * A File Import read failure the app recognises (#199): `code` names the
+ * message shown to the reader, while `message` stays English, since it is
+ * what the failure report (#194) files as the bug's title.
+ */
+export class ImportFileReadError extends Error {
+  constructor(
+    readonly code: ImportFileErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ImportFileReadError";
+  }
+}
+
 /**
  * Reads a File Import upload into the header-row + data-rows shape every
  * downstream step (column mapping, preview) works with - `string[][]`,
  * same as parseCSV's output - regardless of whether it came in as CSV or
- * an Excel workbook. Throws with a user-facing message for a legacy .xls
+ * an Excel workbook. Throws an ImportFileReadError for a legacy .xls
  * upload rather than attempting to parse it.
  */
 export async function readImportFile(file: File): Promise<string[][]> {
   if (isLegacyXlsFile(file)) {
-    throw new Error(
+    throw new ImportFileReadError(
+      "legacyXls",
       "Legacy .xls files aren't supported - re-save as .xlsx or CSV first.",
     );
   }
