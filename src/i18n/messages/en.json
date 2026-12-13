@@ -806,5 +806,105 @@
     "inviteSendFailed": "Failed to send the invite.",
     "budgetHasCollaborators": "Transfer ownership or delete \"{name}\" first — it still has collaborators.",
     "googleSignInFailed": "Could not start Google sign-in"
+  },
+  "reflect": {
+    "tabs": {
+      "ariaLabel": "Reports",
+      "spending": "Spending",
+      "incomeExpense": "Income vs Expense",
+      "netWorth": "Net Worth",
+      "ageOfMoney": "Age of Money"
+    },
+    "filters": {
+      "ariaLabel": "Report filters",
+      "dateRange": "Date range",
+      "presets": {
+        "this-month": "This month",
+        "3m": "Last 3 months",
+        "6m": "Last 6 months",
+        "12m": "Last 12 months",
+        "ytd": "Year to date"
+      },
+      "customRange": "Custom range",
+      "range": "{from} – {to}",
+      "from": "From",
+      "to": "To",
+      "accounts": "Accounts",
+      "accountCount": "{count, plural, =0 {All accounts} one {# account} other {# accounts}}",
+      "categories": "Categories",
+      "categoryCount": "{count, plural, =0 {All categories} one {# category} other {# categories}}",
+      "closed": "(closed)",
+      "uncategorized": "Uncategorized",
+      "apply": "Apply",
+      "clear": "Clear filters"
+    },
+    "table": {
+      "average": "Average",
+      "total": "Total",
+      "byMonth": "By month"
+    },
+    "months": "{count, plural, one {# month} other {# months}}",
+    "perMonth": "{amount} a month",
+    "endOf": "End of {month}",
+    "sinceStartOf": "Since the start of {month}",
+    "change": "Change",
+    "monthFigure": "{month}: {figures}",
+    "figure": "{label} {amount}",
+    "spending": {
+      "total": "Total spending",
+      "averagePerMonth": "Average per month",
+      "highestMonth": "Highest month",
+      "trendTitle": "Spending by month",
+      "trendSubtitle": "Average {amount} a month",
+      "series": "Spending",
+      "averageLine": "Avg",
+      "breakdownTitle": "Breakdown",
+      "breakdownSubtitle": "Share of total spending, by category group",
+      "tableTitle": "By category and month",
+      "category": "Category",
+      "uncategorized": "Uncategorized",
+      "empty": "No spending in this range."
+    },
+    "incomeExpense": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "net": "Net",
+      "saved": "Saved",
+      "over": "Over {count, plural, one {# month} other {# months}}",
+      "ofIncome": "Of income",
+      "trendTitle": "Income and expenses by month",
+      "trendSubtitle": "Net {amount} a month on average",
+      "rowLabel": "Payee or category group",
+      "noPayee": "No payee",
+      "transferFrom": "Transfer from {account}",
+      "uncategorized": "Uncategorized",
+      "categoriesNote": "The category filter narrows expenses only; income shows in full.",
+      "empty": "No income or spending in this range."
+    },
+    "netWorth": {
+      "netWorth": "Net worth",
+      "assets": "Assets",
+      "debts": "Debts",
+      "trendTitle": "Net worth by month",
+      "trendSubtitle": "{amount} over the range",
+      "tableSubtitle": "Balances at the end of each month",
+      "account": "Account",
+      "tracking": "Tracking",
+      "closed": "Closed",
+      "empty": "No account has a balance in this range."
+    },
+    "ageOfMoney": {
+      "title": "Age of Money",
+      "cashOutflows": "Cash outflows",
+      "inRange": "In the range",
+      "trendTitle": "Age of Money by month",
+      "trendSubtitle": "Average age of the last {count} cash outflows",
+      "tableSubtitle": "Age of Money at the end of each month",
+      "measure": "Measure",
+      "notEnough": "Age of Money needs at least {needed} cash outflows. {count, plural, one {There is 1 so far.} other {There are # so far.}}",
+      "notYet": "Not enough outflows yet",
+      "days": "{days, plural, one {{value} day} other {{value} days}}",
+      "axisDays": "{days}d"
+    }
   }
 }
