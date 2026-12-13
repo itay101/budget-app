@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type en from "@/i18n/messages/en.json";
 import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
 import { useEscapeKey } from "@/components/useEscapeKey";
 import { BUDGET_TEMPLATES, DEFAULT_TEMPLATE_ID, getBudgetTemplate } from "@/lib/budgetTemplates";
+import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
+import type { Locale } from "@/lib/locale";
 
 const BLANK_TEMPLATE_ID = "blank";
 const GALLERY = BUDGET_TEMPLATES.filter((t) => t.id !== BLANK_TEMPLATE_ID);
@@ -22,7 +24,8 @@ function categoryCount(groups: readonly { categories: readonly string[] }[]) {
 /**
  * How a new budget starts (#212): a gallery of template tiles (Beginner
  * preselected) with the selected template's groups and categories
- * previewed alongside, then "Pick <template>" or "Start Blank" creates
+ * previewed alongside (in the reader's Locale, which the budget is then
+ * seeded in), then "Pick <template>" or "Start Blank" creates
  * the budget. Rendered by BudgetSwitcherList once its form has the name
  * and currency, outside the switcher popover, whose outside-click
  * dismissal would otherwise close it.
@@ -44,10 +47,12 @@ export function BudgetTemplateDialog({
   const tt = useTranslations("templates");
   const templateName = (id: string) => tt(`${id as TemplateId}.name`);
   const selectedName = templateName(selected.id);
+  const locale = useLocale() as Locale;
+  const selectedGroups = localizeTemplateGroups(selected.groups, locale);
 
   async function pick(template: string) {
     try {
-      await run({ ...budget, template });
+      await run({ ...budget, template, locale });
       onClose();
     } catch {
       // error is surfaced via `error`, in the footer
@@ -120,7 +125,7 @@ export function BudgetTemplateDialog({
             className="min-h-0 overflow-y-auto border-t border-neutral-200 bg-neutral-50 p-300 md:col-span-2 md:border-s md:border-t-0"
           >
             <h3 className="text-body font-semibold text-neutral-800">{selectedName}</h3>
-            {selected.groups.map((group) => (
+            {selectedGroups.map((group) => (
               <div key={group.name} className="mt-2">
                 <p className="text-small font-medium text-neutral-800">{group.name}</p>
                 <ul className="ps-2 text-small text-neutral-600">

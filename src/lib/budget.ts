@@ -22,6 +22,8 @@ import { auditedUpdate, diffFields, recordAuditEntry } from "@/lib/audit";
 import { seedCategoryGroups } from "@/lib/defaultCategories";
 import { deleteSummary, type CategoryDeleteInfo } from "@/lib/categoryMerge";
 import { FALLBACK_TEMPLATE_ID, getBudgetTemplate } from "@/lib/budgetTemplates";
+import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import { seedSystemCategories } from "@/lib/systemCategories";
 import {
   nextMonthWarning,
@@ -129,7 +131,8 @@ export async function getCurrentBudget() {
  * chosen BudgetTemplate's category groups (#212), all on the
  * caller's `tx` so they commit or roll back together. Every path that
  * opens a new budget goes through here: createBudget and
- * getCurrentBudget's first-visit fallback. Throws on an unknown
+ * getCurrentBudget's first-visit fallback. Category names are seeded
+ * in `locale` (#199), English unless given. Throws on an unknown
  * `templateId` before writing anything.
  */
 export async function createBudgetFromTemplate(
@@ -139,7 +142,8 @@ export async function createBudgetFromTemplate(
     currency,
     ownerId,
     templateId,
-  }: { name: string; currency: string; ownerId: string; templateId: string },
+    locale = DEFAULT_LOCALE,
+  }: { name: string; currency: string; ownerId: string; templateId: string; locale?: Locale },
 ) {
   const template = getBudgetTemplate(templateId);
   if (!template) {
@@ -158,7 +162,7 @@ export async function createBudgetFromTemplate(
   await seedCategoryGroups(tx, {
     budgetId: created.id,
     actorId: ownerId,
-    groups: template.groups,
+    groups: localizeTemplateGroups(template.groups, locale),
   });
   return created;
 }
