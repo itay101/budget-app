@@ -44,6 +44,26 @@ describe("buildIncomeExpenseReport (#246)", () => {
     ]);
   });
 
+  it("puts money in from a Tracking account on a line named for that account", () => {
+    const report = buildIncomeExpenseReport({
+      expenses: expenses(),
+      incomeRows: [
+        { payeeName: null, transferFrom: "Brokerage", date: day("2026-11-01"), amount: 4_000 },
+        { payeeName: null, transferFrom: null, date: day("2026-11-02"), amount: 1_000 },
+      ],
+    });
+    expect(report.income.lines).toEqual([
+      {
+        id: "transfer:Brokerage",
+        name: "Transfer from Brokerage",
+        transferFrom: "Brokerage",
+        monthTotals: [0, 4_000, 0],
+        total: 4_000,
+      },
+      { id: INCOME_NO_PAYEE_ID, name: "No payee", monthTotals: [0, 1_000, 0], total: 1_000 },
+    ]);
+  });
+
   it("drops a payee whose income nets to zero in every month", () => {
     const report = buildIncomeExpenseReport({
       expenses: expenses(),

@@ -1,5 +1,5 @@
 /**
- * NetWorthReportView has no hooks or client state, so a static render is
+ * NetWorthReportView has no client state, so a static render is
  * enough to check its markup.
  */
 import { renderToStaticMarkup } from "react-dom/server";

@@ -1,10 +1,10 @@
 /**
- * AgeOfMoneyReportView has no hooks or client state, so a static render is
+ * AgeOfMoneyReportView has no client state, so a static render is
  * enough to check its markup.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { AgeOfMoneyReportView } from "@/components/AgeOfMoneyReportView";
-import { daysLabel, dayTicks, formatDays } from "@/components/reflect/AgeOfMoneyChart";
+import { dayTicks, useDaysLabel } from "@/components/reflect/AgeOfMoneyChart";
 import { buildAgeOfMoneyReport } from "@/lib/ageOfMoney";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -23,9 +23,9 @@ describe("AgeOfMoneyReportView", () => {
     const html = renderToStaticMarkup(<AgeOfMoneyReportView report={report} />);
     expect(html).toContain(">Age of Money by month<");
     // November's last ten outflows are 10 to 19 days old: 14.5, shown as 15.
-    expect(html).toContain(">\u206615 days\u2069<");
+    expect(html).toContain(">\u206615\u2069 days<");
     // December's last ten are Nov 13–20 (12 to 19 days) and Dec 1–2 (30, 31): 18.5, shown as 19.
-    expect(html).toContain(">\u206619 days\u2069<");
+    expect(html).toContain(">\u206619\u2069 days<");
     expect(html).toContain(">Cash outflows<");
     expect(html).toContain(">12<");
     // There was no Age of Money before November, so there's no change to show.
@@ -35,7 +35,7 @@ describe("AgeOfMoneyReportView", () => {
   it("shows the sign of a change inside a left-to-right isolate", () => {
     const report = buildAgeOfMoneyReport({ months: ["2026-12"], flows });
     const html = renderToStaticMarkup(<AgeOfMoneyReportView report={report} />);
-    expect(html).toContain("\u2066+4 days\u2069");
+    expect(html).toContain("\u2066+4\u2069 days");
   });
 
   it("says how many outflows there are while there are fewer than ten", () => {
@@ -46,13 +46,25 @@ describe("AgeOfMoneyReportView", () => {
   });
 });
 
-describe("formatDays and dayTicks", () => {
+function DaysLabel({ days, signed }: { days: number; signed?: boolean }) {
+  return <>{useDaysLabel()(days, { signed })}</>;
+}
+
+const daysLabel = (days: number, signed?: boolean) => renderToStaticMarkup(<DaysLabel days={days} signed={signed} />);
+
+describe("useDaysLabel and dayTicks", () => {
+  // The number sits in a left-to-right isolate, so a sign stays in front of it on a Hebrew page.
   it("rounds to whole days and says day for one", () => {
-    expect(formatDays(0.6)).toBe("1 day");
-    expect(formatDays(14.5)).toBe("15 days");
-    expect(formatDays(0)).toBe("0 days");
-    // Isolated so a right-to-left page doesn't show it as "days 6".
-    expect(daysLabel(6)).toBe("\u20666 days\u2069");
+    expect(daysLabel(0.6)).toBe("\u20661\u2069 day");
+    expect(daysLabel(14.5)).toBe("\u206615\u2069 days");
+    expect(daysLabel(0)).toBe("\u20660\u2069 days");
+  });
+
+  it("signs a change only when asked, and a negative one says day for one too", () => {
+    expect(daysLabel(4, true)).toBe("\u2066+4\u2069 days");
+    expect(daysLabel(4)).toBe("\u20664\u2069 days");
+    expect(daysLabel(-1, true)).toBe("\u2066-1\u2069 day");
+    expect(daysLabel(0, true)).toBe("\u20660\u2069 days");
   });
 
   it("puts round day ticks over the highest age", () => {
