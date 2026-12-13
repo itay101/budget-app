@@ -122,14 +122,18 @@ function CategoryPicker({ groups, picked }: { groups: ReflectOptions["categoryGr
 function ClearFilters({
   path,
   filters,
+  showAccounts,
   showCategories,
 }: {
   path: string;
   filters: ReflectFilters;
+  showAccounts: boolean;
   showCategories: boolean;
 }) {
-  // A hidden category filter (Net Worth) doesn't count as one to clear.
-  if (filters.accountIds.length + (showCategories ? filters.categoryIds.length : 0) === 0) return null;
+  // A hidden filter (categories on Net Worth, both on Age of Money) doesn't count as one to clear.
+  if ((showAccounts ? filters.accountIds.length : 0) + (showCategories ? filters.categoryIds.length : 0) === 0) {
+    return null;
+  }
   return (
     <Link
       href={`${path}?${reflectQuery({ ...filters, accountIds: [], categoryIds: [] })}`}
@@ -150,12 +154,15 @@ export function ReflectFilterBar({
   path,
   filters,
   options,
+  showAccounts = true,
   showCategories = true,
 }: {
   path: string;
   filters: ReflectFilters;
   options: ReflectOptions;
-  /** False for a report the category filter doesn't apply to (Net Worth). */
+  /** False for a report the account filter doesn't apply to (Age of Money). */
+  showAccounts?: boolean;
+  /** False for a report the category filter doesn't apply to (Net Worth, Age of Money). */
   showCategories?: boolean;
 }) {
   return (
@@ -164,7 +171,7 @@ export function ReflectFilterBar({
       {filters.preset && <input type="hidden" name="range" value={filters.preset} />}
       <div className="flex flex-wrap items-start gap-200">
         <CustomRange filters={filters} />
-        <AccountPicker options={options.accounts} picked={new Set(filters.accountIds)} />
+        {showAccounts && <AccountPicker options={options.accounts} picked={new Set(filters.accountIds)} />}
         {showCategories && <CategoryPicker groups={options.categoryGroups} picked={new Set(filters.categoryIds)} />}
         <button
           type="submit"
@@ -172,7 +179,7 @@ export function ReflectFilterBar({
         >
           Apply
         </button>
-        <ClearFilters path={path} filters={filters} showCategories={showCategories} />
+        <ClearFilters path={path} filters={filters} showAccounts={showAccounts} showCategories={showCategories} />
       </div>
     </form>
   );
