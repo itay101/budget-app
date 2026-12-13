@@ -5,6 +5,7 @@ import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { REFLECT_UNCATEGORIZED, monthsInRange, type ReflectFilters } from "@/lib/reflectFilters";
 import { buildSpendingReport, type SpendingReport } from "@/lib/spendingReport";
 import { buildIncomeExpenseReport, type IncomeExpenseReport } from "@/lib/incomeExpenseReport";
+import { buildNetWorthReport, type NetWorthReport } from "@/lib/netWorthReport";
 
 /**
  * Read-only loaders for the Reflect reports (#246). Nothing here writes;
@@ -19,13 +20,18 @@ export type ReflectOptions = {
 /**
  * What the filter bar offers: the budget's on-budget accounts (closed ones
  * too, since their history is still in range) and its regular categories.
- * System categories (Inflow: Ready to Assign, ADR 0008) and Payment
- * Categories (ADR 0010) are never spending, so they aren't offered.
+ * Net Worth also offers off-budget accounts (`includeOffBudget`), which
+ * the other reports never count. System categories (Inflow: Ready to
+ * Assign, ADR 0008) and Payment Categories (ADR 0010) are never spending,
+ * so they aren't offered.
  */
-export async function getReflectOptions(budgetId: string): Promise<ReflectOptions> {
+export async function getReflectOptions(
+  budgetId: string,
+  { includeOffBudget = false }: { includeOffBudget?: boolean } = {},
+): Promise<ReflectOptions> {
   const [accounts, groups] = await Promise.all([
     prisma.account.findMany({
-      where: { budgetId, onBudget: true },
+      where: { budgetId, ...(includeOffBudget ? {} : { onBudget: true }) },
       orderBy: [{ closed: "asc" }, { name: "asc" }],
       select: { id: true, name: true, closed: true },
     }),
@@ -182,5 +188,40 @@ export async function loadIncomeExpenseReport(budgetId: string, filters: Reflect
       amount: row.amount,
     })),
     expenses,
+  });
+}
+
+/**
+ * Net Worth (#246): every account in the budget, on-budget or off, closed
+ * ones too, or just the picked accounts. A balance is what's moved through
+ * the account: each transaction that isn't a split line (ADR 0016: only
+ * the parent moves `Account.balance`). The category filter doesn't apply.
+ */
+export async function loadNetWorthReport(budgetId: string, filters: ReflectFilters): Promise<NetWorthReport> {
+  const accountWhere: Prisma.AccountWhereInput = {
+    budgetId,
+    ...(filters.accountIds.length > 0 ? { id: { in: filters.accountIds } } : {}),
+  };
+  const end = addMonths(filters.to, 1);
+  const [accounts, opening, rows] = await Promise.all([
+    prisma.account.findMany({
+      where: accountWhere,
+      select: { id: true, name: true, onBudget: true, closed: true },
+    }),
+    prisma.transaction.groupBy({
+      by: ["accountId"],
+      where: { account: accountWhere, parentTransactionId: null, date: { lt: filters.from } },
+      _sum: { amount: true },
+    }),
+    prisma.transaction.findMany({
+      where: { account: accountWhere, parentTransactionId: null, date: { gte: filters.from, lt: end } },
+      select: { accountId: true, date: true, amount: true },
+    }),
+  ]);
+  return buildNetWorthReport({
+    months: monthsInRange(filters.from, filters.to),
+    accounts,
+    openingByAccount: new Map(opening.map((o) => [o.accountId, o._sum.amount ?? 0])),
+    rows,
   });
 }

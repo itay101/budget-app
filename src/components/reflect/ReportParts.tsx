@@ -80,8 +80,20 @@ export function StatTile({
 /** A figure cell in a report's month table. */
 export const TABLE_CELL = "px-200 py-100 text-end tabular-nums whitespace-nowrap";
 
-/** A month table's header: the row label, a column per month, then Average and Total. */
-export function MonthTableHead({ months, label }: { months: string[]; label: string }) {
+/**
+ * A month table's header: the row label, a column per month, then the
+ * summary columns (Average and Total unless a report names others; none
+ * for a report of balances, where a sum means nothing).
+ */
+export function MonthTableHead({
+  months,
+  label,
+  summaries = ["Average", "Total"],
+}: {
+  months: string[];
+  label: string;
+  summaries?: string[];
+}) {
   return (
     <thead>
       <tr className="bg-neutral-100 text-neutral-600">
@@ -93,12 +105,15 @@ export function MonthTableHead({ months, label }: { months: string[]; label: str
             {shortMonth(month)}
           </th>
         ))}
-        <th scope="col" className={TABLE_CELL + " border-s border-neutral-200 font-medium"}>
-          Average
-        </th>
-        <th scope="col" className={TABLE_CELL + " font-medium"}>
-          Total
-        </th>
+        {summaries.map((summary, i) => (
+          <th
+            key={summary}
+            scope="col"
+            className={TABLE_CELL + (i === 0 ? " border-s border-neutral-200" : "") + " font-medium"}
+          >
+            {summary}
+          </th>
+        ))}
       </tr>
     </thead>
   );

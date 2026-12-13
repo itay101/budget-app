@@ -4,6 +4,7 @@ import Link from "next/link";
 const REFLECT_REPORTS = [
   { href: "/reflect/spending", label: "Spending" },
   { href: "/reflect/income-expense", label: "Income vs Expense" },
+  { href: "/reflect/net-worth", label: "Net Worth" },
 ] as const;
 
 /**
