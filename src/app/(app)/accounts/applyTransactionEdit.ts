@@ -14,6 +14,7 @@ import {
   unlinkTransferKeepingRow,
   updateTransferPair,
 } from "./transfers";
+import { UserError } from "@/lib/userError";
 
 type Tx = Prisma.TransactionClient;
 
@@ -67,7 +68,7 @@ export async function applyTransactionEdit(
   },
 ): Promise<string[]> {
   if (data.categoryId === SPLIT_CATEGORY_VALUE) {
-    throw new Error("Save the split's lines to split this transaction");
+    throw new UserError("saveSplitLines");
   }
 
   if (transaction._count?.splitLines) {
@@ -127,14 +128,14 @@ async function editSplitParent(
 ): Promise<string[]> {
   const { transactionId, transaction, budgetId, actorId, data, payeeName } = params;
   if (payeeName !== undefined && parseTransferPayeeName(payeeName)) {
-    throw new Error("A split can't be a Transfer. Put the Transfer on one of its lines instead.");
+    throw new UserError("splitCantBeTransfer");
   }
   if (data.categoryId !== undefined) {
     const removed = await deleteSplitLines(tx, { budgetId, actorId, parentId: transactionId });
     return [...(await editOrdinaryTransaction(tx, params)), ...removed];
   }
   if (data.amount !== undefined && data.amount !== transaction.amount) {
-    throw new Error("Change the split's lines to change its amount");
+    throw new UserError("splitAmountFromLines");
   }
   if (data.date) {
     await moveSplitLinesDate(tx, { budgetId, actorId, parentId: transactionId, date: data.date });
@@ -212,14 +213,12 @@ async function editExistingTransfer(
   const wantsTransfer = Boolean(parseTransferPayeeName(payeeName));
 
   if (wantsTransfer && !transferTarget) {
-    throw new Error("Transfer account not found");
+    throw new UserError("transferAccountNotFound");
   }
 
   if (!wantsTransfer) {
     if (!confirmUnlink) {
-      throw new Error(
-        "Switching away from a transfer deletes the other account's row. Confirm to continue.",
-      );
+      throw new UserError("confirmUnlinkTransfer");
     }
     const twinAccountId = await unlinkTransferKeepingRow(tx, {
       budgetId,
@@ -307,7 +306,7 @@ async function convertOrdinaryToTransfer(
     payeeName,
   );
   if (!transferTarget) {
-    throw new Error("Transfer account not found");
+    throw new UserError("transferAccountNotFound");
   }
 
   await auditedDelete({

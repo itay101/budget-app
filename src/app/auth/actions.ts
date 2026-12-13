@@ -9,6 +9,7 @@ import { CURRENT_BUDGET_COOKIE, softDeleteBudget } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { revokeInvite } from "@/lib/invites";
 import { diffFields, recordAuditEntries } from "@/lib/audit";
+import type { InlineActionError } from "@/lib/userErrorInfo";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -38,7 +39,7 @@ export async function signOut() {
  * with live credentials rather than the other way around (deleted
  * credentials but a still-active row claiming Budgets and memberships).
  */
-export async function deactivateAccount(): Promise<{ error?: string }> {
+export async function deactivateAccount(): Promise<{ error?: InlineActionError }> {
   const user = await getCurrentUser();
 
   const blockingBudget = await prisma.budget.findFirst({
@@ -46,9 +47,7 @@ export async function deactivateAccount(): Promise<{ error?: string }> {
     select: { name: true },
   });
   if (blockingBudget) {
-    return {
-      error: `Transfer ownership or delete "${blockingBudget.name}" first — it still has collaborators.`,
-    };
+    return { error: { key: "budgetHasCollaborators", values: { name: blockingBudget.name } } };
   }
 
   const ownedBudgets = await prisma.budget.findMany({

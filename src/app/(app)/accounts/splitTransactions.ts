@@ -4,18 +4,13 @@ import type { SplitLine } from "@/lib/splitLines";
 import { assertCategoryUsable } from "@/lib/systemCategories";
 import { applyBalanceDeltas } from "./ledger";
 import { createTransferPair } from "./transfers";
+import { UserError } from "@/lib/userError";
 
 type Tx = Prisma.TransactionClient;
 
 /** The split a line is written under: its account, date and budget side. */
 type SplitParent = { id: string; accountId: string; date: Date; onBudget: boolean };
 
-/** Shown when a split line, or a split Transfer's counterpart, is edited directly. */
-const SPLIT_LINE_EDIT_MESSAGE = "Edit this from the split it belongs to.";
-
-function splitCounterpartMessage(splitAccountName: string): string {
-  return `This is part of a split in ${splitAccountName}. Edit or delete it there.`;
-}
 
 /**
  * Refuses a direct edit or delete of a row the split owns (ADR 0016): one
@@ -27,7 +22,7 @@ function splitCounterpartMessage(splitAccountName: string): string {
  * split Transfer's counterpart is a row of its own account and passes.
  */
 export function assertNotSplitLine(row: { parentTransactionId: string | null }): void {
-  if (row.parentTransactionId) throw new Error(SPLIT_LINE_EDIT_MESSAGE);
+  if (row.parentTransactionId) throw new UserError("splitLineEdit");
 }
 
 export function assertNotOwnedBySplit(row: {
@@ -36,7 +31,7 @@ export function assertNotOwnedBySplit(row: {
 }): void {
   assertNotSplitLine(row);
   if (row.transferTransaction?.parentTransactionId) {
-    throw new Error(splitCounterpartMessage(row.transferTransaction.account.name));
+    throw new UserError("splitCounterpart", { account: row.transferTransaction.account.name });
   }
 }
 
@@ -102,7 +97,7 @@ async function createTransferLine(
     where: { id: line.transferAccountId!, budgetId, closed: false, NOT: { id: parent.accountId } },
     select: { id: true, name: true, onBudget: true, closed: true },
   });
-  if (!other) throw new Error("Transfer account not found");
+  if (!other) throw new UserError("transferAccountNotFound");
   if (line.categoryId) {
     // The category sits on the on-budget side (ADR 0007).
     await assertCategoryUsable(tx, line.categoryId, {

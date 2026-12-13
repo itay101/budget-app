@@ -21,6 +21,7 @@ import { parseTransferPayeeName, transferCategoryError } from "@/lib/transfers";
 import { findOrCreatePayee } from "./ledger";
 import { resolveTransferTarget } from "./transfers";
 import { advanceSchedule, enterOccurrence, scheduleForEntrySelect } from "./scheduledEntry";
+import { UserError } from "@/lib/userError";
 
 type Tx = Prisma.TransactionClient;
 
@@ -76,9 +77,9 @@ function field(formData: FormData, key: string): string {
 
 function parseScheduleInput(formData: FormData): ScheduleInput {
   const date = parseISODateUTC(field(formData, "date"));
-  if (!date) throw new Error("Date is required");
+  if (!date) throw new UserError("dateRequired");
   const frequency = parseScheduleFrequency(formData.get("frequency"));
-  if (!frequency) throw new Error("Choose how often it repeats");
+  if (!frequency) throw new UserError("chooseFrequency");
   return {
     date,
     frequency,
@@ -116,7 +117,7 @@ async function resolveScheduleTargets(
     where: { id: accountId },
     select: { onBudget: true, closed: true },
   });
-  if (account.closed) throw new Error("A closed account can't have scheduled transactions");
+  if (account.closed) throw new UserError("closedAccountNoSchedules");
 
   if (parseTransferPayeeName(payeeName)) {
     const transferAccountId = await resolveTransferSchedule(tx, {
@@ -148,10 +149,10 @@ async function resolveTransferSchedule(
   }: { budgetId: string; accountId: string; accountOnBudget: boolean; payeeName: string; categoryId: string | null },
 ): Promise<string> {
   const other = await resolveTransferTarget(tx, budgetId, accountId, payeeName);
-  if (!other) throw new Error("Transfer account not found");
+  if (!other) throw new UserError("transferAccountNotFound");
   const needsCategory = accountOnBudget !== other.onBudget;
   const error = transferCategoryError(needsCategory ? "required" : "none", categoryId);
-  if (error) throw new Error(error);
+  if (error) throw UserError.from(error);
   if (categoryId) {
     await assertCategoryUsable(tx, categoryId, {
       budgetId,
@@ -167,7 +168,7 @@ export async function createScheduledTransaction(formData: FormData): Promise<vo
   const accountId = requiredId(formData, "accountId");
   const input = parseScheduleInput(formData);
   const dateError = firstDateError(input.date, todayUTC());
-  if (dateError) throw new Error(dateError);
+  if (dateError) throw UserError.from(dateError);
 
   const { user, budgetId } = await requireAccountAccess(accountId);
 
@@ -226,7 +227,7 @@ export async function updateScheduledTransaction(formData: FormData): Promise<vo
       input.date.getTime() !== before.nextDate.getTime() || input.frequency !== before.frequency;
     if (reanchor) {
       const dateError = firstDateError(input.date, todayUTC());
-      if (dateError) throw new Error(dateError);
+      if (dateError) throw UserError.from(dateError);
     }
     const targets = await resolveScheduleTargets(tx, {
       budgetId,
@@ -278,7 +279,7 @@ export async function skipScheduledTransaction(formData: FormData): Promise<void
   const schedule = await prisma.$transaction(async (tx) => {
     const s = await loadScheduleForAction(tx, scheduleId);
     const next = occurrenceAfter(s.anchorDate, s.frequency, s.nextDate);
-    if (!(await advanceSchedule(tx, scheduleId, s.nextDate, next))) throw new Error("This scheduled transaction just changed. Reload and try again.");
+    if (!(await advanceSchedule(tx, scheduleId, s.nextDate, next))) throw new UserError("scheduleChanged");
     await recordAuditEntry(tx, {
       budgetId,
       entityType: "SCHEDULED_TRANSACTION",
@@ -312,7 +313,7 @@ export async function enterScheduledTransactionNow(formData: FormData): Promise<
       actorId: user.id,
       action: "entered now",
     });
-    if (!entered) throw new Error("This scheduled transaction just changed. Reload and try again.");
+    if (!entered) throw new UserError("scheduleChanged");
     return s;
   });
 

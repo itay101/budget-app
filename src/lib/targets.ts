@@ -10,6 +10,7 @@
 
 import { parseBudgetMonth } from "@/lib/budgetMonth";
 import { ceilDiv, numberToMilliunits } from "@/lib/money";
+import { UserError } from "@/lib/userError";
 
 export type TargetKind = "SET_ASIDE" | "REFILL" | "BALANCE" | "NONE";
 export type TargetCadence = "WEEKLY" | "MONTHLY" | "YEARLY";
@@ -318,12 +319,12 @@ function parseDate(input: string | undefined): Date | null {
  */
 export function parseTargetInput(input: TargetInput): Target {
   const kind = INPUT_KINDS.find((k) => k === input.kind);
-  if (!kind) throw new Error("Choose a target type");
+  if (!kind) throw new UserError("chooseTargetType");
 
   const amount = numberToMilliunits(Number(input.amount));
-  if (!Number.isFinite(amount)) throw new Error("Enter a target amount");
-  if (amount <= 0) throw new Error("Target amount must be greater than zero");
-  if (amount > MAX_AMOUNT) throw new Error("Target amount is too large");
+  if (!Number.isFinite(amount)) throw new UserError("enterTargetAmount");
+  if (amount <= 0) throw new UserError("targetAmountPositive");
+  if (amount > MAX_AMOUNT) throw new UserError("targetAmountTooLarge");
 
   return {
     kind,
@@ -343,30 +344,30 @@ type ScheduleFields = Partial<Pick<Target, "cadence" | "weekday" | "dueDay" | "d
 function balanceFields(input: TargetInput): ScheduleFields {
   if (input.dated !== "true" && input.dated !== "on") return {};
   const dueMonth = parseBudgetMonth(input.dueMonth ?? "");
-  if (!dueMonth) throw new Error("A dated balance target needs a due month");
+  if (!dueMonth) throw new UserError("datedTargetNeedsMonth");
   return { dueDate: dueMonth };
 }
 
 /** Set aside and Refill up to: a cadence and the date field it needs. */
 function cadenceFields(input: TargetInput): ScheduleFields {
   const cadence = CADENCES.find((c) => c === input.cadence);
-  if (!cadence) throw new Error("Choose how often the target repeats");
+  if (!cadence) throw new UserError("chooseTargetCadence");
 
   switch (cadence) {
     case "WEEKLY": {
       const weekday = intInRange(input.weekday, 0, 6);
-      if (weekday === null) throw new Error("A weekly target needs a day of the week");
+      if (weekday === null) throw new UserError("weeklyTargetNeedsWeekday");
       return { cadence, weekday };
     }
     case "MONTHLY": {
       if (!input.dueDay) return { cadence };
       const dueDay = intInRange(input.dueDay, 1, 31);
-      if (dueDay === null) throw new Error("Due day must be between 1 and 31");
+      if (dueDay === null) throw new UserError("dueDayRange");
       return { cadence, dueDay };
     }
     case "YEARLY": {
       const dueDate = parseDate(input.dueDate);
-      if (!dueDate) throw new Error("A yearly target needs a due date");
+      if (!dueDate) throw new UserError("yearlyTargetNeedsDate");
       return { cadence, dueDate };
     }
   }

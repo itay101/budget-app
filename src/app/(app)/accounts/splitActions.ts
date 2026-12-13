@@ -19,9 +19,8 @@ import {
   deleteSplitLines,
   splitOwnershipSelect,
 } from "./splitTransactions";
+import { UserError } from "@/lib/userError";
 
-const SPLIT_TRANSFER_MESSAGE = "A split can't be a Transfer. Put the Transfer on one of its lines instead.";
-const SPLIT_STARTING_BALANCE_MESSAGE = "A Starting Balance can't be split.";
 
 type SplitInput = {
   date: Date;
@@ -43,7 +42,7 @@ function parseSplitInput(formData: FormData): SplitInput {
   const amount = numberToMilliunits(Number(formData.get("amount")) || 0);
   const lines = parseSplitLines(String(formData.get("lines") ?? "[]"));
   const error = splitLinesError(amount, lines);
-  if (error) throw new Error(error);
+  if (error) throw UserError.from(error);
   return {
     date: requiredDate(formData),
     payeeName: splitPayeeName(formData),
@@ -55,15 +54,15 @@ function parseSplitInput(formData: FormData): SplitInput {
 
 function requiredDate(formData: FormData): Date {
   const dateInput = String(formData.get("date") ?? "");
-  if (!dateInput) throw new Error("Date is required");
+  if (!dateInput) throw new UserError("dateRequired");
   return new Date(dateInput);
 }
 
 /** The split's payee: anything but a Transfer, which goes on a line. */
 function splitPayeeName(formData: FormData): string {
   const payeeName = String(formData.get("payeeName") ?? "").trim();
-  if (parseTransferPayeeName(payeeName)) throw new Error(SPLIT_TRANSFER_MESSAGE);
-  if (payeeName === STARTING_BALANCE_PAYEE) throw new Error(SPLIT_STARTING_BALANCE_MESSAGE);
+  if (parseTransferPayeeName(payeeName)) throw new UserError("splitCantBeTransfer");
+  if (payeeName === STARTING_BALANCE_PAYEE) throw new UserError("startingBalanceCantBeSplit");
   return payeeName;
 }
 
@@ -139,8 +138,8 @@ async function resplitTransaction(transactionId: string, input: SplitInput): Pro
   });
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
   assertNotOwnedBySplit(transaction);
-  if (transaction.transferTransactionId) throw new Error(SPLIT_TRANSFER_MESSAGE);
-  if (transaction.payee?.name === STARTING_BALANCE_PAYEE) throw new Error(SPLIT_STARTING_BALANCE_MESSAGE);
+  if (transaction.transferTransactionId) throw new UserError("splitCantBeTransfer");
+  if (transaction.payee?.name === STARTING_BALANCE_PAYEE) throw new UserError("startingBalanceCantBeSplit");
   const budgetId = transaction.account.budgetId;
   const { accountId } = transaction;
 

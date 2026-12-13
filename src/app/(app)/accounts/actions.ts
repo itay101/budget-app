@@ -42,12 +42,8 @@ import {
   startingBalanceCategoryId,
   syncPaymentCategory,
 } from "@/lib/paymentCategories";
-import {
-  ON_BUDGET_LOCKED_MESSAGE,
-  ON_BUDGET_SCHEDULED_MESSAGE,
-  parseTransferPayeeName,
-  transferPayeeName,
-} from "@/lib/transfers";
+import { parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
+import { UserError } from "@/lib/userError";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -85,7 +81,7 @@ export async function createAccount(
   const balanceInput = String(formData.get("balance") ?? "0");
 
   if (!name) {
-    throw new Error("Account name is required");
+    throw new UserError("accountNameRequired");
   }
 
   const type = ACCOUNT_TYPES.includes(typeInput as AccountType)
@@ -190,7 +186,7 @@ export async function createTransaction(formData: FormData) {
 
   const dateInput = String(formData.get("date") ?? "");
   if (!dateInput) {
-    throw new Error("Date is required");
+    throw new UserError("dateRequired");
   }
 
   const { user, budgetId } = await requireAccountAccess(accountId);
@@ -214,7 +210,7 @@ export async function createTransaction(formData: FormData) {
       ? await resolveTransferTarget(tx, budgetId, accountId, payeeName)
       : null;
     if (payeeName && parseTransferPayeeName(payeeName) && !transferTarget) {
-      throw new Error("Transfer account not found");
+      throw new UserError("transferAccountNotFound");
     }
 
     if (transferTarget) {
@@ -486,7 +482,7 @@ export async function updateTransaction(formData: FormData) {
   if (formData.has("date")) {
     const dateInput = String(formData.get("date") ?? "");
     if (!dateInput) {
-      throw new Error("Date is required");
+      throw new UserError("dateRequired");
     }
     data.date = new Date(dateInput);
   }
@@ -791,9 +787,7 @@ export async function reconcileAccount(formData: FormData) {
       });
       adjustment = statementAmount - account.balance;
       if (adjustment !== expectedAdjustment) {
-        throw new Error(
-          "This account changed while you were reconciling. Review the gap and try again.",
-        );
+        throw new UserError("reconcileChanged");
       }
       if (adjustment !== 0) {
         await createReconciliationAdjustment(tx, {
@@ -991,13 +985,13 @@ async function assertAccountLocksAllow(
   const hasTransactions = (await prisma.transaction.count({ where: { accountId } })) > 0;
   if (flipsOnBudget) await assertOnBudgetUnlocked(accountId, hasTransactions);
   const typeLocked = newType && accountTypeChangeError(hasTransactions, newType, before.type);
-  if (typeLocked) throw new Error(typeLocked);
+  if (typeLocked) throw UserError.from(typeLocked);
 }
 
 async function assertOnBudgetUnlocked(accountId: string, hasTransactions: boolean) {
-  if (hasTransactions) throw new Error(ON_BUDGET_LOCKED_MESSAGE);
+  if (hasTransactions) throw new UserError("onBudgetLocked");
   if ((await countSchedulesTouching(accountId)) > 0) {
-    throw new Error(ON_BUDGET_SCHEDULED_MESSAGE);
+    throw new UserError("onBudgetScheduled");
   }
 }
 
@@ -1018,7 +1012,7 @@ export async function updateAccount(formData: FormData) {
   if (formData.has("name")) {
     const name = String(formData.get("name") ?? "").trim();
     if (!name) {
-      throw new Error("Account name is required");
+      throw new UserError("accountNameRequired");
     }
     data.name = name;
   }

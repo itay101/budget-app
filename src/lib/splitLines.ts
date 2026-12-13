@@ -7,6 +7,7 @@
  * that the server converts once with numberToMilliunits.
  */
 import { milliunitsToNumber, numberToMilliunits } from "@/lib/money";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /** The category picker's value for "this transaction is split". */
 export const SPLIT_CATEGORY_VALUE = "__split__";
@@ -62,12 +63,10 @@ export function splitRemaining(total: number, lineAmounts: number[]): number {
  * Why these lines can't be saved as a split of `total`, or null when they
  * can: at least two lines, each with an amount, adding up exactly.
  */
-export function splitLinesError(total: number, lines: Pick<SplitLine, "amount">[]): string | null {
-  if (lines.length < MIN_SPLIT_LINES) return "A split needs at least two lines";
-  if (lines.some((line) => line.amount === 0)) return "Every split line needs an amount";
-  if (splitRemaining(total, lines.map((line) => line.amount)) !== 0) {
-    return "The split lines must add up to the transaction's amount";
-  }
+export function splitLinesError(total: number, lines: Pick<SplitLine, "amount">[]): UserErrorInfo | null {
+  if (lines.length < MIN_SPLIT_LINES) return { key: "splitNeedsTwoLines" };
+  if (lines.some((line) => line.amount === 0)) return { key: "splitLineNeedsAmount" };
+  if (splitRemaining(total, lines.map((line) => line.amount)) !== 0) return { key: "splitLinesMustAddUp" };
   return null;
 }
 

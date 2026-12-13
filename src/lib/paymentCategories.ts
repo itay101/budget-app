@@ -1,20 +1,10 @@
 import type { AccountType, Prisma } from "@prisma/client";
 import { isDebtAccountType } from "@/lib/accountTypes";
 import { auditedCreate, auditedDelete, auditedUpdate } from "@/lib/audit";
+import { UserError } from "@/lib/userError";
 
 /** The system group that holds one Payment Category per on-budget card (ADR 0010). */
 export const CREDIT_CARD_PAYMENTS_GROUP = "Credit Card Payments";
-
-export const PAYMENT_CATEGORY_RENAME =
-  "A Payment Category's name follows its account";
-export const PAYMENT_CATEGORY_MOVE =
-  "A Payment Category stays in Credit Card Payments";
-export const PAYMENT_CATEGORY_UNHIDE =
-  "A closed card's Payment Category stays hidden until the card is reopened";
-export const PAYMENT_CATEGORY_DELETE =
-  "A Payment Category follows its account, so it can't be deleted";
-export const PAYMENT_CATEGORY_IN_USE =
-  "This account's Payment Category still has assignments or a target, so the account has to stay an on-budget credit card";
 
 type Tx = Prisma.TransactionClient;
 
@@ -120,7 +110,7 @@ async function removePaymentCategory(
   // Assignments are what ADR 0010 names. A target or a transaction would be
   // destroyed with the category, so those block the change too.
   if (assigned > 0 || targets > 0 || transactions > 0) {
-    throw new Error(PAYMENT_CATEGORY_IN_USE);
+    throw new UserError("paymentCategoryInUse");
   }
 
   await auditedDelete({

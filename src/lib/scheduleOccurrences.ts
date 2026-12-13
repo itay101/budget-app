@@ -1,4 +1,5 @@
 import type { ScheduleFrequency } from "@prisma/client";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /**
  * Occurrence math for Scheduled Transactions (#243 / ADR 0015). Pure and
@@ -165,9 +166,9 @@ export function dueOccurrences(
 
 /** Why a new schedule can't start on `date`, or null when it can: not
  * before today, and at most MAX_YEARS_AHEAD years ahead. */
-export function firstDateError(date: Date, today: Date): string | null {
-  if (date < today) return "A scheduled transaction can't start in the past";
+export function firstDateError(date: Date, today: Date): UserErrorInfo | null {
+  if (date < today) return { key: "scheduleStartsInPast" };
   const limit = clampedDay(today.getUTCFullYear() + MAX_YEARS_AHEAD, today.getUTCMonth(), today.getUTCDate());
-  if (date > limit) return `A scheduled transaction can start at most ${MAX_YEARS_AHEAD} years ahead`;
+  if (date > limit) return { key: "scheduleTooFarAhead", values: { years: MAX_YEARS_AHEAD } };
   return null;
 }

@@ -7,6 +7,7 @@ import { CURRENT_BUDGET_COOKIE } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { requireBudgetOwnership } from "@/lib/authorization";
 import { auditedDelete, auditedUpdate } from "@/lib/audit";
+import { UserError } from "@/lib/userError";
 
 /**
  * Removes a Collaborator from a Budget (Owner-initiated). Per ADR 0004,
@@ -34,7 +35,7 @@ export async function removeCollaborator(formData: FormData): Promise<void> {
     where: { budgetId_userId: { budgetId, userId } },
   });
   if (!membership) {
-    throw new Error("Not a collaborator on this budget");
+    throw new UserError("notCollaborator");
   }
 
   await prisma.$transaction((tx) =>
@@ -77,7 +78,7 @@ export async function leaveBudget(formData: FormData): Promise<void> {
     where: { budgetId_userId: { budgetId, userId: user.id } },
   });
   if (!membership) {
-    throw new Error("You're not a collaborator on this budget");
+    throw new UserError("youAreNotCollaborator");
   }
 
   await prisma.$transaction((tx) =>
@@ -126,14 +127,14 @@ export async function transferOwnership(formData: FormData): Promise<void> {
 
   const { user: currentOwner } = await requireBudgetOwnership(budgetId);
   if (newOwnerId === currentOwner.id) {
-    throw new Error("Already the owner of this budget");
+    throw new UserError("alreadyOwner");
   }
 
   const membership = await prisma.budgetMembership.findUnique({
     where: { budgetId_userId: { budgetId, userId: newOwnerId } },
   });
   if (!membership) {
-    throw new Error("Only an existing collaborator can be made the owner");
+    throw new UserError("ownerMustBeCollaborator");
   }
 
   await prisma.$transaction((tx) =>

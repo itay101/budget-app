@@ -17,6 +17,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { requireBudgetAccess, requireBudgetOwnership } from "@/lib/authorization";
 import { revokeInvite } from "@/lib/invites";
 import { auditedUpdate } from "@/lib/audit";
+import { UserError } from "@/lib/userError";
 
 /**
  * Opens a new budget, owned by the signed-in user, in the given currency,
@@ -34,14 +35,14 @@ export async function createBudget(formData: FormData) {
     .toUpperCase();
 
   if (!name) {
-    throw new Error("Budget name is required");
+    throw new UserError("budgetNameRequired");
   }
   if (!isCurrencyCode(currency)) {
-    throw new Error("Choose a currency");
+    throw new UserError("currencyRequired");
   }
   const templateId = String(formData.get("template") ?? "");
   if (!getBudgetTemplate(templateId)) {
-    throw new Error("Choose how the budget starts");
+    throw new UserError("templateRequired");
   }
   // The Locale the template was previewed in, so the budget starts with
   // the category names the picker showed (#199).
@@ -54,9 +55,7 @@ export async function createBudget(formData: FormData) {
     where: { currency, deleted: false, ownerId: user.id },
   });
   if (existing) {
-    throw new Error(
-      `"${existing.name}" already uses ${currency} — each currency can only be open in one of your budgets.`,
-    );
+    throw new UserError("currencyInUse", { name: existing.name, currency });
   }
 
   let budget;
@@ -66,7 +65,7 @@ export async function createBudget(formData: FormData) {
     );
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      throw new Error(`A budget for ${currency} already exists.`);
+      throw new UserError("budgetExists", { currency });
     }
     throw err;
   }
@@ -91,7 +90,7 @@ export async function renameBudget(formData: FormData) {
     throw new Error("budgetId is required");
   }
   if (!name) {
-    throw new Error("Budget name is required");
+    throw new UserError("budgetNameRequired");
   }
 
   const { user, budget } = await requireBudgetOwnership(budgetId);
@@ -195,7 +194,7 @@ export async function deleteBudget(formData: FormData) {
 
   const { user, budget } = await requireBudgetOwnership(budgetId);
   if (confirmName !== budget.name) {
-    throw new Error("Typed name doesn't match the budget's name");
+    throw new UserError("budgetNameMismatch");
   }
 
   const invites = await prisma.invite.findMany({ where: { budgetId } });

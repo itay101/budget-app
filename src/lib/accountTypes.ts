@@ -19,15 +19,18 @@ export type AccountType = (typeof ACCOUNT_TYPES)[number];
  * single-column amount's sign for the same reason: an export's positive
  * "charge" is an outflow here, not an inflow.
  */
+
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 export function isDebtAccountType(type: string): boolean {
   return type === "CREDIT_CARD" || type === "LINE_OF_CREDIT";
 }
 
-export const ACCOUNT_TYPE_LOCKED_MESSAGE =
-  "Account type can't be changed once the account has transactions. Close this account and open a new one.";
-
 /** An account's type locks once it has transactions, like the on-budget flag (ADR 0007, ADR 0010). */
-export function accountTypeChangeError(hasTransactions: boolean, next: string, current: string): string | null {
-  if (next !== current && hasTransactions) return ACCOUNT_TYPE_LOCKED_MESSAGE;
+export function accountTypeChangeError(
+  hasTransactions: boolean,
+  next: string,
+  current: string,
+): UserErrorInfo | null {
+  if (next !== current && hasTransactions) return { key: "accountTypeLocked" };
   return null;
 }

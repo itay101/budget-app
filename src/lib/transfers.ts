@@ -7,17 +7,16 @@
  * create/link behaviour follow the resolution of #138.
  */
 
-/** UI / payee-picker label prefix. The account name follows after ": ". */
-export const TRANSFER_PAYEE_PREFIX = "Transfer: ";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
-/** Shown when On budget is locked after an account has transactions (ADR 0007). */
+/** Shown when On budget is locked after an account has transactions (ADR
+ * 0007). The app shows errors.onBudgetLocked; e2e/transfers.spec.ts reads
+ * this English copy. */
 export const ON_BUDGET_LOCKED_MESSAGE =
   "On budget can't be changed once an account has transactions. Close this account and open a new one.";
 
-/** #243 / ADR 0015: a schedule was made for the account's on/off budget
- * side (its category, or a Transfer's category rule), so it locks too. */
-export const ON_BUDGET_SCHEDULED_MESSAGE =
-  "On budget can't be changed while this account has scheduled transactions. Delete them first.";
+/** UI / payee-picker label prefix. The account name follows after ": ". */
+export const TRANSFER_PAYEE_PREFIX = "Transfer: ";
 
 /**
  * How far apart (calendar days) an unlinked opposite-amount row in the
@@ -70,19 +69,15 @@ export function transferCategoryRule(
 }
 
 /**
- * Validates the category chosen for one side of a Transfer. Returns an
- * error message, or null when the choice is allowed.
+ * Validates the category chosen for one side of a Transfer. Returns the
+ * refusal, or null when the choice is allowed.
  */
 export function transferCategoryError(
   side: "none" | "required",
   categoryId: string | null,
-): string | null {
-  if (side === "none" && categoryId) {
-    return "This transfer can't have a category";
-  }
-  if (side === "required" && !categoryId) {
-    return "Categorize the on-budget side of this transfer";
-  }
+): UserErrorInfo | null {
+  if (side === "none" && categoryId) return { key: "transferCantHaveCategory" };
+  if (side === "required" && !categoryId) return { key: "categorizeTransferOnBudgetSide" };
   return null;
 }
 

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import type { Budget, User } from "@prisma/client";
+import { UserError } from "@/lib/userError";
 
 /**
  * Prisma `where` fragment: Budgets a given user can access — the ones
@@ -36,7 +37,7 @@ export async function requireBudgetAccess(
     },
   });
   if (!budget) {
-    throw new Error("Budget not found");
+    throw new UserError("budgetNotFound");
   }
   return { user: currentUser, budget };
 }
@@ -56,7 +57,7 @@ export async function requireBudgetOwnership(
     where: { id: budgetId, deleted: false, ownerId: currentUser.id },
   });
   if (!budget) {
-    throw new Error("Budget not found");
+    throw new UserError("budgetNotFound");
   }
   return { user: currentUser, budget };
 }
@@ -74,7 +75,7 @@ export async function requireAccountAccess(accountId: string) {
     select: { budgetId: true },
   });
   if (!account) {
-    throw new Error("Account not found");
+    throw new UserError("accountNotFound");
   }
   const { user } = await requireBudgetAccess(account.budgetId);
   return { user, budgetId: account.budgetId };
@@ -87,7 +88,7 @@ export async function requireTransactionAccess(transactionId: string) {
     select: { account: { select: { budgetId: true } } },
   });
   if (!transaction) {
-    throw new Error("Transaction not found");
+    throw new UserError("transactionNotFound");
   }
   const { user } = await requireBudgetAccess(transaction.account.budgetId);
   return { user, budgetId: transaction.account.budgetId };
@@ -101,7 +102,7 @@ export async function requireScheduledTransactionAccess(scheduleId: string) {
     select: { budgetId: true },
   });
   if (!schedule) {
-    throw new Error("Scheduled transaction not found");
+    throw new UserError("scheduledTransactionNotFound");
   }
   const { user } = await requireBudgetAccess(schedule.budgetId);
   return { user, budgetId: schedule.budgetId };
@@ -116,7 +117,7 @@ export async function requireCategoryGroupAccess(categoryGroupId: string) {
     select: { budgetId: true, systemKind: true },
   });
   if (!group) {
-    throw new Error("Category group not found");
+    throw new UserError("categoryGroupNotFound");
   }
   const { user } = await requireBudgetAccess(group.budgetId);
   return { user, budgetId: group.budgetId, systemKind: group.systemKind };
@@ -131,7 +132,7 @@ export async function requireCategoryAccess(categoryId: string) {
     select: { systemKind: true, paymentForAccountId: true, categoryGroup: { select: { budgetId: true } } },
   });
   if (!category) {
-    throw new Error("Category not found");
+    throw new UserError("categoryNotFound");
   }
   const { user } = await requireBudgetAccess(category.categoryGroup.budgetId);
   return {

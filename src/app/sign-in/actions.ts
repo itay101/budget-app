@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeRedirectPath } from "@/lib/safeRedirect";
+import type { InlineActionError } from "@/lib/userErrorInfo";
 
 /**
  * Sends a magic-link sign-in email. There's no signup form anywhere in
@@ -15,14 +16,14 @@ import { safeRedirectPath } from "@/lib/safeRedirect";
  */
 export async function sendSignInLink(
   formData: FormData,
-): Promise<{ error?: string; sent?: boolean }> {
+): Promise<{ error?: InlineActionError; sent?: boolean }> {
   const email = String(formData.get("email") ?? "")
     .trim()
     .toLowerCase();
   const next = String(formData.get("next") ?? "");
 
   if (!email) {
-    return { error: "Email is required" };
+    return { error: { key: "emailRequired" } };
   }
 
   const supabase = await createClient();
@@ -63,7 +64,7 @@ export async function sendSignInLink(
  */
 export async function signInWithGoogle(
   formData: FormData,
-): Promise<{ error?: string }> {
+): Promise<{ error?: InlineActionError }> {
   const next = String(formData.get("next") ?? "");
 
   const supabase = await createClient();
@@ -81,7 +82,7 @@ export async function signInWithGoogle(
   });
 
   if (error || !data.url) {
-    return { error: error?.message ?? "Could not start Google sign-in" };
+    return { error: error?.message ?? { key: "googleSignInFailed" } };
   }
 
   redirect(data.url);
