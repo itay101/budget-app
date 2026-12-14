@@ -90,6 +90,7 @@ export async function unmatchTransaction(formData: FormData) {
       importedDate: true,
       importedPayeeName: true,
       importedMemo: true,
+      importedAmount: true,
     },
   });
   if (!row.matchedAt || !row.importedDate) {
@@ -105,6 +106,7 @@ export async function unmatchTransaction(formData: FormData) {
     importedDate: row.importedDate,
     importedPayeeName: row.importedPayeeName,
     importedMemo: row.importedMemo,
+    importedAmount: row.importedAmount,
     matchedAt: row.matchedAt,
   };
   const restored = {
@@ -113,11 +115,23 @@ export async function unmatchTransaction(formData: FormData) {
     importedDate: null,
     importedPayeeName: null,
     importedMemo: null,
+    importedAmount: null,
     matchedAt: null,
   };
+  // The file's amount; rows matched before importedAmount existed fall back
+  // to the row's own.
+  const amount = row.importedAmount ?? row.amount;
 
   await prisma.$transaction(async (tx) => {
-    await tx.transaction.update({ where: { id: transactionId }, data: restored });
+    // Re-checked in the write, so a second Unmatch of the same row (two
+    // tabs, a retry) can't recreate the imported row twice.
+    const { count } = await tx.transaction.updateMany({
+      where: { id: transactionId, matchedAt: { not: null }, cleared: { not: "RECONCILED" } },
+      data: restored,
+    });
+    if (count !== 1) {
+      throw new Error("Transaction is not an Import Match");
+    }
     const payeeName = row.importedPayeeName?.trim() ?? "";
     const data = {
       accountId: row.accountId,
@@ -125,13 +139,14 @@ export async function unmatchTransaction(formData: FormData) {
         ? await findOrCreatePayee(tx, budgetId, payeeName, user.id)
         : null,
       date: row.importedDate!,
-      amount: row.amount,
+      amount,
       memo: row.importedMemo,
       cleared: "CLEARED" as const,
       approved: false,
       importedDate: row.importedDate,
       importedPayeeName: row.importedPayeeName,
       importedMemo: row.importedMemo,
+      importedAmount: amount,
     };
     const created = await tx.transaction.create({ data });
     await recordAuditEntries(tx, [
@@ -152,7 +167,7 @@ export async function unmatchTransaction(formData: FormData) {
         changes: diffFields({}, data),
       },
     ]);
-    await applyBalanceDelta(tx, row.accountId, row.amount);
+    await applyBalanceDelta(tx, row.accountId, amount);
   });
 
   revalidateReviewPaths([row.accountId], { budget: true });
