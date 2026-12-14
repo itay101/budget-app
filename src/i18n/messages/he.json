@@ -805,7 +805,8 @@
     "invitePendingForBudget": "ל־{email} כבר יש הזמנה ממתינה לתקציב הזה.",
     "inviteSendFailed": "שליחת ההזמנה נכשלה.",
     "budgetHasCollaborators": "קודם צריך להעביר את הבעלות על ״{name}״ או למחוק אותו, כי עדיין יש בו שותפים.",
-    "googleSignInFailed": "לא הצלחנו להתחיל התחברות עם Google"
+    "googleSignInFailed": "לא הצלחנו להתחיל התחברות עם Google",
+    "unmatchReconciled": "צריך לבטל את ההתאמה של העסקה לפני ביטול השיוך"
   },
   "reflect": {
     "tabs": {
@@ -982,5 +983,16 @@
       "importing": "מייבא…",
       "importCount": "{count, plural, one {ייבוא עסקה אחת} other {ייבוא # עסקאות}}"
     }
+  },
+  "importReview": {
+    "imported": "יובאה",
+    "matched": "שויכה לייבוא של {payee} מתאריך {date}",
+    "matchedNoPayee": "שויכה לייבוא מתאריך {date}",
+    "approve": "אישור",
+    "approveTransaction": "אישור העסקה",
+    "unmatch": "ביטול השיוך",
+    "unmatchTransaction": "פיצול חזרה לשתי עסקאות",
+    "waiting": "{count, plural, one {עסקה מיובאת אחת ממתינה לבדיקה} other {# עסקאות מיובאות ממתינות לבדיקה}}",
+    "approveAll": "אישור הכול ({count})"
   }
 }
