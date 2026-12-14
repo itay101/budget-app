@@ -92,6 +92,20 @@ register and moves the Account's balance once; Activity and Available are
 counted line by line. Introduced in #244. Rules: [ADR 0016](docs/adr/0016-split-transactions-are-child-transaction-rows-and-only-the-parent-moves-the-balance.md).
 _Avoid_: Sub-transaction (fine informally; "line" is the term in the UI).
 
+**Import Match**:
+An imported transaction paired with one the user already entered in the same
+Account: same amount, dates at most 10 days apart. The match merges into
+the existing transaction, which keeps its own date, payee, category and memo
+and becomes Cleared, instead of adding a copy. **Unmatch** splits it back
+into two transactions. Introduced in #272. Rules: [ADR 0019](docs/adr/0019-imported-transactions-match-existing-rows-and-wait-unapproved.md).
+_Avoid_: Duplicate (an exact re-import that's skipped, not a match).
+
+**Unapproved**:
+An imported transaction, matched or new, that the user hasn't reviewed yet.
+The register marks it until it's approved. It counts in balances, Available
+and Ready to Assign like any other transaction. Introduced in #272.
+_Avoid_: Pending (a bank term for a different state).
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,
