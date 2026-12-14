@@ -4,6 +4,7 @@ import { getCurrentBudget } from "@/lib/budget";
 import { formatMilliunits } from "@/lib/money";
 import { getTransactionEditOptions } from "@/lib/transactionOptions";
 import { AccountFlagsProvider } from "../AccountFlagsProvider";
+import { AccountImportReviewProvider } from "../AccountImportReviewProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
 import { loadTransactionsView } from "@/lib/transactionsView";
 import { TransactionsTable } from "@/components/TransactionsTable";
@@ -98,22 +99,24 @@ export default async function AllAccountsPage({
       />
 
       <AccountFlagsProvider flagNames={flagNames}>
-        <TransactionsTable
-          transactions={transactions}
-          totalCount={totalCount}
-          categoryGroups={categoryGroups}
-          payeeNames={payeeNames}
-          payeeLastCategory={payeeLastCategory}
-          transferAccounts={transferAccounts}
-          updateTransaction={updateTransaction}
-            saveSplitTransaction={saveSplitTransaction}
-          deleteTransaction={deleteTransaction}
-          deleteTransactions={deleteTransactions}
-          reconcileTransaction={reconcileTransaction}
-          unreconcileTransaction={unreconcileTransaction}
-          currency={budget.currency}
-          showAccount
-        />
+        <AccountImportReviewProvider>
+          <TransactionsTable
+            transactions={transactions}
+            totalCount={totalCount}
+            categoryGroups={categoryGroups}
+            payeeNames={payeeNames}
+            payeeLastCategory={payeeLastCategory}
+            transferAccounts={transferAccounts}
+            updateTransaction={updateTransaction}
+              saveSplitTransaction={saveSplitTransaction}
+            deleteTransaction={deleteTransaction}
+            deleteTransactions={deleteTransactions}
+            reconcileTransaction={reconcileTransaction}
+            unreconcileTransaction={unreconcileTransaction}
+            currency={budget.currency}
+            showAccount
+          />
+        </AccountImportReviewProvider>
       </AccountFlagsProvider>
     </div>
   );

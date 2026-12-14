@@ -128,6 +128,10 @@ function toTransactionInput(t: {
   parentTransactionId?: string | null;
   parentTransaction?: { payee: { name: string } | null; flag: TransactionInput["flag"] } | null;
   splitLines?: SplitLineRow[];
+  approved: boolean;
+  matchedAt: Date | null;
+  importedDate: Date | null;
+  importedPayeeName: string | null;
 }): TransactionInput {
   const transferOther =
     t.transferTransaction?.account.name ?? null;
@@ -148,6 +152,12 @@ function toTransactionInput(t: {
     account: t.account,
     // #245: each row carries its own flag (a Transfer's twin has its own).
     flag: t.parentTransaction ? t.parentTransaction.flag : t.flag,
+    // #272 / ADR 0019: the approve queue. A split line is reviewed with
+    // its parent, so a line listed on its own always reads approved.
+    approved: t.parentTransactionId ? true : t.approved,
+    matched: t.matchedAt !== null,
+    importedDate: t.importedDate,
+    importedPayeeName: t.importedPayeeName,
     ...splitFields(t),
   };
 }

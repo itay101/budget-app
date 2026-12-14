@@ -36,6 +36,7 @@ import { usePopover } from "@/components/usePopover";
 import { useTransactionFilters } from "@/components/useTransactionFilters";
 import { useReconciliation } from "@/components/ReconciliationContext";
 import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
+import { ApproveAllBar, ImportReviewStrip } from "@/components/ImportReview";
 import { useServerAction } from "@/components/useServerAction";
 import { PayeeSuggestions } from "@/components/PayeeSuggestions";
 import type { AccountType } from "@/lib/accountTypes";
@@ -80,6 +81,10 @@ type TransactionRowData = {
   splitLines: SplitLineInput[];
   splitParentId: string | null;
   splitCounterpartAccountName: string | null;
+  approved: boolean;
+  matched: boolean;
+  importedDate: string | null; // ISO string
+  importedPayeeName: string | null;
 };
 
 // The shape TransactionsTable takes each transaction in, close to what a
@@ -107,6 +112,11 @@ export type TransactionInput = {
   // Set on a split Transfer line's counterpart: the split's account, which
   // is where it's edited.
   splitCounterpartAccountName?: string | null;
+  // #272 / ADR 0019: the approve queue. Absent means approved.
+  approved?: boolean;
+  matched?: boolean;
+  importedDate?: Date | null;
+  importedPayeeName?: string | null;
 };
 
 export type SplitLineInput = {
@@ -135,6 +145,10 @@ function toRowData(t: TransactionInput): TransactionRowData {
     splitLines: t.splitLines ?? [],
     splitParentId: t.splitParentId ?? null,
     splitCounterpartAccountName: t.splitCounterpartAccountName ?? null,
+    approved: t.approved ?? true,
+    matched: t.matched ?? false,
+    importedDate: t.importedDate?.toISOString() ?? null,
+    importedPayeeName: t.importedPayeeName ?? null,
   };
 }
 
@@ -314,6 +328,11 @@ export function TransactionsTable({
   // only changes when `transactions` itself does, same as the prop it
   // replaces - the pruning effect below depends on that.
   const rows = useMemo(() => transactions.map(toRowData), [transactions]);
+  // #272: the Unapproved rows on this page, for "Approve all".
+  const unapprovedIds = useMemo(
+    () => rows.filter((r) => !r.approved).map((r) => r.id),
+    [rows],
+  );
 
   // Whether the blank "Add Transaction" row is currently open above the
   // list (#34). Only meaningful when createTransaction/accountId were
@@ -504,6 +523,8 @@ export function TransactionsTable({
           />
         </div>
       </div>
+
+      <ApproveAllBar transactionIds={unapprovedIds} />
 
       {/* Bulk action bar (#41) - appears once any row's checkbox is
           checked, either from a row itself (mobile summary or desktop
@@ -1127,6 +1148,7 @@ function TransactionRow({
         (isDirty ? "bg-brand-700/5" : "")
       }
     >
+      <ImportReviewStrip row={transaction} />
       {error && (
         <p className="bg-danger/10 px-200 py-1 text-small text-danger">
           {error}

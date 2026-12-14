@@ -7,6 +7,7 @@ import { lookupAccountForPage } from "@/lib/accountLookup";
 import { formatMilliunits } from "@/lib/money";
 import { getTransactionEditOptions } from "@/lib/transactionOptions";
 import { AccountFlagsProvider } from "../AccountFlagsProvider";
+import { AccountImportReviewProvider } from "../AccountImportReviewProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
 import { loadTransactionsView } from "@/lib/transactionsView";
 import { TransactionsTable } from "@/components/TransactionsTable";
@@ -147,31 +148,33 @@ export default async function AccountPage({
         />
 
         <AccountFlagsProvider flagNames={flagNames}>
-          <TransactionsTable
-            transactions={transactions}
-            totalCount={totalCount}
-            categoryGroups={categoryGroups}
-            payeeNames={payeeNames}
-            payeeLastCategory={payeeLastCategory}
-            transferAccounts={transferAccounts}
-            accountOnBudget={account.onBudget}
-            createTransaction={createTransaction}
-            createScheduledTransaction={createScheduledTransaction}
-            updateTransaction={updateTransaction}
-            saveSplitTransaction={saveSplitTransaction}
-            deleteTransaction={deleteTransaction}
-            deleteTransactions={deleteTransactions}
-            reconcileTransaction={reconcileTransaction}
-            unreconcileTransaction={unreconcileTransaction}
-            listTransferLinkCandidates={listTransferLinkCandidates}
-            checkImportDuplicates={checkImportDuplicates}
-            importTransactions={importTransactions}
-            currency={budget.currency}
-            accountBalance={account.balance}
-            accountId={account.id}
-            accountType={account.type}
-            columnDetection={isColumnDetectionEnabled(process.env)}
-          />
+          <AccountImportReviewProvider>
+            <TransactionsTable
+              transactions={transactions}
+              totalCount={totalCount}
+              categoryGroups={categoryGroups}
+              payeeNames={payeeNames}
+              payeeLastCategory={payeeLastCategory}
+              transferAccounts={transferAccounts}
+              accountOnBudget={account.onBudget}
+              createTransaction={createTransaction}
+              createScheduledTransaction={createScheduledTransaction}
+              updateTransaction={updateTransaction}
+              saveSplitTransaction={saveSplitTransaction}
+              deleteTransaction={deleteTransaction}
+              deleteTransactions={deleteTransactions}
+              reconcileTransaction={reconcileTransaction}
+              unreconcileTransaction={unreconcileTransaction}
+              listTransferLinkCandidates={listTransferLinkCandidates}
+              checkImportDuplicates={checkImportDuplicates}
+              importTransactions={importTransactions}
+              currency={budget.currency}
+              accountBalance={account.balance}
+              accountId={account.id}
+              accountType={account.type}
+              columnDetection={isColumnDetectionEnabled(process.env)}
+            />
+          </AccountImportReviewProvider>
         </AccountFlagsProvider>
       </div>
     </ReconciliationProvider>
