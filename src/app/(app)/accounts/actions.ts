@@ -348,6 +348,7 @@ export async function checkImportDuplicates(
       payee: { select: { name: true } },
       importedDate: true,
       importedPayeeName: true,
+      importedAmount: true,
     },
   });
 
@@ -358,7 +359,7 @@ export async function checkImportDuplicates(
     existing.flatMap((t) => [
       dupeKey(t.date, t.amount, t.payee?.name ?? ""),
       ...(t.importedDate
-        ? [dupeKey(t.importedDate, t.amount, t.importedPayeeName ?? "")]
+        ? [dupeKey(t.importedDate, t.importedAmount ?? t.amount, t.importedPayeeName ?? "")]
         : []),
     ]),
   );

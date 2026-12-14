@@ -60,9 +60,10 @@ function payeeLookup(
 }
 
 /** The file's values every imported row keeps (ADR 0019). */
-function importedFields(row: ImportRow) {
+function importedFields(row: ImportRow, amount: number) {
   return {
     importedDate: new Date(row.date),
+    importedAmount: amount,
     importedPayeeName: row.payeeName.trim() || null,
     importedMemo: row.memo.trim() || null,
   };
@@ -101,7 +102,7 @@ export async function writeImportRows(
 
   for (const [index, row] of rows.entries()) {
     const amount = numberToMilliunits(row.amount);
-    const imported = importedFields(row);
+    const imported = importedFields(row, amount);
     const matched = matches[index] ? byId.get(matches[index]) : undefined;
 
     if (matched) {
@@ -126,6 +127,7 @@ export async function writeImportRows(
               importedDate: null,
               importedPayeeName: null,
               importedMemo: null,
+              importedAmount: null,
               matchedAt: null,
             },
             after,
