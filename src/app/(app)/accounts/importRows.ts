@@ -17,7 +17,7 @@ export type ImportRow = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a match candidate (ADR 0019) needs to be, besides its date range. */
-export function matchCandidateWhere(accountId: string): Prisma.TransactionWhereInput {
+function matchCandidateWhere(accountId: string): Prisma.TransactionWhereInput {
   return {
     accountId,
     // A split's lines aren't rows of the statement; its parent is (ADR 0016).
