@@ -54,6 +54,7 @@ describe("checkImportDuplicates after an Import Match (#272 / ADR 0019)", () => 
         payee: { name: "Coffee" },
         importedDate: new Date("2026-12-10T00:00:00Z"),
         importedPayeeName: "COFFEE SHOP 12",
+        importedAmount: -4_500,
       },
     ] as never);
 
@@ -66,5 +67,24 @@ describe("checkImportDuplicates after an Import Match (#272 / ADR 0019)", () => 
     );
 
     expect(result).toEqual([true, true, false]);
+  });
+
+  it("still flags the re-import after the matched row's amount was edited", async () => {
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([
+      {
+        date: new Date("2026-12-08T00:00:00Z"),
+        amount: -6_000,
+        payee: { name: "Coffee" },
+        importedDate: new Date("2026-12-10T00:00:00Z"),
+        importedPayeeName: "COFFEE SHOP 12",
+        importedAmount: -4_500,
+      },
+    ] as never);
+
+    const result = await checkImportDuplicates(
+      form([{ date: "2026-12-10", payeeName: "COFFEE SHOP 12", memo: "", amount: -4.5 }]),
+    );
+
+    expect(result).toEqual([true]);
   });
 });

@@ -69,6 +69,7 @@ describe("writeImportRows (#272 / ADR 0019)", () => {
         importedDate: new Date("2026-12-10"),
         importedPayeeName: "COFFEE SHOP 12",
         importedMemo: "card 1234",
+        importedAmount: -4_500,
         matchedAt: expect.any(Date),
       }),
     });
@@ -100,6 +101,7 @@ describe("writeImportRows (#272 / ADR 0019)", () => {
         importedDate: new Date("2026-12-11"),
         importedPayeeName: "ACME PAYROLL",
         importedMemo: null,
+        importedAmount: 1_000_000,
       },
     });
     expect(applyBalanceDelta).toHaveBeenCalledWith(tx, "checking", 1_000_000);

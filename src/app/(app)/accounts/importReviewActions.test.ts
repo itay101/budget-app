@@ -24,7 +24,6 @@ jest.mock("@/lib/prisma", () => ({
     transaction: {
       findMany: jest.fn(),
       findUniqueOrThrow: jest.fn(),
-      update: jest.fn(),
       updateMany: jest.fn(),
       create: jest.fn(({ data }) => Promise.resolve({ id: "recreated", ...data })),
     },
@@ -84,21 +83,27 @@ describe("unmatchTransaction (#272 / ADR 0019)", () => {
     importedDate: new Date("2026-12-10T00:00:00Z"),
     importedPayeeName: "COFFEE SHOP 12",
     importedMemo: "card 1234",
+    importedAmount: -4_500,
   };
+
+  beforeEach(() => {
+    jest.mocked(prisma.transaction.updateMany).mockResolvedValue({ count: 1 });
+  });
 
   it("restores the entered row and recreates the imported one, moving the balance once", async () => {
     jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue(match as never);
 
     await unmatchTransaction(form({ transactionId: "entered" }));
 
-    expect(prisma.transaction.update).toHaveBeenCalledWith({
-      where: { id: "entered" },
+    expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+      where: { id: "entered", matchedAt: { not: null }, cleared: { not: "RECONCILED" } },
       data: {
         cleared: "UNCLEARED",
         approved: true,
         importedDate: null,
         importedPayeeName: null,
         importedMemo: null,
+        importedAmount: null,
         matchedAt: null,
       },
     });
@@ -116,6 +121,26 @@ describe("unmatchTransaction (#272 / ADR 0019)", () => {
       }),
     });
     expect(applyBalanceDelta).toHaveBeenCalledWith(prisma, "checking", -4_500);
+  });
+
+  it("recreates the file's amount even after the matched row's amount was edited", async () => {
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue({ ...match, amount: -6_000 } as never);
+
+    await unmatchTransaction(form({ transactionId: "entered" }));
+
+    expect(prisma.transaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ amount: -4_500, importedAmount: -4_500 }),
+    });
+    expect(applyBalanceDelta).toHaveBeenCalledWith(prisma, "checking", -4_500);
+  });
+
+  it("changes nothing when the row was unmatched in the meantime", async () => {
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue(match as never);
+    jest.mocked(prisma.transaction.updateMany).mockResolvedValue({ count: 0 });
+
+    await expect(unmatchTransaction(form({ transactionId: "entered" }))).rejects.toThrow("not an Import Match");
+    expect(prisma.transaction.create).not.toHaveBeenCalled();
+    expect(applyBalanceDelta).not.toHaveBeenCalled();
   });
 
   it("refuses a reconciled match", async () => {
