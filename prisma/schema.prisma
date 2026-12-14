@@ -374,6 +374,9 @@ model Transaction {
   importedDate      DateTime?
   importedPayeeName String?
   importedMemo      String?
+  // The file's amount, in milliunits, so Unmatch and the duplicate check
+  // still see it after the matched row's own amount is edited.
+  importedAmount    Int?
   // Set when the import merged into a transaction entered by hand.
   matchedAt         DateTime?
   // #245: an optional follow-up marker (reimbursement, dispute…). Purely

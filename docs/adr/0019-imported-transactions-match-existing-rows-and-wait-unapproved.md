@@ -33,16 +33,19 @@ bank sync (Phase G) can reuse it whatever the rows' source.
 ### What an import stores
 
 Every imported row, new or matched, keeps the file's values in nullable
-columns: `importedDate`, `importedPayeeName`, `importedMemo`. A matched row
+columns: `importedDate`, `importedPayeeName`, `importedMemo`,
+`importedAmount`. A matched row
 also gets `matchedAt`. `importedDate IS NOT NULL` is what "imported" means.
 
 - **Re-importing a file adds nothing.** The duplicate check compares a row
-  with both an existing transaction's own date and payee and its stored
-  imported date and payee, so a matched row is still found after its import.
+  with both an existing transaction's own date, amount and payee and its
+  stored imported date, amount and payee, so a matched row is still found after its import.
 - **Unmatch** splits a match back into two rows: the existing row goes back
   to how it was (Uncleared, approved, no import columns) and a new row is
   created from the stored imported values, Cleared and Unapproved. That's
-  the only balance change: the new row's amount.
+  the only balance change: the new row's amount. Unmatch re-checks that the
+  row is still an unreconciled match in the same write, so a second Unmatch
+  of the same row (two tabs, a retry) changes nothing.
 
 ### Approval
 
@@ -60,5 +63,5 @@ as `TRANSACTION` updates.
   count as never imported, so they're match candidates for the next import.
 - `loadTransactionsView`'s `toTransactionInput` lists fields explicitly, so
   the new ones are added there.
-- Editing a matched row's payee or date afterwards doesn't touch the stored
-  imported values; Unmatch still recreates the row as the file had it.
+- Editing a matched row's payee, date or amount afterwards doesn't touch the
+  stored imported values; Unmatch still recreates the row as the file had it.
