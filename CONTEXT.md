@@ -106,6 +106,22 @@ The register marks it until it's approved. It counts in balances, Available
 and Ready to Assign like any other transaction. Introduced in #272.
 _Avoid_: Pending (a bank term for a different state).
 
+**Combine (payees)**:
+Merging two or more Payees into the one the user keeps. Every transaction,
+split line and Scheduled Transaction of the others moves to the kept payee,
+and the others are deleted. Amounts don't change. Renaming a payee onto
+another payee's name offers Combine instead. Introduced in #274. Rules:
+[ADR 0020](docs/adr/0020-payees-can-be-renamed-combined-hidden-and-deleted.md).
+_Avoid_: merge (that's the word for categories on Delete Category).
+
+**Hidden Payee**:
+A Payee left out of the payee suggestions. Its transactions still show its
+name. Typing its exact name on a transaction un-hides it. The built-in
+payees (Starting Balance, Reconciliation Balance Adjustment) can't be
+hidden. Introduced in #274. Rules:
+[ADR 0020](docs/adr/0020-payees-can-be-renamed-combined-hidden-and-deleted.md).
+_Avoid_: archived, deleted payee (a deleted payee is gone; only unused ones can be deleted).
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,
