@@ -123,6 +123,22 @@ export async function requirePayeeAccess(payeeId: string) {
   return { user, budgetId: payee.budgetId, name: payee.name, hidden: payee.hidden };
 }
 
+/** Authorizes access to a Payee Rename Rule (#276, ADR 0021) by id, via
+ * its Budget. Returns the rule as stored, and its payee's name so an
+ * action can refuse a built-in payee. */
+export async function requirePayeeRenameRuleAccess(ruleId: string) {
+  const rule = await prisma.payeeRenameRule.findUnique({
+    where: { id: ruleId },
+    select: { budgetId: true, payeeId: true, kind: true, text: true, payee: { select: { name: true } } },
+  });
+  if (!rule) {
+    throw new UserError("renameRuleNotFound");
+  }
+  const { user } = await requireBudgetAccess(rule.budgetId);
+  const { payee, ...stored } = rule;
+  return { user, ...stored, payeeName: payee.name };
+}
+
 /** Authorizes access to a CategoryGroup by id, via its Budget. Also
  * returns its `systemKind`, so an action can refuse to edit the system
  * Inflow group (assertNotSystem, src/lib/systemCategories.ts). */
