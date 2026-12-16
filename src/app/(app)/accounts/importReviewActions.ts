@@ -10,7 +10,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { accessibleBudgetWhere, requireTransactionAccess } from "@/lib/authorization";
 import { diffFields, recordAuditEntries } from "@/lib/audit";
 import { UserError } from "@/lib/userError";
-import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
+import { applyBalanceDelta } from "./ledger";
+import { importedPayeeResolver } from "./importedPayee";
 
 function revalidateReviewPaths(accountIds: string[], { budget = false } = {}): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
@@ -135,9 +136,8 @@ export async function unmatchTransaction(formData: FormData) {
     const payeeName = row.importedPayeeName?.trim() ?? "";
     const data = {
       accountId: row.accountId,
-      payeeId: payeeName
-        ? await findOrCreatePayee(tx, budgetId, payeeName, user.id, { unhide: false })
-        : null,
+      // The same payee the import would have given it (ADR 0021).
+      payeeId: await importedPayeeResolver(tx, budgetId, user.id)(payeeName),
       date: row.importedDate!,
       amount,
       memo: row.importedMemo,
