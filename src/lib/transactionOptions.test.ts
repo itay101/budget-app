@@ -33,8 +33,9 @@ describe("getTransactionEditOptions", () => {
     expect(mockCategoryGroupFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { budgetId: "budget-1" } }),
     );
+    // ADR 0020: Hidden Payees stay out of the suggestions.
     expect(mockPayeeFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { budgetId: "budget-1" } }),
+      expect.objectContaining({ where: { budgetId: "budget-1", hidden: false } }),
     );
     expect(mockAccountFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
