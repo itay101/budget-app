@@ -75,7 +75,7 @@ function select(element: HTMLSelectElement, value: string) {
 
 function rulesPanel(): HTMLElement {
   const panel = [...container.querySelectorAll("section")].find((s) =>
-    s.getAttribute("aria-label")?.startsWith("Rename rules for"),
+    s.getAttribute("aria-label")?.startsWith("Import rules for"),
   );
   if (!panel) throw new Error("No rules panel");
   return panel;
@@ -215,27 +215,27 @@ describe("PayeesManager", () => {
   });
 
   it("counts a payee's rename rules in its usage", () => {
-    expect(rowOf("Amazon").textContent).toContain("1 rename rule");
-    expect(rowOf("Pizza Corner").textContent).toContain("2 rename rules");
+    expect(rowOf("Amazon").textContent).toContain("1 import rule");
+    expect(rowOf("Pizza Corner").textContent).toContain("2 import rules");
   });
 
   it("opens a payee's rename rules and lists them", async () => {
-    const toggle = buttonIn(rowOf("Amazon"), "Rename rules");
+    const toggle = buttonIn(rowOf("Amazon"), "Import rules");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     await click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(rulesPanel().getAttribute("aria-label")).toBe("Rename rules for Amazon");
+    expect(rulesPanel().getAttribute("aria-label")).toBe("Import rules for Amazon");
     expect(rulesPanel().querySelector("ul")?.textContent).toContain("Starts with “AMZN”");
     await click(buttonIn(rulesPanel(), "Done"));
     expect(() => rulesPanel()).toThrow();
   });
 
   it("offers no rename rules on a built-in payee", () => {
-    expect(() => buttonIn(rowOf("Starting Balance"), "Rename rules")).toThrow();
+    expect(() => buttonIn(rowOf("Starting Balance"), "Import rules")).toThrow();
   });
 
   it("adds a rule, clearing the text once it's saved", async () => {
-    await click(buttonIn(rowOf("AMZN Mktp"), "Rename rules"));
+    await click(buttonIn(rowOf("AMZN Mktp"), "Import rules"));
     expect(rulesPanel().textContent).toContain("No rules yet.");
     select(rulesPanel().querySelector<HTMLSelectElement>("select[aria-label='Imported name']")!, "ENDS_WITH");
     const text = rulesPanel().querySelector<HTMLInputElement>("input[aria-label='Text to match']")!;
@@ -247,7 +247,7 @@ describe("PayeesManager", () => {
 
   it("keeps the text and shows the error when adding is refused", async () => {
     actions.addPayeeRenameRule.mockRejectedValue(new Error("Amazon already has a rule like this one"));
-    await click(buttonIn(rowOf("AMZN Mktp"), "Rename rules"));
+    await click(buttonIn(rowOf("AMZN Mktp"), "Import rules"));
     const text = rulesPanel().querySelector<HTMLInputElement>("input[aria-label='Text to match']")!;
     type(text, "amzn");
     await click(buttonIn(rulesPanel(), "Add rule"));
@@ -256,7 +256,7 @@ describe("PayeesManager", () => {
   });
 
   it("edits a rule in place", async () => {
-    await click(buttonIn(rowOf("Amazon"), "Rename rules"));
+    await click(buttonIn(rowOf("Amazon"), "Import rules"));
     await click(buttonIn(rulesPanel(), "Edit rule"));
     const list = rulesPanel().querySelector("ul")!;
     select(list.querySelector<HTMLSelectElement>("select")!, "IS");
@@ -266,7 +266,7 @@ describe("PayeesManager", () => {
   });
 
   it("removes a rule", async () => {
-    await click(buttonIn(rowOf("Amazon"), "Rename rules"));
+    await click(buttonIn(rowOf("Amazon"), "Import rules"));
     await click(buttonIn(rulesPanel(), "Remove rule"));
     expect(formData(actions.deletePayeeRenameRule)).toEqual({ ruleId: "r1" });
   });

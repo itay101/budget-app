@@ -53,7 +53,7 @@ function row(page: Page, name: string) {
 }
 
 function panel(page: Page, name: string) {
-  return page.getByRole("region", { name: `Rename rules for ${name}` });
+  return page.getByRole("region", { name: `Import rules for ${name}` });
 }
 
 function rulesOf(payeeId: string) {
@@ -67,18 +67,18 @@ test("add, edit, refuse a copy, remove, and delete a payee with its rules", asyn
   await page.getByRole("searchbox", { name: "Search payees" }).fill(PREFIX);
 
   // Add a rule to the grocer.
-  await row(page, GROCER).getByRole("button", { name: "Rename rules" }).click();
+  await row(page, GROCER).getByRole("button", { name: "Import rules" }).click();
   const grocer = panel(page, GROCER);
   await expect(grocer).toContainText("No rules yet.");
   await grocer.getByLabel("Text to match").fill("GRCR");
   await grocer.getByRole("button", { name: "Add rule" }).click();
   await expect.poll(() => rulesOf(grocerId)).toEqual([{ kind: "CONTAINS", text: "GRCR" }]);
-  await expect(grocer.getByRole("list", { name: "Rename rules" })).toContainText("Contains “GRCR”");
-  await expect(row(page, GROCER)).toContainText("1 rename rule");
+  await expect(grocer.getByRole("list", { name: "Import rules" })).toContainText("Contains “GRCR”");
+  await expect(row(page, GROCER)).toContainText("1 import rule");
 
   // Edit it in place.
   await grocer.getByRole("button", { name: "Edit rule" }).click();
-  const list = grocer.getByRole("list", { name: "Rename rules" });
+  const list = grocer.getByRole("list", { name: "Import rules" });
   await list.getByLabel("Imported name").selectOption("STARTS_WITH");
   await list.getByLabel("Text to match").fill("GRCR 1");
   await list.getByRole("button", { name: "Save" }).click();
@@ -86,7 +86,7 @@ test("add, edit, refuse a copy, remove, and delete a payee with its rules", asyn
   await grocer.getByRole("button", { name: "Done" }).click();
 
   // The same rule on another payee is refused, naming the payee that has it.
-  await row(page, PIZZA).getByRole("button", { name: "Rename rules" }).click();
+  await row(page, PIZZA).getByRole("button", { name: "Import rules" }).click();
   const pizza = panel(page, PIZZA);
   await pizza.getByLabel("Imported name").selectOption("STARTS_WITH");
   await pizza.getByLabel("Text to match").fill("grcr  1");
@@ -102,7 +102,7 @@ test("add, edit, refuse a copy, remove, and delete a payee with its rules", asyn
   await pizza.getByRole("button", { name: "Done" }).click();
 
   // Remove the grocer's rule.
-  await row(page, GROCER).getByRole("button", { name: "Rename rules" }).click();
+  await row(page, GROCER).getByRole("button", { name: "Import rules" }).click();
   await panel(page, GROCER).getByRole("button", { name: "Remove rule" }).click();
   await expect.poll(() => rulesOf(grocerId)).toEqual([]);
   await expect(panel(page, GROCER)).toContainText("No rules yet.");

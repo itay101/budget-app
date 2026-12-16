@@ -149,6 +149,14 @@ describe("updatePayeeRenameRule (#276 / ADR 0021)", () => {
     expect(prisma.payeeRenameRule.update).toHaveBeenCalled();
   });
 
+  it("refuses to change a rule on a built-in payee", async () => {
+    ruleAccess("CONTAINS", "opening", STARTING_BALANCE_PAYEE);
+    await expect(updatePayeeRenameRule(form({ ruleId: "r1", kind: "IS", text: "opening" }))).rejects.toThrow(
+      "built-in payee",
+    );
+    expect(prisma.payeeRenameRule.update).not.toHaveBeenCalled();
+  });
+
   it("refuses to become a copy of another rule", async () => {
     ruleAccess("CONTAINS", "amzn");
     jest.mocked(prisma.payeeRenameRule.findMany).mockResolvedValue([
