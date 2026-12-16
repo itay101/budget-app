@@ -50,6 +50,7 @@ model Budget {
   accounts       Account[]
   categoryGroups CategoryGroup[]
   payees         Payee[]
+  payeeRenameRules PayeeRenameRule[]
   memberships    BudgetMembership[]
   invites        Invite[]
   auditEntries   AuditEntry[]
@@ -255,8 +256,35 @@ model Payee {
   hidden       Boolean       @default(false)
   transactions Transaction[]
   scheduledTransactions ScheduledTransaction[]
+  renameRules  PayeeRenameRule[]
 
   @@index([budgetId])
+}
+
+// #276 / ADR 0021: how a Payee Rename Rule compares an imported payee name
+// with its text (trimmed, spaces collapsed, any case).
+enum PayeeRenameRuleKind {
+  IS
+  CONTAINS
+  STARTS_WITH
+  ENDS_WITH
+}
+
+// #276 / ADR 0021: a File Import gives the rows it creates the payee of the
+// rule their bank text matches. `budgetId` is the payee's, kept here so an
+// import reads the Budget's rules in one query.
+model PayeeRenameRule {
+  id        String              @id @default(cuid())
+  budgetId  String
+  budget    Budget              @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  payeeId   String
+  payee     Payee               @relation(fields: [payeeId], references: [id], onDelete: Cascade)
+  kind      PayeeRenameRuleKind
+  text      String
+  createdAt DateTime            @default(now())
+
+  @@index([budgetId])
+  @@index([payeeId])
 }
 
 // #245: the six fixed flag colors, YNAB's set. A Budget can name a color
@@ -530,6 +558,7 @@ enum AuditEntityType {
   CATEGORY_TARGET_SNOOZE
   SCHEDULED_TRANSACTION
   EXPECTED_INCOME
+  PAYEE_RENAME_RULE
 }
 
 // One polymorphic table per change (ADR 0002), rather than one table per
