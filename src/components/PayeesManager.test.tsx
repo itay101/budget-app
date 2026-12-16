@@ -127,6 +127,14 @@ describe("PayeesManager", () => {
     expect(container.querySelector("[role=alert]")?.textContent).toContain("Amazon already exists");
   });
 
+  it("leaves a built-in name to the server instead of offering to Combine", async () => {
+    await click(buttonIn(rowOf("Shuferal"), "Rename"));
+    type(nameInput(), "starting balance");
+    await click(buttonIn(container, "Save"));
+    expect(formData(actions.renamePayee)).toEqual({ payeeId: "p3", name: "starting balance" });
+    expect(container.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("combines the selected payees into the most-used one by default", async () => {
     await click(rowOf("AMZN Mktp").querySelector<HTMLInputElement>("input[type=checkbox]")!);
     expect(container.textContent).toContain("Select one more payee");

@@ -107,7 +107,9 @@ describe("unmatchTransaction (#272 / ADR 0019)", () => {
         matchedAt: null,
       },
     });
-    expect(findOrCreatePayee).toHaveBeenCalledWith(prisma, "b1", "COFFEE SHOP 12", "u1");
+    expect(findOrCreatePayee).toHaveBeenCalledWith(prisma, "b1", "COFFEE SHOP 12", "u1", {
+      unhide: false,
+    });
     expect(prisma.transaction.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         accountId: "checking",

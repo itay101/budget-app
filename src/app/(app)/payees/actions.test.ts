@@ -98,6 +98,15 @@ describe("renamePayee (#274)", () => {
     await expect(renamePayee(form({ payeeId: "p1", name: "Opening" }))).rejects.toThrow("built-in payee");
     expect(prisma.payee.update).not.toHaveBeenCalled();
   });
+
+  it("refuses a name that would read as a transfer", async () => {
+    access("Amazon");
+    await expect(renamePayee(form({ payeeId: "p1", name: "Transfer: Savings" }))).rejects.toThrow(
+      "kept for transfers",
+    );
+    expect(prisma.payee.findMany).not.toHaveBeenCalled();
+    expect(prisma.payee.update).not.toHaveBeenCalled();
+  });
 });
 
 describe("setPayeeHidden (#274)", () => {
