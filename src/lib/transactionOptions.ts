@@ -55,8 +55,9 @@ export async function getTransactionEditOptions(budgetId: string) {
           },
         },
       }),
+      // ADR 0020: Hidden Payees stay out of the suggestions.
       prisma.payee.findMany({
-        where: { budgetId },
+        where: { budgetId, hidden: false },
         orderBy: { name: "asc" },
         select: { name: true },
       }),

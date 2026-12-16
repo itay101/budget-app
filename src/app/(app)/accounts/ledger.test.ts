@@ -9,7 +9,7 @@ import { applyBalanceDelta, applyBalanceDeltas, findOrCreatePayee } from "./ledg
 function mockTx() {
   return {
     account: { update: jest.fn() },
-    payee: { findFirst: jest.fn(), create: jest.fn() },
+    payee: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
   };
 }
@@ -80,6 +80,35 @@ describe("findOrCreatePayee", () => {
       where: { budgetId: "budget-1", name: "Coffee Shop" },
     });
     expect(tx.payee.create).not.toHaveBeenCalled();
+    expect(tx.auditEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("un-hides a Hidden Payee whose exact name is typed again, and logs it (ADR 0020)", async () => {
+    const tx = mockTx();
+    tx.payee.findFirst.mockResolvedValue({ id: "payee-1", hidden: true });
+
+    const id = await findOrCreatePayee(tx as never, "budget-1", "Coffee Shop", "user-1");
+
+    expect(id).toBe("payee-1");
+    expect(tx.payee.update).toHaveBeenCalledWith({ where: { id: "payee-1" }, data: { hidden: false } });
+    expect(tx.auditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entityType: "PAYEE",
+        entityId: "payee-1",
+        action: "updated",
+        changes: { hidden: [true, false] },
+      }),
+    });
+  });
+
+  it("reuses a Hidden Payee without un-hiding it when asked not to (File Import)", async () => {
+    const tx = mockTx();
+    tx.payee.findFirst.mockResolvedValue({ id: "payee-1", hidden: true });
+
+    const id = await findOrCreatePayee(tx as never, "budget-1", "COFFEE 12", "user-1", { unhide: false });
+
+    expect(id).toBe("payee-1");
+    expect(tx.payee.update).not.toHaveBeenCalled();
     expect(tx.auditEntry.create).not.toHaveBeenCalled();
   });
 

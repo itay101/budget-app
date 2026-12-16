@@ -806,7 +806,15 @@
     "inviteSendFailed": "שליחת ההזמנה נכשלה.",
     "budgetHasCollaborators": "קודם צריך להעביר את הבעלות על ״{name}״ או למחוק אותו, כי עדיין יש בו שותפים.",
     "googleSignInFailed": "לא הצלחנו להתחיל התחברות עם Google",
-    "unmatchReconciled": "צריך לבטל את ההתאמה של העסקה לפני ביטול השיוך"
+    "unmatchReconciled": "צריך לבטל את ההתאמה של העסקה לפני ביטול השיוך",
+    "payeeNotFound": "המוטב לא נמצא",
+    "payeeNameRequired": "צריך שם למוטב",
+    "payeeNameReserved": "{name} הוא שם של מוטב מובנה. צריך לבחור שם אחר.",
+    "payeeNameTransfer": "שמות שמתחילים ב־\"{prefix}\" שמורים להעברות. צריך לבחור שם אחר.",
+    "payeeLocked": "{name} הוא מוטב מובנה ואי אפשר לשנות אותו",
+    "payeeCombineLocked": "אי אפשר לאחד מוטבים מובנים",
+    "payeeCombineTooFew": "צריך לבחור לפחות שני מוטבים, כולל זה שיישאר",
+    "payeeInUse": "{name} עדיין בשימוש בעסקאות. אפשר לאחד או להסתיר אותו במקום."
   },
   "reflect": {
     "tabs": {
@@ -994,5 +1002,36 @@
     "unmatchTransaction": "פיצול חזרה לשתי עסקאות",
     "waiting": "{count, plural, one {עסקה מיובאת אחת ממתינה לבדיקה} other {# עסקאות מיובאות ממתינות לבדיקה}}",
     "approveAll": "אישור הכול ({count})"
+  },
+  "payees": {
+    "title": "מוטבים",
+    "subtitle": "שינוי שם, איחוד, הסתרה או מחיקה של המוטבים בעסקאות שלך.",
+    "manageLink": "ניהול מוטבים",
+    "search": "חיפוש מוטבים",
+    "nameLabel": "שם המוטב",
+    "usage": "{count, plural, =0 {לא בשימוש} one {עסקה אחת} other {# עסקאות}}",
+    "scheduledUsage": "{count, plural, one {עסקה מתוזמנת אחת} other {# מתוזמנות}}",
+    "builtIn": "מובנה",
+    "builtInExplainer": "האפליקציה כותבת את המוטב הזה בעצמה, ולכן אי אפשר לשנות את שמו, לאחד, להסתיר או למחוק אותו.",
+    "rename": "שינוי שם",
+    "hide": "הסתרה",
+    "unhide": "ביטול הסתרה",
+    "delete": "מחיקה",
+    "deleteConfirm": "מחיקת {name}",
+    "select": "בחירת {name}",
+    "selectedCount": "{count, plural, one {נבחר מוטב אחד} other {נבחרו # מוטבים}}",
+    "selectMore": "צריך לבחור עוד מוטב אחד כדי לאחד.",
+    "clearSelection": "ניקוי",
+    "combine": "איחוד מוטבים",
+    "combineHeading": "איזה מוטב יישאר?",
+    "combineExplainer": "העסקאות והעסקאות המתוזמנות של שאר המוטבים יעברו למוטב שנשאר, ושאר המוטבים יימחקו. הסכומים לא משתנים.",
+    "combineInto": "איחוד לתוך {name}",
+    "clashHeading": "{name} כבר קיים",
+    "clashExplainer": "לאחד את {from} לתוך {into}? העסקאות שלו יוצגו עם {into}.",
+    "combineThese": "איחוד",
+    "hiddenHeading": "מוסתרים ({count})",
+    "hiddenExplainer": "מוטבים מוסתרים נשארים בעסקאות שלהם אבל לא מוצעים כשמקלידים מוטב. הקלדת השם של מוטב מוסתר בעסקה מחזירה אותו.",
+    "empty": "אין עדיין מוטבים. מוטב נוסף בפעם הראשונה שמקלידים אותו בעסקה.",
+    "noMatches": "אין מוטבים שמתאימים ל״{query}״."
   }
 }

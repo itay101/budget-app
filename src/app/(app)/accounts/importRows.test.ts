@@ -119,6 +119,10 @@ describe("writeImportRows (#272 / ADR 0019)", () => {
     const tx = fakeTx([]);
     await run(tx, [coffee, { ...coffee, date: "2026-12-12" }, salary]);
     expect(findOrCreatePayee).toHaveBeenCalledTimes(2);
+    // ADR 0020: a bank's name reuses a Hidden Payee without un-hiding it.
+    expect(findOrCreatePayee).toHaveBeenCalledWith(tx, expect.any(String), "ACME PAYROLL", expect.any(String), {
+      unhide: false,
+    });
     expect(applyBalanceDelta).toHaveBeenCalledWith(tx, "checking", 1_000_000 - 9_000);
   });
 });

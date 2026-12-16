@@ -806,7 +806,15 @@
     "inviteSendFailed": "Failed to send the invite.",
     "budgetHasCollaborators": "Transfer ownership or delete \"{name}\" first — it still has collaborators.",
     "googleSignInFailed": "Could not start Google sign-in",
-    "unmatchReconciled": "Un-reconcile this transaction before you unmatch it"
+    "unmatchReconciled": "Un-reconcile this transaction before you unmatch it",
+    "payeeNotFound": "Payee not found",
+    "payeeNameRequired": "Payee name is required",
+    "payeeNameReserved": "{name} is a built-in payee name. Choose another name.",
+    "payeeNameTransfer": "Names that start with \"{prefix}\" are kept for transfers. Choose another name.",
+    "payeeLocked": "{name} is a built-in payee and can't be changed",
+    "payeeCombineLocked": "Built-in payees can't be combined",
+    "payeeCombineTooFew": "Choose at least two payees, including the one to keep",
+    "payeeInUse": "{name} is still used by transactions. Combine or hide it instead."
   },
   "reflect": {
     "tabs": {
@@ -994,5 +1002,36 @@
     "unmatchTransaction": "Unmatch into two transactions",
     "waiting": "{count, plural, one {# imported transaction waits for review} other {# imported transactions wait for review}}",
     "approveAll": "Approve all ({count})"
+  },
+  "payees": {
+    "title": "Payees",
+    "subtitle": "Rename, combine, hide or delete the payees on your transactions.",
+    "manageLink": "Manage payees",
+    "search": "Search payees",
+    "nameLabel": "Payee name",
+    "usage": "{count, plural, =0 {Not used} one {# transaction} other {# transactions}}",
+    "scheduledUsage": "{count, plural, one {# scheduled} other {# scheduled}}",
+    "builtIn": "Built in",
+    "builtInExplainer": "The app writes this payee itself, so it can't be renamed, combined, hidden or deleted.",
+    "rename": "Rename",
+    "hide": "Hide",
+    "unhide": "Unhide",
+    "delete": "Delete",
+    "deleteConfirm": "Delete {name}",
+    "select": "Select {name}",
+    "selectedCount": "{count, plural, one {# payee selected} other {# payees selected}}",
+    "selectMore": "Select one more payee to combine them.",
+    "clearSelection": "Clear",
+    "combine": "Combine payees",
+    "combineHeading": "Which payee should stay?",
+    "combineExplainer": "The other payees' transactions and scheduled transactions move to the one that stays, and the others are deleted. No amounts change.",
+    "combineInto": "Combine into {name}",
+    "clashHeading": "{name} already exists",
+    "clashExplainer": "Combine {from} into {into}? Its transactions will show {into}.",
+    "combineThese": "Combine them",
+    "hiddenHeading": "Hidden ({count})",
+    "hiddenExplainer": "Hidden payees keep their transactions but aren't suggested when you type a payee. Typing a hidden payee's name on a transaction shows it again.",
+    "empty": "No payees yet. A payee is added the first time you type one on a transaction.",
+    "noMatches": "No payees match “{query}”."
   }
 }

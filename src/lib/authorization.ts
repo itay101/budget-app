@@ -108,6 +108,21 @@ export async function requireScheduledTransactionAccess(scheduleId: string) {
   return { user, budgetId: schedule.budgetId };
 }
 
+/** Authorizes access to a Payee by id (#274), via its Budget. Also
+ * returns the payee's name and hidden flag, which every Payees action
+ * checks first. */
+export async function requirePayeeAccess(payeeId: string) {
+  const payee = await prisma.payee.findUnique({
+    where: { id: payeeId },
+    select: { budgetId: true, name: true, hidden: true },
+  });
+  if (!payee) {
+    throw new UserError("payeeNotFound");
+  }
+  const { user } = await requireBudgetAccess(payee.budgetId);
+  return { user, budgetId: payee.budgetId, name: payee.name, hidden: payee.hidden };
+}
+
 /** Authorizes access to a CategoryGroup by id, via its Budget. Also
  * returns its `systemKind`, so an action can refuse to edit the system
  * Inflow group (assertNotSystem, src/lib/systemCategories.ts). */

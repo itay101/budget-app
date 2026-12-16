@@ -14,6 +14,7 @@ import { TransactionsTable } from "@/components/TransactionsTable";
 import { ReconcileButton } from "@/components/ReconcileButton";
 import { ReconciliationProvider } from "@/components/ReconciliationContext";
 import { Icon } from "@/components/Icon";
+import { ManagePayeesLink } from "@/components/ManagePayeesLink";
 import {
   createTransaction,
   updateTransaction,
@@ -132,6 +133,7 @@ export default async function AccountPage({
               >
                 {formatMilliunits(account.balance, budget.currency)}
               </div>
+              <ManagePayeesLink />
               <ReconcileButton balance={account.balance} />
             </div>
           </div>
