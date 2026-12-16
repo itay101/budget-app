@@ -250,6 +250,9 @@ model Payee {
   budgetId     String
   budget       Budget        @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   name         String
+  // #274 / ADR 0020: a Hidden Payee leaves the payee suggestions; its
+  // transactions keep showing its name. Typing its exact name un-hides it.
+  hidden       Boolean       @default(false)
   transactions Transaction[]
   scheduledTransactions ScheduledTransaction[]
 
