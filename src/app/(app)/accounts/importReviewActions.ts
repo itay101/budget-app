@@ -136,7 +136,7 @@ export async function unmatchTransaction(formData: FormData) {
     const data = {
       accountId: row.accountId,
       payeeId: payeeName
-        ? await findOrCreatePayee(tx, budgetId, payeeName, user.id)
+        ? await findOrCreatePayee(tx, budgetId, payeeName, user.id, { unhide: false })
         : null,
       date: row.importedDate!,
       amount,
