@@ -19,6 +19,7 @@ jest.mock("@/lib/prisma", () => ({
     },
     transaction: { findMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
     scheduledTransaction: { findMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
+    payeeRenameRule: { findMany: jest.fn(), updateMany: jest.fn(), deleteMany: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -43,6 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(prisma.$transaction).mockImplementation(((fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   jest.mocked(requireBudgetAccess).mockResolvedValue({ user: { id: "u1" }, budget: { id: "b1" } } as never);
+  jest.mocked(prisma.payeeRenameRule.findMany).mockResolvedValue([]);
 });
 
 describe("renamePayee (#274)", () => {
@@ -183,6 +185,36 @@ describe("combinePayees (#274)", () => {
     ]);
   });
 
+  it("moves the removed payees' rename rules to the kept payee (#276)", async () => {
+    jest.mocked(prisma.payee.findMany).mockResolvedValue([
+      { id: "keep", name: "Amazon" },
+      { id: "gone", name: "AMZN Mktp" },
+    ] as never);
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([]);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([]);
+    jest.mocked(prisma.payeeRenameRule.findMany).mockResolvedValue([{ id: "r1", payeeId: "gone" }] as never);
+
+    await combinePayees(combineForm("keep", ["keep", "gone"]));
+
+    expect(prisma.payeeRenameRule.findMany).toHaveBeenCalledWith({
+      where: { budgetId: "b1", payeeId: { in: ["gone"] } },
+      select: { id: true, payeeId: true },
+    });
+    expect(prisma.payeeRenameRule.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["r1"] } },
+      data: { payeeId: "keep" },
+    });
+    const entries = jest.mocked(prisma.auditEntry.createMany).mock.calls[0][0]!.data as Array<Record<string, unknown>>;
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        entityType: "PAYEE_RENAME_RULE",
+        entityId: "r1",
+        action: "updated",
+        changes: { payeeId: ["gone", "keep"] },
+      }),
+    );
+  });
+
   it("refuses a built-in payee and writes nothing", async () => {
     jest.mocked(prisma.payee.findMany).mockResolvedValue([
       { id: "keep", name: "Amazon" },
@@ -228,12 +260,37 @@ describe("deletePayee (#274)", () => {
     });
   });
 
+  it("deletes its rename rules with it, auditing each (#276)", async () => {
+    access("Typo Payee");
+    jest.mocked(prisma.transaction.count).mockResolvedValue(0);
+    jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(0);
+    jest.mocked(prisma.payeeRenameRule.findMany).mockResolvedValue([
+      { id: "r1", kind: "CONTAINS", text: "typo" },
+    ] as never);
+
+    await deletePayee(form({ payeeId: "p1" }));
+
+    expect(prisma.payeeRenameRule.deleteMany).toHaveBeenCalledWith({ where: { payeeId: "p1" } });
+    expect(prisma.auditEntry.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entityType: "PAYEE_RENAME_RULE",
+          entityId: "r1",
+          action: "deleted",
+          changes: { payeeId: ["p1", null], kind: ["CONTAINS", null], text: ["typo", null] },
+        }),
+      ],
+    });
+    expect(prisma.payee.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
+  });
+
   it("refuses a payee that a transaction or schedule still uses", async () => {
     access("Amazon");
     jest.mocked(prisma.transaction.count).mockResolvedValue(0);
     jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
     await expect(deletePayee(form({ payeeId: "p1" }))).rejects.toThrow("still used");
     expect(prisma.payee.delete).not.toHaveBeenCalled();
+    expect(prisma.payeeRenameRule.deleteMany).not.toHaveBeenCalled();
   });
 
   it("refuses a built-in payee", async () => {

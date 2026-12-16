@@ -27,6 +27,7 @@ jest.mock("@/lib/prisma", () => ({
       updateMany: jest.fn(),
       create: jest.fn(({ data }) => Promise.resolve({ id: "recreated", ...data })),
     },
+    payeeRenameRule: { findMany: jest.fn(() => Promise.resolve([])) },
     $transaction: jest.fn(),
   },
 }));
@@ -123,6 +124,20 @@ describe("unmatchTransaction (#272 / ADR 0019)", () => {
       }),
     });
     expect(applyBalanceDelta).toHaveBeenCalledWith(prisma, "checking", -4_500);
+  });
+
+  it("gives the recreated row the payee a Payee Rename Rule picks (#276 / ADR 0021)", async () => {
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValue(match as never);
+    jest.mocked(prisma.payeeRenameRule.findMany).mockResolvedValueOnce([
+      { payeeId: "coffee-place", kind: "CONTAINS", text: "coffee shop", createdAt: new Date("2026-12-01") },
+    ] as never);
+
+    await unmatchTransaction(form({ transactionId: "entered" }));
+
+    expect(findOrCreatePayee).not.toHaveBeenCalled();
+    expect(prisma.transaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ payeeId: "coffee-place", importedPayeeName: "COFFEE SHOP 12" }),
+    });
   });
 
   it("recreates the file's amount even after the matched row's amount was edited", async () => {
