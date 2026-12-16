@@ -805,7 +805,8 @@
     "invitePendingForBudget": "{email} already has a pending invite for this budget.",
     "inviteSendFailed": "Failed to send the invite.",
     "budgetHasCollaborators": "Transfer ownership or delete \"{name}\" first — it still has collaborators.",
-    "googleSignInFailed": "Could not start Google sign-in"
+    "googleSignInFailed": "Could not start Google sign-in",
+    "unmatchReconciled": "Un-reconcile this transaction before you unmatch it"
   },
   "reflect": {
     "tabs": {
@@ -982,5 +983,16 @@
       "importing": "Importing…",
       "importCount": "{count, plural, one {Import # transaction} other {Import # transactions}}"
     }
+  },
+  "importReview": {
+    "imported": "Imported",
+    "matched": "Matched with the import of {payee} on {date}",
+    "matchedNoPayee": "Matched with an import on {date}",
+    "approve": "Approve",
+    "approveTransaction": "Approve this transaction",
+    "unmatch": "Unmatch",
+    "unmatchTransaction": "Unmatch into two transactions",
+    "waiting": "{count, plural, one {# imported transaction waits for review} other {# imported transactions wait for review}}",
+    "approveAll": "Approve all ({count})"
   }
 }

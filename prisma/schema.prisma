@@ -365,7 +365,20 @@ model Transaction {
   amount     Int
   memo       String?
   cleared    ClearedStatus @default(UNCLEARED)
+  // #272 / ADR 0019: false while an imported row waits for review. A
+  // review marker only: balances, Available and Ready to Assign ignore it.
   approved   Boolean       @default(true)
+  // #272 / ADR 0019: the file's values for an imported row (new or
+  // matched). importedDate IS NOT NULL means "imported". They drive the
+  // re-import duplicate check and Unmatch.
+  importedDate      DateTime?
+  importedPayeeName String?
+  importedMemo      String?
+  // The file's amount, in milliunits, so Unmatch and the duplicate check
+  // still see it after the matched row's own amount is edited.
+  importedAmount    Int?
+  // Set when the import merged into a transaction entered by hand.
+  matchedAt         DateTime?
   // #245: an optional follow-up marker (reimbursement, dispute…). Purely
   // presentational: no balance, Available or Ready to Assign math reads it.
   // Each side of a Transfer carries its own flag; they aren't synced.

@@ -44,6 +44,7 @@ import {
 } from "@/lib/paymentCategories";
 import { parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
 import { UserError } from "@/lib/userError";
+import { writeImportRows, type ImportRow } from "./importRows";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -303,17 +304,14 @@ export async function listTransferLinkCandidates(formData: FormData): Promise<
   });
 }
 
-export type ImportRow = {
-  date: string; // ISO "yyyy-mm-dd"
-  payeeName: string;
-  memo: string;
-  amount: number; // dollars, sign included - same convention createTransaction's "amount" field uses
-};
+export type { ImportRow };
 
 /**
  * Flags which rows of a File Import (#35) look like duplicates of
  * transactions already on the account - same date + amount + payee - so
- * the preview step can warn before anything is written. Advisory only:
+ * the preview step can warn before anything is written. A row that was
+ * imported before is compared by the date and payee the file had, so a
+ * re-import still finds a row that matched one entered by hand (ADR 0019). Advisory only:
  * returns one boolean per row (same order as `rows`), the caller decides
  * whether to still include a flagged row.
  *
@@ -336,23 +334,34 @@ export async function checkImportDuplicates(
   }
 
   const times = rows.map((r) => new Date(r.date).getTime());
+  const range = { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) };
   const existing = await prisma.transaction.findMany({
     where: {
       accountId,
       // A split's lines aren't rows of the statement; its parent is (ADR 0016).
       parentTransactionId: null,
-      date: { gte: new Date(Math.min(...times)), lte: new Date(Math.max(...times)) },
+      OR: [{ date: range }, { importedDate: range }],
     },
-    select: { date: true, amount: true, payee: { select: { name: true } } },
+    select: {
+      date: true,
+      amount: true,
+      payee: { select: { name: true } },
+      importedDate: true,
+      importedPayeeName: true,
+      importedAmount: true,
+    },
   });
 
-  const dupeKey = (date: string, amount: number, payeeName: string) =>
-    `${date}|${amount}|${payeeName.trim().toLowerCase()}`;
+  const dupeKey = (date: Date | string, amount: number, payeeName: string) =>
+    `${typeof date === "string" ? date : date.toISOString().slice(0, 10)}|${amount}|${payeeName.trim().toLowerCase()}`;
 
   const existingKeys = new Set(
-    existing.map((t) =>
-      dupeKey(t.date.toISOString().slice(0, 10), t.amount, t.payee?.name ?? ""),
-    ),
+    existing.flatMap((t) => [
+      dupeKey(t.date, t.amount, t.payee?.name ?? ""),
+      ...(t.importedDate
+        ? [dupeKey(t.importedDate, t.importedAmount ?? t.amount, t.importedPayeeName ?? "")]
+        : []),
+    ]),
   );
 
   return rows.map((row) =>
@@ -363,12 +372,11 @@ export async function checkImportDuplicates(
 }
 
 /**
- * Bulk-creates transactions from a parsed, column-mapped import file (#35) -
- * the File Import counterpart to createTransaction's one-at-a-time entry.
- * Every row is created (reusing payees the same way createTransaction does)
- * and the account's cached `balance` is incremented once by the rows'
- * total, all inside one prisma.$transaction so a failure partway through a
- * large file can't leave the account half-imported.
+ * Imports a parsed, column-mapped File Import (#35) into one account. Each
+ * row either merges into a transaction the user already entered (Import
+ * Match, #272 / ADR 0019) or is created; either way it arrives Cleared and
+ * Unapproved. Runs in one prisma.$transaction so a failure partway through
+ * a large file can't leave the account half-imported.
  */
 export async function importTransactions(formData: FormData) {
   const accountId = String(formData.get("accountId") ?? "");
@@ -383,54 +391,9 @@ export async function importTransactions(formData: FormData) {
 
   const { user, budgetId } = await requireAccountAccess(accountId);
 
-  await prisma.$transaction(async (tx) => {
-    // Payees repeat heavily within one import file (the same merchant over
-    // many rows), so cache find-or-create results per name for the length
-    // of this loop rather than hitting findOrCreatePayee - and the
-    // database - once per row.
-    const payeeIds = new Map<string, string>();
-    let total = 0;
-    const auditEntries = [];
-
-    for (const row of rows) {
-      const amount = numberToMilliunits(row.amount);
-      const payeeName = row.payeeName.trim();
-      const date = new Date(row.date);
-      const memo = row.memo.trim() || null;
-
-      let payeeId: string | null = null;
-      if (payeeName) {
-        const cacheKey = payeeName.toLowerCase();
-        payeeId = payeeIds.get(cacheKey) ?? null;
-        if (!payeeId) {
-          payeeId = await findOrCreatePayee(tx, budgetId, payeeName, user.id);
-          payeeIds.set(cacheKey, payeeId);
-        }
-      }
-
-      const transaction = await tx.transaction.create({
-        data: {
-          accountId,
-          payeeId,
-          date,
-          amount,
-          memo,
-        },
-      });
-      auditEntries.push({
-        budgetId,
-        entityType: "TRANSACTION" as const,
-        entityId: transaction.id,
-        action: "created",
-        actorId: user.id,
-        changes: diffFields({}, { accountId, payeeId, date, amount, memo }),
-      });
-      total += amount;
-    }
-
-    await recordAuditEntries(tx, auditEntries);
-    await applyBalanceDelta(tx, accountId, total);
-  });
+  await prisma.$transaction((tx) =>
+    writeImportRows(tx, { accountId, budgetId, actorId: user.id, rows }),
+  );
 
   revalidateAccountPaths(accountId);
 }
