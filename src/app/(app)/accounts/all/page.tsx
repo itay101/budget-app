@@ -8,6 +8,7 @@ import { AccountImportReviewProvider } from "../AccountImportReviewProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
 import { loadTransactionsView } from "@/lib/transactionsView";
 import { TransactionsTable } from "@/components/TransactionsTable";
+import { ManagePayeesLink } from "@/components/ManagePayeesLink";
 import {
   updateTransaction,
   deleteTransaction,
@@ -77,14 +78,17 @@ export default async function AllAccountsPage({
             {t("accounts.allAccountsSubtitle", { count: accounts.length })}
           </p>
         </div>
-        <div
-          className={
-            "text-h3 font-semibold sm:text-h2 " +
-            (total < 0 ? "text-danger" : "text-success")
-          }
-          dir="ltr"
-        >
-          {formatMilliunits(total, budget.currency)}
+        <div className="flex items-center gap-3">
+          <div
+            className={
+              "text-h3 font-semibold sm:text-h2 " +
+              (total < 0 ? "text-danger" : "text-success")
+            }
+            dir="ltr"
+          >
+            {formatMilliunits(total, budget.currency)}
+          </div>
+          <ManagePayeesLink />
         </div>
       </div>
 
