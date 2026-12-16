@@ -69,7 +69,9 @@ test("rename onto another payee's name combines them, then hide and delete", asy
   await row(page, DUPLICATE).getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Payee name").fill(KEEP.toLowerCase());
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("alert")).toContainText(`${KEEP} already exists`);
+  await expect(
+    page.getByRole("alert").filter({ hasText: `${KEEP} already exists` }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Combine them" }).click();
 
   await expect
