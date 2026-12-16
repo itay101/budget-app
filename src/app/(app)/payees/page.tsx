@@ -5,12 +5,22 @@ import { loadPayeesView } from "@/lib/payeesView";
 import { Icon } from "@/components/Icon";
 import { PayeesManager } from "@/components/PayeesManager";
 import { combinePayees, deletePayee, renamePayee, setPayeeHidden } from "./actions";
+import { addPayeeRenameRule, deletePayeeRenameRule, updatePayeeRenameRule } from "./ruleActions";
 
 export const dynamic = "force-dynamic";
 
-const payeeActions = { renamePayee, setPayeeHidden, combinePayees, deletePayee };
+const payeeActions = {
+  renamePayee,
+  setPayeeHidden,
+  combinePayees,
+  deletePayee,
+  addPayeeRenameRule,
+  updatePayeeRenameRule,
+  deletePayeeRenameRule,
+};
 
-/** Manage Payees (#274, ADR 0020), reached from the account register. */
+/** Manage Payees (#274, ADR 0020) and Payee Rename Rules (#276, ADR 0021),
+ * reached from the account register. */
 export default async function PayeesPage() {
   const [budget, t] = await Promise.all([getCurrentBudget(), getTranslations()]);
   const payees = await loadPayeesView(budget.id);
