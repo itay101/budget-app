@@ -810,6 +810,7 @@
     "payeeNotFound": "המוטב לא נמצא",
     "payeeNameRequired": "צריך שם למוטב",
     "payeeNameReserved": "{name} הוא שם של מוטב מובנה. צריך לבחור שם אחר.",
+    "payeeNameTransfer": "שמות שמתחילים ב־\"{prefix}\" שמורים להעברות. צריך לבחור שם אחר.",
     "payeeLocked": "{name} הוא מוטב מובנה ואי אפשר לשנות אותו",
     "payeeCombineLocked": "אי אפשר לאחד מוטבים מובנים",
     "payeeCombineTooFew": "צריך לבחור לפחות שני מוטבים, כולל זה שיישאר",

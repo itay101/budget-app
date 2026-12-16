@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
-import { findPayeeNameClash } from "@/lib/payeeManagement";
+import { findPayeeNameClash, isLockedPayeeName } from "@/lib/payeeManagement";
 import type { PayeeRow } from "@/lib/payeesView";
 import type { RenamePayeeResult } from "@/app/(app)/payees/actions";
 
@@ -72,7 +72,8 @@ export function PayeesManager({
 
   async function rename(payee: PayeeRow, name: string) {
     // Checked here too so the offer shows at once; the action checks again.
-    const known = findPayeeNameClash(payees, payee.id, name);
+    // A built-in name is left to the action, which refuses it outright.
+    const known = isLockedPayeeName(name) ? null : findPayeeNameClash(payees, payee.id, name);
     const result = known ? { clashWith: known } : await renameAction.run({ payeeId: payee.id, name });
     const into = result?.clashWith ? byId.get(result.clashWith.id) : undefined;
     if (into) {

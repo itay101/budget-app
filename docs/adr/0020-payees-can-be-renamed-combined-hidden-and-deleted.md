@@ -64,6 +64,9 @@ leaves a transaction without its payee.
 They can't be renamed, combined, hidden or deleted, and no other payee can
 be renamed to either name.
 
+A payee can't be renamed to a name that starts with "Transfer: " either,
+because `parseTransferPayeeName` would read it as a transfer.
+
 ### No unique constraint
 
 Existing budgets may already hold two payees whose names differ only in

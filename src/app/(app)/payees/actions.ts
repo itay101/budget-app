@@ -6,6 +6,7 @@ import { requireBudgetAccess, requirePayeeAccess } from "@/lib/authorization";
 import { auditedDelete, auditedUpdate, diffFields, recordAuditEntries } from "@/lib/audit";
 import { findPayeeNameClash, isLockedPayeeName, planCombine } from "@/lib/payeeManagement";
 import { UserError } from "@/lib/userError";
+import { parseTransferPayeeName, TRANSFER_PAYEE_PREFIX } from "@/lib/transfers";
 
 /**
  * Manage Payees (#274, ADR 0020): rename, Combine, hide and delete. Every
@@ -40,6 +41,9 @@ export async function renamePayee(formData: FormData): Promise<RenamePayeeResult
   const { user, budgetId, name: oldName } = await requirePayeeAccess(payeeId);
   assertNotLocked(oldName);
   if (isLockedPayeeName(name)) throw new UserError("payeeNameReserved", { name });
+  if (parseTransferPayeeName(name)) {
+    throw new UserError("payeeNameTransfer", { prefix: TRANSFER_PAYEE_PREFIX.trim() });
+  }
   if (name === oldName) return undefined;
 
   const payees = await prisma.payee.findMany({

@@ -810,6 +810,7 @@
     "payeeNotFound": "Payee not found",
     "payeeNameRequired": "Payee name is required",
     "payeeNameReserved": "{name} is a built-in payee name. Choose another name.",
+    "payeeNameTransfer": "Names that start with \"{prefix}\" are kept for transfers. Choose another name.",
     "payeeLocked": "{name} is a built-in payee and can't be changed",
     "payeeCombineLocked": "Built-in payees can't be combined",
     "payeeCombineTooFew": "Choose at least two payees, including the one to keep",
