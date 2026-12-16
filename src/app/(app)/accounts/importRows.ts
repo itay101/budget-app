@@ -53,7 +53,8 @@ function payeeLookup(
     const key = name.toLowerCase();
     const cached = cache.get(key);
     if (cached) return cached;
-    const id = await findOrCreatePayee(tx, budgetId, name, actorId);
+    // ADR 0020: an imported name reuses a Hidden Payee without un-hiding it.
+    const id = await findOrCreatePayee(tx, budgetId, name, actorId, { unhide: false });
     cache.set(key, id);
     return id;
   };

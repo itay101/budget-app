@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { auditedCreate } from "@/lib/audit";
+import { auditedCreate, auditedUpdate } from "@/lib/audit";
 
 /**
  * The interactive-transaction client every helper here takes, so a
@@ -66,16 +66,35 @@ export async function applyBalanceDeltas(
  *
  * Writes the PAYEE "created" AuditEntry (#75/ADR 0002) itself, only on the
  * create path — a plain lookup that finds an existing payee isn't a
- * mutation, so it has nothing to log.
+ * mutation, so it has nothing to log. Finding a Hidden Payee un-hides it
+ * (ADR 0020), audited as a PAYEE update, unless `unhide` is false.
  */
 export async function findOrCreatePayee(
   tx: TransactionClient,
   budgetId: string,
   name: string,
   actorId: string,
+  { unhide = true }: { unhide?: boolean } = {},
 ): Promise<string> {
   const existing = await tx.payee.findFirst({ where: { budgetId, name } });
-  if (existing) return existing.id;
+  if (existing) {
+    // ADR 0020: typing a Hidden Payee's exact name means it's still in
+    // use, so it comes back into the suggestions. A File Import passes
+    // `unhide: false`: a bank's name on a row isn't the person choosing it.
+    if (existing.hidden && unhide) {
+      await auditedUpdate({
+        tx,
+        budgetId,
+        entityType: "PAYEE",
+        entityId: existing.id,
+        actorId,
+        before: { hidden: true },
+        after: { hidden: false },
+        apply: () => tx.payee.update({ where: { id: existing.id }, data: { hidden: false } }),
+      });
+    }
+    return existing.id;
+  }
 
   const created = await auditedCreate({
     tx,
