@@ -1085,7 +1085,7 @@
       "READ_WRITE": "קריאה וכתיבה"
     },
     "noAccess": "עדיין אין גישה",
-    "noAccessHint": "היא תבקש שוב בפעם הבאה שתתחבר.",
+    "noAccessHint": "אחרי ניתוק היא תבקש גישה שוב בפעם הבאה שתתחבר.",
     "connectedOn": "חוברה ב-{date}",
     "disconnect": "ניתוק",
     "disconnectConfirm": "לנתק את {name}",

@@ -1085,7 +1085,7 @@
       "READ_WRITE": "Read and write"
     },
     "noAccess": "No access yet",
-    "noAccessHint": "It will ask again the next time it connects.",
+    "noAccessHint": "Disconnect it, and it will ask for access again the next time it connects.",
     "connectedOn": "Connected {date}",
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect {name}",
