@@ -8,7 +8,7 @@
  * UTC first of the month (src/lib/budgetMonth.ts).
  */
 
-import { parseBudgetMonth } from "@/lib/budgetMonth";
+import { parseBudgetMonth, parseIsoDate } from "@/lib/budgetMonth";
 import { ceilDiv, numberToMilliunits } from "@/lib/money";
 import { UserError } from "@/lib/userError";
 
@@ -286,7 +286,6 @@ export type TargetInput = Partial<
 
 const INPUT_KINDS: readonly TargetKind[] = ["SET_ASIDE", "REFILL", "BALANCE"];
 const CADENCES: readonly TargetCadence[] = ["WEEKLY", "MONTHLY", "YEARLY"];
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** CategoryTarget.amount is a Postgres Int. */
 const MAX_AMOUNT = 2_147_483_647;
 
@@ -296,16 +295,6 @@ function intInRange(input: string | undefined, min: number, max: number): number
   if (!input || !/^\d+$/.test(input.trim())) return null;
   const value = Number(input);
   return value >= min && value <= max ? value : null;
-}
-
-/** `YYYY-MM-DD` → its UTC midnight, or null if malformed or not a real
- * date (2026-02-30). */
-function parseDate(input: string | undefined): Date | null {
-  const match = DATE_PATTERN.exec(input ?? "");
-  if (!match) return null;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 }
 
 /**
@@ -366,7 +355,7 @@ function cadenceFields(input: TargetInput): ScheduleFields {
       return { cadence, dueDay };
     }
     case "YEARLY": {
-      const dueDate = parseDate(input.dueDate);
+      const dueDate = parseIsoDate(input.dueDate);
       if (!dueDate) throw new UserError("yearlyTargetNeedsDate");
       return { cadence, dueDate };
     }
