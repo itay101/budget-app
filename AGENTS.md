@@ -7,7 +7,7 @@ This file gives coding agents project-specific context. Keep it short and update
 
 - Primary app or package: `budget-app`, a YNAB-style personal budgeting app (Next.js App Router + TypeScript + Tailwind, Prisma + PostgreSQL)
 - Main entry points: `src/app/` (App Router routes; server actions handle the pages' mutations; the public REST API under `src/app/api/v1/` is the only route-handler layer for budget data, see ADR 0022)
-- Important directories: `src/app/budgets/` (budget/account/category/transaction UI + actions), `src/app/api/` (cron, e2e login, and `v1/` the public REST API), `src/lib/api/` (API token check, YNAB-shaped mappers), `src/lib/` (shared helpers, e.g. `money.ts` for milliunit amounts), `prisma/schema.prisma` (data model), `docs/adr/` (architecture decisions), `e2e/` (Playwright specs)
+- Important directories: `src/app/budgets/` (budget/account/category/transaction UI + actions), `src/app/api/` (cron, e2e login, and `v1/` the public REST API), `src/lib/api/` (API token check, YNAB-shaped mappers), `src/lib/mcp/` (the app's own MCP server at `/api/mcp`, ADR 0023), `src/lib/` (shared helpers, e.g. `money.ts` for milliunit amounts), `prisma/schema.prisma` (data model), `docs/adr/` (architecture decisions), `e2e/` (Playwright specs)
 
 ## Architecture Notes
 
