@@ -130,6 +130,23 @@ instead of a payee made from the bank's text. Introduced in #276. Rules:
 [ADR 0021](docs/adr/0021-payee-rename-rules-pick-the-payee-for-new-imported-rows.md).
 _Avoid_: payee alias, auto-rename (existing transactions are never renamed).
 
+**API Client**:
+Another program that reads a User's budgets through the app's REST API
+(`/api/v1`), such as the Owner's MCP server. It is registered by hand in
+Supabase and signs a User in with OAuth; the User approves it on the consent
+page. Introduced in #278. Rules:
+[ADR 0022](docs/adr/0022-a-read-only-rest-api-in-ynab-shape-behind-supabase-oauth.md).
+_Avoid_: integration, developer app (YNAB's name for it)
+
+**API Grant**:
+What one User let one API Client do: Read only or Read and write. Every API
+request needs one for the token's User and client. The User sees and revokes
+them on the Connected apps page; revoking ends the client's access at once.
+A grant belongs to a User, not a Budget, so it reaches every Budget that
+User can open. Introduced in #278. Rules:
+[ADR 0022](docs/adr/0022-a-read-only-rest-api-in-ynab-shape-behind-supabase-oauth.md).
+_Avoid_: scope (Supabase's scopes are only the OpenID ones), API key
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,

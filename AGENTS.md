@@ -6,8 +6,8 @@ This file gives coding agents project-specific context. Keep it short and update
 ## Project Overview
 
 - Primary app or package: `budget-app`, a YNAB-style personal budgeting app (Next.js App Router + TypeScript + Tailwind, Prisma + PostgreSQL)
-- Main entry points: `src/app/` (App Router routes; server actions handle mutations, no separate API layer)
-- Important directories: `src/app/budgets/` (budget/account/category/transaction UI + actions), `src/app/api/` (webhooks/external endpoints), `src/lib/` (shared helpers, e.g. `money.ts` for milliunit amounts), `prisma/schema.prisma` (data model), `docs/adr/` (architecture decisions), `e2e/` (Playwright specs)
+- Main entry points: `src/app/` (App Router routes; server actions handle the pages' mutations; the public REST API under `src/app/api/v1/` is the only route-handler layer for budget data, see ADR 0022)
+- Important directories: `src/app/budgets/` (budget/account/category/transaction UI + actions), `src/app/api/` (cron, e2e login, and `v1/` the public REST API), `src/lib/api/` (API token check, YNAB-shaped mappers), `src/lib/` (shared helpers, e.g. `money.ts` for milliunit amounts), `prisma/schema.prisma` (data model), `docs/adr/` (architecture decisions), `e2e/` (Playwright specs)
 
 ## Architecture Notes
 
@@ -55,7 +55,7 @@ This file gives coding agents project-specific context. Keep it short and update
 - Always ask before: editing or deleting an existing test/assertion under `e2e/*.spec.ts` (see `CLAUDE.md`); adding new e2e tests doesn't need approval
 - Tests: run only in CI — do not invoke `npm test`, `npm run test:e2e`, `npm run verify`, `jest`, or `playwright test` locally (see `CLAUDE.md`)
 - After every push to a PR branch: subscribe to / monitor CI until it finishes, and send the Vercel preview URL in chat once ready (see `CLAUDE.md`)
-- Preferred style: money as integer milliunits (`src/lib/money.ts`), server actions for mutations rather than a separate API layer
+- Preferred style: money as integer milliunits (`src/lib/money.ts`), server actions for the pages' mutations; API endpoints reuse the same `src/lib` helpers and resolve budgets with `requireBudgetAccess(id, user)`
 
 ---
 
