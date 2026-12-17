@@ -30,7 +30,10 @@ export const config = {
      * - the e2e login shortcut itself (#72) — it sets the cookie the
      *   branch above checks for, so it can't require that cookie already
      *   be present without a chicken-and-egg problem
+     * - the public REST API (#278, ADR 0022), which authenticates every
+     *   request with a bearer token (src/lib/api/bearer.ts), never a
+     *   browser session, so a signed-out request must reach it
      */
-    "/((?!_next/static|_next/image|favicon.ico|apple-icon|icon|api/cron|api/e2e-test-login).*)",
+    "/((?!_next/static|_next/image|favicon.ico|apple-icon|icon|api/cron|api/e2e-test-login|api/v1/).*)",
   ],
 };
