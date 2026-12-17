@@ -814,7 +814,11 @@
     "payeeLocked": "{name} is a built-in payee and can't be changed",
     "payeeCombineLocked": "Built-in payees can't be combined",
     "payeeCombineTooFew": "Choose at least two payees, including the one to keep",
-    "payeeInUse": "{name} is still used by transactions. Combine or hide it instead."
+    "payeeInUse": "{name} is still used by transactions. Combine or hide it instead.",
+    "renameRuleNotFound": "That rename rule no longer exists",
+    "renameRuleTextRequired": "Enter the text the imported payee name should match",
+    "renameRuleTextTooLong": "A rule's text can be at most {max} characters",
+    "renameRuleDuplicate": "{payee} already has a rule like this one"
   },
   "reflect": {
     "tabs": {
@@ -1018,6 +1022,24 @@
     "unhide": "Unhide",
     "delete": "Delete",
     "deleteConfirm": "Delete {name}",
+    "deleteConfirmWithRules": "Delete {name} and {count, plural, one {its rule} other {its # rules}}",
+    "rules": "Import rules",
+    "rulesCount": "{count, plural, one {# import rule} other {# import rules}}",
+    "rulesHeading": "Import rules for {name}",
+    "rulesExplainer": "When a File Import brings a payee name that matches a rule, the new row gets {name}. Transactions you already have don't change.",
+    "rulesEmpty": "No rules yet.",
+    "ruleKindLabel": "Imported name",
+    "ruleTextLabel": "Text to match",
+    "ruleKinds": {
+      "CONTAINS": "Contains",
+      "IS": "Is",
+      "STARTS_WITH": "Starts with",
+      "ENDS_WITH": "Ends with"
+    },
+    "addRule": "Add rule",
+    "editRule": "Edit rule",
+    "removeRule": "Remove rule",
+    "closeRules": "Done",
     "select": "Select {name}",
     "selectedCount": "{count, plural, one {# payee selected} other {# payees selected}}",
     "selectMore": "Select one more payee to combine them.",

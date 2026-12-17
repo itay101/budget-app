@@ -814,7 +814,11 @@
     "payeeLocked": "{name} הוא מוטב מובנה ואי אפשר לשנות אותו",
     "payeeCombineLocked": "אי אפשר לאחד מוטבים מובנים",
     "payeeCombineTooFew": "צריך לבחור לפחות שני מוטבים, כולל זה שיישאר",
-    "payeeInUse": "{name} עדיין בשימוש בעסקאות. אפשר לאחד או להסתיר אותו במקום."
+    "payeeInUse": "{name} עדיין בשימוש בעסקאות. אפשר לאחד או להסתיר אותו במקום.",
+    "renameRuleNotFound": "כלל שינוי השם הזה כבר לא קיים",
+    "renameRuleTextRequired": "צריך להזין את הטקסט ששם המוטב המיובא צריך להתאים לו",
+    "renameRuleTextTooLong": "הטקסט של כלל יכול להיות עד {max} תווים",
+    "renameRuleDuplicate": "ל־{payee} כבר יש כלל כזה"
   },
   "reflect": {
     "tabs": {
@@ -1018,6 +1022,24 @@
     "unhide": "ביטול הסתרה",
     "delete": "מחיקה",
     "deleteConfirm": "מחיקת {name}",
+    "deleteConfirmWithRules": "מחיקת {name} {count, plural, one {והכלל שלו} other {ו־# הכללים שלו}}",
+    "rules": "כללי ייבוא",
+    "rulesCount": "{count, plural, one {כלל ייבוא אחד} other {# כללי ייבוא}}",
+    "rulesHeading": "כללי ייבוא עבור {name}",
+    "rulesExplainer": "כשייבוא מקובץ מביא שם מוטב שמתאים לכלל, השורה החדשה מקבלת את {name}. עסקאות שכבר קיימות לא משתנות.",
+    "rulesEmpty": "עדיין אין כללים.",
+    "ruleKindLabel": "השם המיובא",
+    "ruleTextLabel": "טקסט להתאמה",
+    "ruleKinds": {
+      "CONTAINS": "מכיל",
+      "IS": "שווה ל",
+      "STARTS_WITH": "מתחיל ב",
+      "ENDS_WITH": "מסתיים ב"
+    },
+    "addRule": "הוספת כלל",
+    "editRule": "עריכת כלל",
+    "removeRule": "הסרת כלל",
+    "closeRules": "סיום",
     "select": "בחירת {name}",
     "selectedCount": "{count, plural, one {נבחר מוטב אחד} other {נבחרו # מוטבים}}",
     "selectMore": "צריך לבחור עוד מוטב אחד כדי לאחד.",

@@ -11,8 +11,11 @@ jest.mock("@/lib/audit", () => ({
   recordAuditEntries: jest.fn(),
 }));
 
-function fakeTx(candidates: { id: string; date: string; amount: number }[], updateCount = 1) {
+type Rule = { payeeId: string; kind: string; text: string; createdAt: Date };
+
+function fakeTx(candidates: { id: string; date: string; amount: number }[], updateCount = 1, rules: Rule[] = []) {
   return {
+    payeeRenameRule: { findMany: jest.fn(() => Promise.resolve(rules)) },
     transaction: {
       findMany: jest.fn(() =>
         Promise.resolve(
@@ -124,5 +127,32 @@ describe("writeImportRows (#272 / ADR 0019)", () => {
       unhide: false,
     });
     expect(applyBalanceDelta).toHaveBeenCalledWith(tx, "checking", 1_000_000 - 9_000);
+  });
+
+  it("gives a new row the payee a Payee Rename Rule picks (#276 / ADR 0021)", async () => {
+    const tx = fakeTx([], 1, [
+      { payeeId: "coffee-place", kind: "STARTS_WITH", text: "coffee shop", createdAt: new Date("2026-12-01") },
+    ]);
+    await run(tx, [coffee, salary]);
+
+    expect(tx.payeeRenameRule.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.payeeRenameRule.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { budgetId: "b1" } }));
+    expect(tx.transaction.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ payeeId: "coffee-place", importedPayeeName: "COFFEE SHOP 12" }),
+    });
+    // The rule's payee is used as it is: no payee is made from the bank's text.
+    expect(findOrCreatePayee).toHaveBeenCalledTimes(1);
+    expect(findOrCreatePayee).toHaveBeenCalledWith(tx, "b1", "ACME PAYROLL", "u1", { unhide: false });
+  });
+
+  it("leaves a matched row's payee alone even when a rule matches its bank text", async () => {
+    const tx = fakeTx([{ id: "entered", date: "2026-12-10", amount: -4_500 }], 1, [
+      { payeeId: "coffee-place", kind: "CONTAINS", text: "coffee", createdAt: new Date("2026-12-01") },
+    ]);
+    await run(tx, [coffee]);
+
+    const data = (tx.transaction.updateMany.mock.calls[0] as unknown as [{ data: object }])[0].data;
+    expect(data).not.toHaveProperty("payeeId");
+    expect(tx.transaction.create).not.toHaveBeenCalled();
   });
 });

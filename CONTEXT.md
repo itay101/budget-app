@@ -122,6 +122,14 @@ hidden. Introduced in #274. Rules:
 [ADR 0020](docs/adr/0020-payees-can-be-renamed-combined-hidden-and-deleted.md).
 _Avoid_: archived, deleted payee (a deleted payee is gone; only unused ones can be deleted).
 
+**Payee Rename Rule**:
+A rule on a Payee that says which imported payee names belong to it: the
+bank's text is, contains, starts with or ends with the rule's text (any case).
+A File Import uses the payee of the matching rule for the rows it creates,
+instead of a payee made from the bank's text. Introduced in #276. Rules:
+[ADR 0021](docs/adr/0021-payee-rename-rules-pick-the-payee-for-new-imported-rows.md).
+_Avoid_: payee alias, auto-rename (existing transactions are never renamed).
+
 **Flag**:
 An optional color marker on a transaction, for following it up later (a
 reimbursement, a dispute, a hold). There are six fixed colors (red, orange,

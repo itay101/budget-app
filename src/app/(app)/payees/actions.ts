@@ -97,10 +97,12 @@ export async function setPayeeHidden(formData: FormData): Promise<void> {
 }
 
 /**
- * Combines payees (ADR 0020): every Transaction (split lines included)
- * and Scheduled Transaction of the chosen payees moves to the kept one,
- * and the others are deleted. One audit entry per moved row, and one per
- * removed payee naming the payee it went into.
+ * Combines payees (ADR 0020): every Transaction (split lines included),
+ * Scheduled Transaction and Payee Rename Rule (ADR 0021) of the chosen
+ * payees moves to the kept one, and the others are deleted. One audit
+ * entry per moved row, and one per removed payee naming the payee it went
+ * into. Rules can't clash on the kept payee: no two rules of a Budget
+ * share a kind and text.
  */
 export async function combinePayees(formData: FormData): Promise<void> {
   const budgetId = String(formData.get("budgetId") ?? "");
@@ -127,12 +129,16 @@ export async function combinePayees(formData: FormData): Promise<void> {
     const { keep, removed } = plan;
     const removedIds = removed.map((payee) => payee.id);
 
-    const [transactions, schedules] = await Promise.all([
+    const [transactions, schedules, rules] = await Promise.all([
       tx.transaction.findMany({
         where: { payeeId: { in: removedIds } },
         select: { id: true, payeeId: true },
       }),
       tx.scheduledTransaction.findMany({
+        where: { budgetId, payeeId: { in: removedIds } },
+        select: { id: true, payeeId: true },
+      }),
+      tx.payeeRenameRule.findMany({
         where: { budgetId, payeeId: { in: removedIds } },
         select: { id: true, payeeId: true },
       }),
@@ -144,6 +150,11 @@ export async function combinePayees(formData: FormData): Promise<void> {
     });
     await tx.scheduledTransaction.updateMany({
       where: { id: { in: schedules.map((row) => row.id) } },
+      data: { payeeId: keep.id },
+    });
+    // ADR 0021: the removed payees' rename rules now pick the kept payee.
+    await tx.payeeRenameRule.updateMany({
+      where: { id: { in: rules.map((row) => row.id) } },
       data: { payeeId: keep.id },
     });
     await tx.payee.deleteMany({ where: { budgetId, id: { in: removedIds } } });
@@ -160,6 +171,14 @@ export async function combinePayees(formData: FormData): Promise<void> {
       ...schedules.map((row) => ({
         budgetId,
         entityType: "SCHEDULED_TRANSACTION" as const,
+        entityId: row.id,
+        action: "updated",
+        actorId: user.id,
+        changes: diffFields({ payeeId: row.payeeId }, { payeeId: keep.id }),
+      })),
+      ...rules.map((row) => ({
+        budgetId,
+        entityType: "PAYEE_RENAME_RULE" as const,
         entityId: row.id,
         action: "updated",
         actorId: user.id,
@@ -182,9 +201,9 @@ export async function combinePayees(formData: FormData): Promise<void> {
 }
 
 /**
- * Deletes a payee that no transaction or Scheduled Transaction uses. One
- * that is used is Combined or Hidden instead, so a delete never leaves a
- * transaction without its payee.
+ * Deletes a payee that no transaction or Scheduled Transaction uses, with
+ * its Payee Rename Rules (ADR 0021). One that is used is Combined or
+ * Hidden instead, so a delete never leaves a transaction without its payee.
  */
 export async function deletePayee(formData: FormData): Promise<void> {
   const payeeId = String(formData.get("payeeId") ?? "");
@@ -199,6 +218,23 @@ export async function deletePayee(formData: FormData): Promise<void> {
       tx.scheduledTransaction.count({ where: { payeeId } }),
     ]);
     if (transactionCount + scheduleCount > 0) throw new UserError("payeeInUse", { name });
+    // ADR 0021: its rename rules go with it, each audited on its own.
+    const rules = await tx.payeeRenameRule.findMany({
+      where: { payeeId },
+      select: { id: true, kind: true, text: true },
+    });
+    await tx.payeeRenameRule.deleteMany({ where: { payeeId } });
+    await recordAuditEntries(
+      tx,
+      rules.map((rule) => ({
+        budgetId,
+        entityType: "PAYEE_RENAME_RULE" as const,
+        entityId: rule.id,
+        action: "deleted",
+        actorId: user.id,
+        changes: diffFields({ payeeId, kind: rule.kind, text: rule.text }, {}),
+      })),
+    );
     await auditedDelete({
       tx,
       budgetId,

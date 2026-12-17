@@ -5,7 +5,8 @@ import type { Prisma } from "@prisma/client";
 import { diffFields, recordAuditEntries } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
 import { MATCH_WINDOW_DAYS, matchImportRows } from "@/lib/importMatch";
-import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
+import { applyBalanceDelta } from "./ledger";
+import { importedPayeeResolver } from "./importedPayee";
 
 export type ImportRow = {
   date: string; // ISO "yyyy-mm-dd"
@@ -38,28 +39,6 @@ function matchDateRange(rows: readonly ImportRow[]): { gte: Date; lte: Date } {
   };
 }
 
-type Payees = (name: string) => Promise<string | null>;
-
-/** Find-or-create per payee name, cached for one import (names repeat a lot). */
-function payeeLookup(
-  tx: Prisma.TransactionClient,
-  budgetId: string,
-  actorId: string,
-): Payees {
-  const cache = new Map<string, string>();
-  return async (rawName) => {
-    const name = rawName.trim();
-    if (!name) return null;
-    const key = name.toLowerCase();
-    const cached = cache.get(key);
-    if (cached) return cached;
-    // ADR 0020: an imported name reuses a Hidden Payee without un-hiding it.
-    const id = await findOrCreatePayee(tx, budgetId, name, actorId, { unhide: false });
-    cache.set(key, id);
-    return id;
-  };
-}
-
 /** The file's values every imported row keeps (ADR 0019). */
 function importedFields(row: ImportRow, amount: number) {
   return {
@@ -74,8 +53,9 @@ function importedFields(row: ImportRow, amount: number) {
  * Writes one File Import into `accountId` inside `tx` (ADR 0019). Each row
  * either merges into the transaction `matchImportRows` paired it with
  * (Cleared, Unapproved, the file's values stored, no balance change) or is
- * created Cleared and Unapproved. The account's cached balance moves once,
- * by the created rows' total. Every write is audited.
+ * created Cleared and Unapproved, with the payee a Payee Rename Rule picks
+ * (ADR 0021) or one made from the bank's text. The account's cached
+ * balance moves once, by the created rows' total. Every write is audited.
  */
 export async function writeImportRows(
   tx: Prisma.TransactionClient,
@@ -96,7 +76,7 @@ export async function writeImportRows(
     candidates.map((c) => ({ ...c, date: c.date.toISOString().slice(0, 10) })),
   );
 
-  const payeeId = payeeLookup(tx, budgetId, actorId);
+  const payeeId = importedPayeeResolver(tx, budgetId, actorId);
   const auditEntries = [];
   let total = 0;
   const now = new Date();

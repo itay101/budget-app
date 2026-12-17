@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  *
  * Covers #274 (ADR 0020): the Payees page's rename, Combine, hide and
- * delete controls.
+ * delete controls, and #276 (ADR 0021): each payee's rename rules.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -16,15 +16,25 @@ let root: Root;
 let actions: { [K in keyof PayeeActions]: jest.Mock };
 
 function payee(id: string, name: string, overrides: Partial<PayeeRow> = {}): PayeeRow {
-  return { id, name, hidden: false, locked: false, transactionCount: 1, scheduledCount: 0, ...overrides };
+  return { id, name, hidden: false, locked: false, transactionCount: 1, scheduledCount: 0, renameRules: [], ...overrides };
 }
 
-const amazon = payee("p1", "Amazon", { transactionCount: 12 });
+const amazon = payee("p1", "Amazon", {
+  transactionCount: 12,
+  renameRules: [{ id: "r1", kind: "STARTS_WITH", text: "AMZN" }],
+});
 const amzn = payee("p2", "AMZN Mktp", { transactionCount: 3 });
 const typo = payee("p3", "Shuferal", { transactionCount: 0 });
+const unusedWithRules = payee("p6", "Pizza Corner", {
+  transactionCount: 0,
+  renameRules: [
+    { id: "r2", kind: "CONTAINS", text: "PIZZA" },
+    { id: "r3", kind: "IS", text: "PZ CORNER" },
+  ],
+});
 const oldGym = payee("p4", "Old Gym", { hidden: true, transactionCount: 4 });
 const starting = payee("p5", "Starting Balance", { locked: true });
-const all = [amazon, amzn, typo, oldGym, starting];
+const all = [amazon, amzn, typo, unusedWithRules, oldGym, starting];
 
 beforeEach(() => {
   actions = {
@@ -32,6 +42,9 @@ beforeEach(() => {
     setPayeeHidden: jest.fn(() => Promise.resolve()),
     combinePayees: jest.fn(() => Promise.resolve()),
     deletePayee: jest.fn(() => Promise.resolve()),
+    addPayeeRenameRule: jest.fn(() => Promise.resolve()),
+    updatePayeeRenameRule: jest.fn(() => Promise.resolve()),
+    deletePayeeRenameRule: jest.fn(() => Promise.resolve()),
   };
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -50,6 +63,22 @@ function type(input: HTMLInputElement, value: string) {
     setter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+
+function select(element: HTMLSelectElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
+  act(() => {
+    setter.call(element, value);
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+function rulesPanel(): HTMLElement {
+  const panel = [...container.querySelectorAll("section")].find((s) =>
+    s.getAttribute("aria-label")?.startsWith("Import rules for"),
+  );
+  if (!panel) throw new Error("No rules panel");
+  return panel;
 }
 
 function nameInput(): HTMLInputElement {
@@ -183,5 +212,68 @@ describe("PayeesManager", () => {
   it("says so when there are no payees", () => {
     act(() => root.render(<PayeesManager budgetId="b1" payees={[]} actions={actions} />));
     expect(container.textContent).toContain("No payees yet");
+  });
+
+  it("counts a payee's rename rules in its usage", () => {
+    expect(rowOf("Amazon").textContent).toContain("1 import rule");
+    expect(rowOf("Pizza Corner").textContent).toContain("2 import rules");
+  });
+
+  it("opens a payee's rename rules and lists them", async () => {
+    const toggle = buttonIn(rowOf("Amazon"), "Import rules");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(rulesPanel().getAttribute("aria-label")).toBe("Import rules for Amazon");
+    expect(rulesPanel().querySelector("ul")?.textContent).toContain("Starts with “AMZN”");
+    await click(buttonIn(rulesPanel(), "Done"));
+    expect(() => rulesPanel()).toThrow();
+  });
+
+  it("offers no rename rules on a built-in payee", () => {
+    expect(() => buttonIn(rowOf("Starting Balance"), "Import rules")).toThrow();
+  });
+
+  it("adds a rule, clearing the text once it's saved", async () => {
+    await click(buttonIn(rowOf("AMZN Mktp"), "Import rules"));
+    expect(rulesPanel().textContent).toContain("No rules yet.");
+    select(rulesPanel().querySelector<HTMLSelectElement>("select[aria-label='Imported name']")!, "ENDS_WITH");
+    const text = rulesPanel().querySelector<HTMLInputElement>("input[aria-label='Text to match']")!;
+    type(text, "  MKTP US ");
+    await click(buttonIn(rulesPanel(), "Add rule"));
+    expect(formData(actions.addPayeeRenameRule)).toEqual({ payeeId: "p2", kind: "ENDS_WITH", text: "MKTP US" });
+    expect(text.value).toBe("");
+  });
+
+  it("keeps the text and shows the error when adding is refused", async () => {
+    actions.addPayeeRenameRule.mockRejectedValue(new Error("Amazon already has a rule like this one"));
+    await click(buttonIn(rowOf("AMZN Mktp"), "Import rules"));
+    const text = rulesPanel().querySelector<HTMLInputElement>("input[aria-label='Text to match']")!;
+    type(text, "amzn");
+    await click(buttonIn(rulesPanel(), "Add rule"));
+    expect(rulesPanel().textContent).toContain("Amazon already has a rule like this one");
+    expect(text.value).toBe("amzn");
+  });
+
+  it("edits a rule in place", async () => {
+    await click(buttonIn(rowOf("Amazon"), "Import rules"));
+    await click(buttonIn(rulesPanel(), "Edit rule"));
+    const list = rulesPanel().querySelector("ul")!;
+    select(list.querySelector<HTMLSelectElement>("select")!, "IS");
+    type(list.querySelector<HTMLInputElement>("input")!, "AMZN Mktp US");
+    await click(buttonIn(list, "Save"));
+    expect(formData(actions.updatePayeeRenameRule)).toEqual({ ruleId: "r1", kind: "IS", text: "AMZN Mktp US" });
+  });
+
+  it("removes a rule", async () => {
+    await click(buttonIn(rowOf("Amazon"), "Import rules"));
+    await click(buttonIn(rulesPanel(), "Remove rule"));
+    expect(formData(actions.deletePayeeRenameRule)).toEqual({ ruleId: "r1" });
+  });
+
+  it("says a delete takes the payee's rules with it", async () => {
+    await click(buttonIn(rowOf("Pizza Corner"), "Delete"));
+    await click(buttonIn(rowOf("Pizza Corner"), "Delete Pizza Corner and its 2 rules"));
+    expect(formData(actions.deletePayee)).toEqual({ payeeId: "p6" });
   });
 });
