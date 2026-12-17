@@ -22,7 +22,8 @@
     "deleteAccount": "מחיקת המשתמש שלי",
     "deletingAccount": "מוחק…",
     "deleteAccountWarning": "הפעולה מוחקת לצמיתות את פרטי ההתחברות שלך, ולא תהיה לך אפשרות להתחבר שוב. כדי לאשר, יש להקליד <strong>{email}</strong>.",
-    "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש"
+    "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש",
+    "connectedApps": "אפליקציות מחוברות"
   },
   "accountTypes": {
     "CHECKING": "עו״ש",
@@ -1074,5 +1075,20 @@
     "invalidTitle": "אי אפשר להשתמש בבקשה הזו",
     "invalidBody": "ייתכן שתוקפה פג או שכבר נענתה. חזרו לאפליקציה ששלחה אתכם לכאן והתחברו שוב.",
     "failed": "הפעולה לא הצליחה. נסו שוב."
+  },
+  "connectedApps": {
+    "title": "אפליקציות מחוברות",
+    "subtitle": "אפליקציות שאישרת להן להשתמש בתקציבים שלך דרך ה-API.",
+    "empty": "אין אפליקציות מחוברות.",
+    "access": {
+      "READ": "קריאה בלבד",
+      "READ_WRITE": "קריאה וכתיבה"
+    },
+    "noAccess": "עדיין אין גישה",
+    "noAccessHint": "היא תבקש שוב בפעם הבאה שתתחבר.",
+    "connectedOn": "חוברה ב-{date}",
+    "disconnect": "ניתוק",
+    "disconnectConfirm": "לנתק את {name}",
+    "cancel": "ביטול"
   }
 }

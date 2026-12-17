@@ -160,6 +160,12 @@ export async function Sidebar() {
       </div>
 
       <div className="mt-300 space-y-1 border-t border-neutral-200 pt-200">
+        <Link
+          href="/connected-apps"
+          className="block w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-neutral-100"
+        >
+          {t("sidebar.connectedApps")}
+        </Link>
         <form action={signOut}>
           <button
             type="submit"
