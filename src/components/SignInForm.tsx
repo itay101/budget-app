@@ -65,7 +65,7 @@ export function SignInForm({ next }: { next?: string }) {
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-sm bg-brand px-3 py-2 text-body font-medium text-neutral-0 disabled:opacity-60"
+          className="rounded-sm bg-brand-700 px-3 py-2 text-body font-medium text-neutral-0 hover:bg-brand-800 disabled:opacity-60"
         >
           {isPending ? t("sending") : t("sendLink")}
         </button>
