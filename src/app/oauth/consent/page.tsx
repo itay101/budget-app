@@ -77,7 +77,7 @@ function ConsentForm({
           {API_ACCESS_LEVELS.map((level) => (
             <label
               key={level}
-              className="flex cursor-pointer items-start gap-200 rounded-sm border border-neutral-200 p-200 has-[:checked]:border-brand"
+              className="flex cursor-pointer items-start gap-200 rounded-sm border border-neutral-200 p-200 has-[:checked]:border-brand-700"
             >
               <input type="radio" name="access" value={level} defaultChecked={level === "READ"} className="mt-1" />
               <span>
@@ -101,7 +101,7 @@ function ConsentForm({
           <button
             type="submit"
             formAction={approveApiClient}
-            className="rounded-sm bg-brand px-3 py-2 text-body font-medium text-neutral-0"
+            className="rounded-sm bg-brand-700 px-3 py-2 text-body font-medium text-neutral-0 hover:bg-brand-800"
           >
             {t("approve")}
           </button>
