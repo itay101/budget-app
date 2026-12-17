@@ -155,12 +155,17 @@ async function requirePlanMonth(budgetId: string, month: Date): Promise<void> {
   if (!isInRange(month, await getBudgetMonthRange(budgetId))) throw notFound();
 }
 
-/** Every month the budget page can show, oldest first, with its figures. */
+/** Every month the budget page can show, oldest first, with its figures.
+ * Months load one after another: each month runs history-wide queries, and
+ * loading them all at once could exhaust the small connection pool on a
+ * budget with years of history. */
 export async function loadMonths(budgetId: string) {
   const range = await getBudgetMonthRange(budgetId);
-  const months: Date[] = [];
-  for (let month = range.first; month <= range.last; month = addMonths(month, 1)) months.push(month);
-  return Promise.all(months.map(async (month) => ({ month, ...(await loadMonth(budgetId, month)) })));
+  const months = [];
+  for (let month = range.first; month <= range.last; month = addMonths(month, 1)) {
+    months.push({ month, ...(await loadMonth(budgetId, month)) });
+  }
+  return months;
 }
 
 async function flagNamesFor(budgetId: string): Promise<FlagNames> {
