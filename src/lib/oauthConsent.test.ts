@@ -83,7 +83,7 @@ describe("firstSearchParam and consentRetryUrl", () => {
 });
 
 describe("approveAuthorizationRequest", () => {
-  it("records the grant, then approves and returns the client's redirect", async () => {
+  it("approves, then records the grant and returns the client's redirect", async () => {
     oauth.getAuthorizationDetails.mockResolvedValue({ data: details, error: null });
     oauth.approveAuthorization.mockResolvedValue({
       data: { redirect_url: "https://mcp.example/callback?code=abc" },
@@ -99,8 +99,8 @@ describe("approveAuthorizationRequest", () => {
       "READ",
     );
     expect(oauth.approveAuthorization).toHaveBeenCalledWith("auth-1", { skipBrowserRedirect: true });
-    expect(mockSaveGrant.mock.invocationCallOrder[0]).toBeLessThan(
-      oauth.approveAuthorization.mock.invocationCallOrder[0],
+    expect(oauth.approveAuthorization.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSaveGrant.mock.invocationCallOrder[0],
     );
   });
 
@@ -112,10 +112,11 @@ describe("approveAuthorizationRequest", () => {
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
   });
 
-  it("returns null when Supabase refuses the approval", async () => {
+  it("returns null and leaves the grant alone when Supabase refuses the approval", async () => {
     oauth.getAuthorizationDetails.mockResolvedValue({ data: details, error: null });
     oauth.approveAuthorization.mockResolvedValue({ data: null, error: new Error("expired") });
     await expect(approveAuthorizationRequest("user-1", "auth-1", "READ_WRITE")).resolves.toBeNull();
+    expect(mockSaveGrant).not.toHaveBeenCalled();
   });
 });
 
