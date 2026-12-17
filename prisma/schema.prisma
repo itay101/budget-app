@@ -483,6 +483,7 @@ model User {
   invitesSent  Invite[]
   auditEntries AuditEntry[]
   scheduledTransactionsCreated ScheduledTransaction[]
+  apiGrants    ApiGrant[]
 
   // A partial unique index enforces email uniqueness only among active
   // users (`WHERE "deactivatedAt" IS NULL`) — Prisma's schema DSL can't
@@ -592,4 +593,28 @@ model AuditEntry {
 
   @@index([budgetId, createdAt])
   @@index([entityType, entityId])
+}
+
+// #278 / ADR 0022: how much an API Client may do. Supabase's OAuth scopes
+// are only the OpenID ones, so the app keeps its own access level.
+enum ApiAccess {
+  READ
+  READ_WRITE
+}
+
+// #278 / ADR 0022: what one User let one API Client (registered in
+// Supabase's OAuth server) do. Every /api/v1 request needs one for the
+// token's user and client; revoking deletes the row. Per User, not per
+// Budget, so it is not audited (ADR 0002).
+model ApiGrant {
+  id         String    @id @default(cuid())
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId   String
+  clientName String
+  access     ApiAccess
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, clientId])
 }

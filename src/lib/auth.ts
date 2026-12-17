@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { E2E_TEST_USER_COOKIE, isE2ETestAuthEnabled } from "@/lib/e2eTestAuth";
+import { isApiClientToken } from "@/lib/api/tokenClaims";
 import type { User } from "@prisma/client";
 
 /**
@@ -44,6 +45,17 @@ export async function getCurrentUser(): Promise<User> {
   } = await supabase.auth.getUser();
 
   if (!supabaseUser) {
+    redirect("/sign-in");
+  }
+
+  // A token Supabase's OAuth server issued to an API Client never opens a
+  // page (#278, ADR 0022), even if someone puts it in the session cookie:
+  // the pages' server actions write, and a Read only API Grant mustn't.
+  // getUser() above already verified this same token with Supabase.
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (isApiClientToken(session?.access_token)) {
     redirect("/sign-in");
   }
 

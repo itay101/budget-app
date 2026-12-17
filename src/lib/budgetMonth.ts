@@ -9,6 +9,17 @@
  */
 
 const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `YYYY-MM-DD` → its UTC midnight, or null if malformed or not a real
+ * date (2026-02-30). */
+export function parseIsoDate(input: string | undefined): Date | null {
+  const match = DATE_PATTERN.exec(input ?? "");
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+}
 
 /** `YYYY-MM` → the UTC first of that month, or null if malformed. */
 export function parseBudgetMonth(input: string): Date | null {

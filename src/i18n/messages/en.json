@@ -22,7 +22,8 @@
     "deleteAccount": "Delete account",
     "deletingAccount": "Deleting…",
     "deleteAccountWarning": "This permanently deletes your sign-in credentials — you won't be able to sign in again. Type <strong>{email}</strong> to confirm.",
-    "deleteAccountConfirmLabel": "Type \"{email}\" to confirm account deletion"
+    "deleteAccountConfirmLabel": "Type \"{email}\" to confirm account deletion",
+    "connectedApps": "Connected apps"
   },
   "accountTypes": {
     "CHECKING": "Checking",
@@ -1055,5 +1056,39 @@
     "hiddenExplainer": "Hidden payees keep their transactions but aren't suggested when you type a payee. Typing a hidden payee's name on a transaction shows it again.",
     "empty": "No payees yet. A payee is added the first time you type one on a transaction.",
     "noMatches": "No payees match “{query}”."
+  },
+  "apiConsent": {
+    "title": "Connect {client}?",
+    "intro": "{client} wants to use your budgets through the API, signed in as {email}.",
+    "accessLabel": "What it can do",
+    "access": {
+      "READ": "Read only",
+      "READ_WRITE": "Read and write"
+    },
+    "accessHint": {
+      "READ": "See your budgets, accounts, categories, payees and transactions.",
+      "READ_WRITE": "Also add and change them. Writing isn't available yet, so for now this works like Read only."
+    },
+    "approve": "Allow",
+    "deny": "Deny",
+    "revokeHint": "You can disconnect it any time from Connected apps.",
+    "invalidTitle": "This request can't be used",
+    "invalidBody": "It may have expired or been answered already. Go back to the app that sent you here and connect again.",
+    "failed": "That didn't go through. Try again."
+  },
+  "connectedApps": {
+    "title": "Connected apps",
+    "subtitle": "Apps you allowed to use your budgets through the API.",
+    "empty": "No apps are connected.",
+    "access": {
+      "READ": "Read only",
+      "READ_WRITE": "Read and write"
+    },
+    "noAccess": "No access yet",
+    "noAccessHint": "Disconnect it, and it will ask for access again the next time it connects.",
+    "connectedOn": "Connected {date}",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect {name}",
+    "cancel": "Cancel"
   }
 }
