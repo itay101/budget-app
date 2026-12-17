@@ -62,11 +62,13 @@ export function consentRetryUrl(authorizationId: string): string {
 }
 
 /**
- * Allow: records the API Grant with the access level the User picked,
- * then approves the request in Supabase. The request is read again rather
- * than trusted from the form, so the client and user can't be swapped.
- * Returns the API Client's redirect URL (with its code), or null when
- * nothing was approved.
+ * Allow: approves the request in Supabase, then records the API Grant
+ * with the access level the User picked. The grant is written only once
+ * Supabase has taken the approval, so a refused approval can't change the
+ * access an existing grant gives. The request is read again rather than
+ * trusted from the form, so the client and user can't be swapped. Returns
+ * the API Client's redirect URL (with its code), or null when nothing was
+ * approved.
  */
 export async function approveAuthorizationRequest(
   userId: string,
@@ -77,12 +79,13 @@ export async function approveAuthorizationRequest(
   const request = await consentPageRequest(userId, authorizationId);
   if (request.kind !== "consent") return null;
 
-  await saveApiGrant(userId, request.client, access);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.oauth.approveAuthorization(authorizationId, {
     skipBrowserRedirect: true,
   });
-  return error ? null : (data?.redirect_url ?? null);
+  if (error || !data?.redirect_url) return null;
+  await saveApiGrant(userId, request.client, access);
+  return data.redirect_url;
 }
 
 /** Deny: records nothing and tells the API Client no. Returns its redirect

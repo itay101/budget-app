@@ -37,8 +37,9 @@ nothing about budgets. So the consent page asks how much the app may do,
 (`ApiGrant`): one row per User and API Client, holding the client's id and
 name and the access level.
 
-- Approving writes or replaces the grant, then approves the request in
-  Supabase. Denying writes nothing.
+- Approving approves the request in Supabase, then writes or replaces the
+  grant, so a refused approval leaves any existing grant as it was.
+  Denying writes nothing.
 - When Supabase says the user already consented to this client, it skips
   straight to a redirect, and that answer doesn't name the client, so the
   app can't record a grant then. If no grant exists, the API answers 401,
