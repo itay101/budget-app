@@ -49,7 +49,10 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublicPath) {
     const signInUrl = request.nextUrl.clone();
     signInUrl.pathname = "/sign-in";
-    signInUrl.searchParams.set("next", request.nextUrl.pathname);
+    // Keep the query too: the consent page (#278) needs its
+    // authorization_id back after sign-in.
+    signInUrl.search = "";
+    signInUrl.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.redirect(signInUrl);
   }
 

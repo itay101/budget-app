@@ -1055,5 +1055,24 @@
     "hiddenExplainer": "Hidden payees keep their transactions but aren't suggested when you type a payee. Typing a hidden payee's name on a transaction shows it again.",
     "empty": "No payees yet. A payee is added the first time you type one on a transaction.",
     "noMatches": "No payees match “{query}”."
+  },
+  "apiConsent": {
+    "title": "Connect {client}?",
+    "intro": "{client} wants to use your budgets through the API, signed in as {email}.",
+    "accessLabel": "What it can do",
+    "access": {
+      "READ": "Read only",
+      "READ_WRITE": "Read and write"
+    },
+    "accessHint": {
+      "READ": "See your budgets, accounts, categories, payees and transactions.",
+      "READ_WRITE": "Also add and change them. Writing isn't available yet, so for now this works like Read only."
+    },
+    "approve": "Allow",
+    "deny": "Deny",
+    "revokeHint": "You can disconnect it any time from Connected apps.",
+    "invalidTitle": "This request can't be used",
+    "invalidBody": "It may have expired or been answered already. Go back to the app that sent you here and connect again.",
+    "failed": "That didn't go through. Try again."
   }
 }
