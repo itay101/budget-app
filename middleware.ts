@@ -33,7 +33,10 @@ export const config = {
      * - the public REST API (#278, ADR 0022), which authenticates every
      *   request with a bearer token (src/lib/api/bearer.ts), never a
      *   browser session, so a signed-out request must reach it
+     * - the MCP endpoint and its OAuth discovery document (#282, ADR 0023),
+     *   for the same reason: a client with no session must get the 401 and
+     *   read the metadata that tells it where to sign in
      */
-    "/((?!_next/static|_next/image|favicon.ico|apple-icon|icon|api/cron|api/e2e-test-login|api/v1/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|apple-icon|icon|api/cron|api/e2e-test-login|api/v1/|api/mcp|\\.well-known/).*)",
   ],
 };
