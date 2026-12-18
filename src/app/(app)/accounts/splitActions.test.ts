@@ -5,6 +5,7 @@ import { applyBalanceDelta } from "./ledger";
 import { createSplitLines, deleteSplitLines } from "./splitTransactions";
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
+jest.mock("@/lib/auth", () => ({ getCurrentUser: jest.fn() }));
 jest.mock("@/lib/authorization", () => ({
   requireAccountAccess: jest.fn(),
   requireBudgetAccess: jest.fn(),
