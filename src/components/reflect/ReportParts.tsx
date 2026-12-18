@@ -27,12 +27,20 @@ export function percentOf(value: number, max: number): number {
   return value <= 0 || max <= 0 ? 0 : Math.max(1, roundDiv(value * 100, max));
 }
 
-/** An amount; a negative one shows in green (a refund, say, where positive means money out). */
+/** How a zero in a report's month table reads: quietly, so the months with money stand out. */
+export const ZERO_AMOUNT = "text-neutral-400";
+
+/**
+ * An amount; a negative one shows in green (a refund, say, where positive
+ * means money out), and a zero reads quietly, so the months with money in
+ * them stand out (Mint, #305).
+ */
 export function Amount({ value, currency }: { value: number; currency: string }) {
-  return <span className={value < 0 ? "text-success" : undefined}>{formatMilliunitsLtr(value, currency)}</span>;
+  const tone = value < 0 ? "text-success" : value === 0 ? ZERO_AMOUNT : undefined;
+  return <span className={tone}>{formatMilliunitsLtr(value, currency)}</span>;
 }
 
-/** A report panel: a white card with a hairline border. */
+/** A report panel: a flat white card with a hairline border, like the budget screen's. */
 export function Card({
   id,
   title,
@@ -49,7 +57,7 @@ export function Card({
   return (
     <section
       aria-labelledby={id}
-      className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0 shadow-sm"
+      className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0"
     >
       <header className="flex flex-wrap items-start justify-between gap-200 px-300 pt-300 pb-200">
         <div>
@@ -77,10 +85,10 @@ export function StatTile({
   valueClassName?: string;
 }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-0 px-300 py-200 shadow-sm">
-      <dt className="text-small font-medium text-neutral-600">{label}</dt>
-      <dd className={`mt-1 text-h2 ${valueClassName}`}>{value}</dd>
-      {note && <dd className="text-small text-neutral-600">{note}</dd>}
+    <div className="rounded-xl border border-neutral-200 bg-neutral-0 px-300 py-200">
+      <dt className="text-small font-medium text-neutral-500">{label}</dt>
+      <dd className={`mt-1 text-h2 tabular-nums ${valueClassName}`}>{value}</dd>
+      {note && <dd className="mt-0.5 text-small text-neutral-500">{note}</dd>}
     </div>
   );
 }
@@ -107,8 +115,8 @@ export function MonthTableHead({
   const columns = summaries ?? [t("average"), t("total")];
   return (
     <thead>
-      <tr className="bg-neutral-100 text-neutral-600">
-        <th scope="col" className="sticky start-0 bg-neutral-100 px-300 py-100 text-start font-medium">
+      <tr className="bg-neutral-50 text-neutral-500">
+        <th scope="col" className="sticky start-0 bg-neutral-50 px-300 py-100 text-start font-medium">
           {label}
         </th>
         {months.map((month) => (

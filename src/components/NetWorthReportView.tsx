@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { formatMilliunits, formatMilliunitsLtr } from "@/lib/money";
 import type { NetWorthAccount, NetWorthReport } from "@/lib/netWorthReport";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
 import { NetWorthChart, NetWorthLegend } from "@/components/reflect/NetWorthChart";
 
 /** Green when it went up (or is above zero), red when down (or below). */
@@ -101,7 +101,9 @@ function Row({
       </th>
       {values.map((value, i) => (
         <td key={i} className={cell}>
-          <span className={kind === "net" ? signClass(value) : undefined}>{formatMilliunitsLtr(value, currency)}</span>
+          <span className={value === 0 ? ZERO_AMOUNT : kind === "net" ? signClass(value) : undefined}>
+            {formatMilliunitsLtr(value, currency)}
+          </span>
         </td>
       ))}
     </tr>

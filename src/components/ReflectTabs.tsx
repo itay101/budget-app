@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { Icon } from "@/components/Icon";
 
 /** The Reflect reports (#246). Each new report adds its tab here, and its name to `reflect.tabs`. */
 const REFLECT_REPORTS = [
-  { href: "/reflect/spending", label: "spending" },
-  { href: "/reflect/income-expense", label: "incomeExpense" },
-  { href: "/reflect/net-worth", label: "netWorth" },
-  { href: "/reflect/age-of-money", label: "ageOfMoney" },
+  { href: "/reflect/spending", label: "spending", icon: "donut_small" },
+  { href: "/reflect/income-expense", label: "incomeExpense", icon: "swap_vert" },
+  { href: "/reflect/net-worth", label: "netWorth", icon: "trending_up" },
+  { href: "/reflect/age-of-money", label: "ageOfMoney", icon: "hourglass_top" },
 ] as const;
 
 /** The top of every Reflect report: the heading and the tabs. */
@@ -28,7 +29,10 @@ export function ReflectHeader({ active, query }: { active: string; query: string
 function ReflectTabs({ active, query }: { active: string; query: string }) {
   const t = useTranslations("reflect.tabs");
   return (
-    <nav aria-label={t("ariaLabel")} className="flex gap-100 border-b border-neutral-200">
+    <nav
+      aria-label={t("ariaLabel")}
+      className="-mx-200 flex gap-1 overflow-x-auto px-200 shadow-[inset_0_-1px_0_var(--color-neutral-200)] [scrollbar-width:none] sm:mx-0 sm:px-0"
+    >
       {REFLECT_REPORTS.map((report) => {
         const current = report.href === active;
         return (
@@ -37,13 +41,14 @@ function ReflectTabs({ active, query }: { active: string; query: string }) {
             href={`${report.href}?${query}`}
             aria-current={current ? "page" : undefined}
             className={
-              "-mb-px border-b-2 px-200 py-100 text-body font-medium " +
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-200 py-2.5 text-body font-medium outline-none focus-visible:bg-neutral-100 " +
               (current
-                ? "border-brand-700 text-brand-700"
-                : "border-transparent text-neutral-600 hover:text-neutral-800")
+                ? "border-brand-700 text-brand-800"
+                : "border-transparent text-neutral-600 hover:border-neutral-300 hover:text-neutral-800")
             }
           >
-            {t(report.label)}
+            <Icon name={report.icon} className="text-[20px]" />
+            <span>{t(report.label)}</span>
           </Link>
         );
       })}

@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { roundDiv, SPENDING_UNCATEGORIZED_ID } from "@/lib/spendingReport";
 import { INCOME_NO_PAYEE_ID, type IncomeExpenseReport, type IncomeLine } from "@/lib/incomeExpenseReport";
-import { Card, MonthTableHead, StatTile, TABLE_CELL } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, StatTile, TABLE_CELL, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
 import { ChartLegend, MonthColumnChart, type ChartSeries } from "@/components/reflect/MonthColumnChart";
 
 /** A net figure: green when money was left over, red when more went out than came in. */
@@ -97,7 +97,9 @@ function Row({
     kind === "line"
       ? "sticky start-0 bg-neutral-0 py-100 ps-10 pe-200 text-start font-normal group-hover/row:bg-neutral-100"
       : "sticky start-0 bg-neutral-0 px-300 py-100 text-start";
-  const figure = (value: number) => <span className={valueClassName?.(value)}>{formatMilliunitsLtr(value, currency)}</span>;
+  const figure = (value: number) => (
+    <span className={value === 0 ? ZERO_AMOUNT : valueClassName?.(value)}>{formatMilliunitsLtr(value, currency)}</span>
+  );
   return (
     <tr className={rowClass}>
       <th scope="row" className={nameClass}>
