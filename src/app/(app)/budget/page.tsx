@@ -29,7 +29,7 @@ import { AddCategoryGroupPopover } from "@/components/AddCategoryGroupPopover";
 import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
 import { CategoryDeleteProvider } from "@/components/DeleteCategoryDialog";
-import { UncategorizedSection } from "@/components/UncategorizedSection";
+import { UncategorizedNotice } from "@/components/UncategorizedNotice";
 import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
 import {
   createCategory,
@@ -64,8 +64,8 @@ export const dynamic = "force-dynamic";
  * `&filter=` picks a quick filter (#171). All is the normal budget, with
  * hidden categories collapsed into their own section; every other filter
  * lists the matching categories, hidden ones included, in their real
- * groups. The Uncategorized row, when the month has one, stays pinned at
- * the top under every filter (#225).
+ * groups. The Uncategorized notice, when the month has one, shows above
+ * the filters under every filter (#225, #292).
  */
 export default async function BudgetPage({
   searchParams,
@@ -168,6 +168,9 @@ export default async function BudgetPage({
         />
 
         <div className="space-y-200">
+          {/* Uncategorized money, as a notice rather than a table group
+              (#292). Shown under every quick filter. */}
+          <UncategorizedNotice row={uncategorized} month={monthKey} currency={budget.currency} />
           <UnderfundedBanner
             totals={totals}
             counts={underfundedBanner(allRows)}
@@ -190,8 +193,6 @@ export default async function BudgetPage({
               <div className="hidden text-end sm:block">{tTable("activity")}</div>
               <div className="hidden text-end sm:block">{tTable("available")}</div>
             </div>
-
-            <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
 
             {table.groups.map((group) => (
               <CategoryGroupSection

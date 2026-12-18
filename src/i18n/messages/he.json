@@ -240,7 +240,9 @@
     "uncategorized": {
       "name": "ללא קטגוריה",
       "nudge": "{count, plural, =1 {עסקה אחת צריכה קטגוריה} other {# עסקאות צריכות קטגוריה}}",
-      "budgetedTooltip": "במקום לתקצב כאן, כדאי לשייך את העסקאות לקטגוריה"
+      "categorize": "שיוך לקטגוריה",
+      "waiting": "{amount} ממתינים לשיוך",
+      "overspent": "{amount} הוצאו בלי קטגוריה"
     },
     "target": {
       "overspentBar": "חריגה {excess}",

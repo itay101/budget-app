@@ -240,7 +240,9 @@
     "uncategorized": {
       "name": "Uncategorized",
       "nudge": "{count, plural, =1 {# needs a category} other {# need a category}}",
-      "budgetedTooltip": "Categorize these transactions instead of budgeting here"
+      "categorize": "Categorize",
+      "waiting": "{amount} is waiting to be sorted",
+      "overspent": "{amount} spent with no category"
     },
     "target": {
       "overspentBar": "Overspent {excess}",
