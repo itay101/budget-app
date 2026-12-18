@@ -1,4 +1,5 @@
 import type { AuditEntityType, Prisma } from "@prisma/client";
+import { currentApiClient } from "@/lib/api/clientContext";
 
 /**
  * The interactive-transaction client every audit write goes through, so an
@@ -62,6 +63,18 @@ export interface AuditEntryInput {
   changes: FieldDiff;
 }
 
+/** The row to write for an entry: its diff as JSON, plus the API Client it
+ * came through when the change was made through the REST API or the MCP
+ * server (withApiClient). */
+function auditRow(entry: AuditEntryInput): Prisma.AuditEntryUncheckedCreateInput {
+  const apiClientName = currentApiClient();
+  return {
+    ...entry,
+    changes: entry.changes as Prisma.InputJsonValue,
+    ...(apiClientName ? { apiClientName } : {}),
+  };
+}
+
 /**
  * Writes a single AuditEntry — always via the caller's interactive
  * `tx`, so the entry commits atomically with the mutation it records
@@ -74,9 +87,7 @@ export async function recordAuditEntry(
   entry: AuditEntryInput,
 ): Promise<void> {
   if (Object.keys(entry.changes).length === 0) return;
-  await tx.auditEntry.create({
-    data: { ...entry, changes: entry.changes as Prisma.InputJsonValue },
-  });
+  await tx.auditEntry.create({ data: auditRow(entry) });
 }
 
 /**
@@ -192,10 +203,5 @@ export async function recordAuditEntries(
 ): Promise<void> {
   const nonEmpty = entries.filter((entry) => Object.keys(entry.changes).length > 0);
   if (nonEmpty.length === 0) return;
-  await tx.auditEntry.createMany({
-    data: nonEmpty.map((entry) => ({
-      ...entry,
-      changes: entry.changes as Prisma.InputJsonValue,
-    })),
-  });
+  await tx.auditEntry.createMany({ data: nonEmpty.map(auditRow) });
 }
