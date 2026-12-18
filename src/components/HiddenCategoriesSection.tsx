@@ -63,7 +63,7 @@ export function HiddenCategoriesSection({
 
   function categoryNameCell(category: HiddenCategoryRow) {
     return (
-      <div className="col-span-2 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:col-span-1">
+      <div className="order-1 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:order-none sm:col-span-1">
         <span className="min-w-20 truncate" title={`${category.name} — ${category.groupName}`}>
           <bdi>{category.name}</bdi>
         </span>

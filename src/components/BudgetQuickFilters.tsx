@@ -97,7 +97,7 @@ export function QuickFilterBar({
 }) {
   const t = useTranslations("budget.quickFilters");
   return (
-    <nav aria-label={t("label")} className="-mx-200 overflow-x-auto px-200 pb-1 sm:mx-0 sm:px-0">
+    <nav aria-label={t("label")} className="-mx-200 overflow-x-auto px-200 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <ul className="flex gap-2 sm:flex-wrap">
         {QUICK_FILTERS.map(({ key }) => {
           const active = key === filter;

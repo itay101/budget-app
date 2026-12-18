@@ -59,7 +59,7 @@ export function TargetCell({
   const fmt = (milliunits: number) => formatMilliunitsLtr(milliunits, currency);
   const overspend = overspendBar(row, fmt);
   const progress = month && targetProgress(row, month);
-  const placement = "col-span-2 min-w-0 sm:col-span-4 sm:row-start-2 lg:col-span-1 lg:row-start-auto";
+  const placement = "order-3 col-span-2 min-w-0 sm:order-none sm:col-span-4 sm:row-start-2 lg:col-span-1 lg:row-start-auto";
 
   if (!row.target && !overspend) {
     return (

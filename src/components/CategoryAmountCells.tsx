@@ -57,7 +57,7 @@ export function CategoryAmountCells({
     <>
       <form
         action={setBudgeted}
-        className="group/budgeted col-span-2 sm:col-span-1 sm:flex sm:items-center sm:justify-end sm:gap-1"
+        className="group/budgeted order-4 sm:order-none sm:col-span-1 sm:flex sm:items-center sm:justify-end sm:gap-1"
       >
         <input type="hidden" name="categoryId" value={category.id} />
         <input type="hidden" name="month" value={month} />
@@ -80,7 +80,7 @@ export function CategoryAmountCells({
           </button>
         </div>
       </form>
-      <div className="text-neutral-800 sm:col-span-1 sm:text-end">
+      <div className="order-5 self-end text-end text-neutral-800 sm:order-none sm:col-span-1 sm:self-auto">
         <div className="text-small text-neutral-600 sm:hidden">{t("activity")}</div>
         <ActivityLink
           categoryId={category.id}
@@ -89,8 +89,8 @@ export function CategoryAmountCells({
           currency={currency}
         />
       </div>
-      <div className="sm:col-span-1 sm:text-end">
-        <div className="text-small text-neutral-600 sm:hidden">{t("available")}</div>
+      <div className="order-2 text-end sm:order-none sm:col-span-1">
+        <div className="sr-only sm:hidden">{t("available")}</div>
         <MoveMoneyPopover
           categoryId={category.id}
           categoryName={category.name}
