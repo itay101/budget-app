@@ -75,8 +75,12 @@ export function MobileNavShell({
 
       <div
         className={
-          "fixed inset-y-0 start-0 z-40 overflow-y-auto bg-neutral-0 shadow-xl transition-transform duration-200 ease-in-out " +
-          "md:static md:z-auto md:translate-x-0 md:shadow-none " +
+          // h-dvh, not inset-y-0: on an iPhone the drawer stops above
+          // Safari's toolbar, so Settings at its foot isn't hidden behind it.
+          // From md the column is sticky and one screen tall, so a long page
+          // (the budget) can't push Connected apps and Settings below the fold.
+          "fixed top-0 start-0 z-40 h-dvh overflow-y-auto bg-neutral-0 shadow-xl transition-transform duration-200 ease-in-out " +
+          "md:sticky md:z-auto md:translate-x-0 md:self-start md:shadow-none " +
           // The drawer slides in from the start edge: the right in Hebrew. The RTL
           // offset is mobile-only, so it can't outrank md:translate-x-0 (#199).
           (open ? "translate-x-0" : "-translate-x-full max-md:rtl:translate-x-full")
