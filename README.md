@@ -16,9 +16,10 @@ same convention YNAB's own API uses — `$12.34` is `12340`. See
 
 ## Design system
 
-UI colors, typography, and spacing follow [`design.md`](./design.md) (the
-Atlassian Design System), applied as Tailwind tokens in
-[`tailwind.config.ts`](./tailwind.config.ts) — `brand`/`neutral`/`success`/
+UI colors, typography, and spacing follow [`design.md`](./design.md) (Mint:
+calm paper, one deep teal, colour only for money states, Rubik), applied as
+Tailwind tokens in the `@theme` block of
+[`src/app/globals.css`](./src/app/globals.css) — `brand`/`neutral`/`success`/
 `warning`/`danger`/`discovery`/`info` colors, and `display`/`h1`/`h2`/`h3`/
 `body`/`small` text sizes.
 

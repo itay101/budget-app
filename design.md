@@ -1,67 +1,63 @@
-# Atlassian Design System
+# Mint: the budget app's design language
 
-## Overview
+Mint replaced the copied Atlassian theme in December 2026 (#292). The idea in one line: **calm and clear**. Warm paper, one deep teal, and colour only where money needs attention. Every token lives in `src/app/globals.css` (`@theme`); use the Tailwind utilities, never raw hex values in components.
 
-Atlassian's design language is built around **clarity**, **consistency**, and **purposeful density**. It serves millions of users across products like Jira, Confluence, Trello, and Bitbucket.
+## Colour
 
-## Brand Colors
+### Brand
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| Blue 700 | `#1868DB` | Primary actions, links, focus states |
-| Blue 800 | `#0055CC` | Hover states |
-| Blue 900 | `#09326C` | Active/pressed states |
-| Neutral 0 | `#FFFFFF` | Surface backgrounds |
-| Neutral 100 | `#F7F8F9` | Secondary backgrounds |
-| Neutral 200 | `#DCDFE4` | Borders, dividers |
-| Neutral 800 | `#172B4D` | Primary text |
-| Neutral 600 | `#44546F` | Secondary text |
+| Token | Hex | Use |
+|-------|-----|-----|
+| `brand-50` | `#E6F2EE` | Active navigation, soft highlights |
+| `brand-100` | `#CFE8DF` | Badges on brand-50 |
+| `brand-700` | `#0E7C66` | Primary buttons, links, focus rings |
+| `brand-800` | `#0B6654` | Hover |
+| `brand-900` | `#094F42` | Pressed, text on brand-50 |
 
-### Status Colors
+### Neutrals
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| Green 700 | `#22A06B` | Success states |
-| Yellow 600 | `#B38600` | Warning states |
-| Red 700 | `#CA3521` | Error states |
-| Purple 700 | `#6E5DC6` | Discovery, new features |
-| Teal 600 | `#1D7F8C` | Information states |
+A full scale from `neutral-0` (`#FFFFFF`, surfaces) through `neutral-100` (`#F2F4F0`, the page's paper) and `neutral-200` (`#E1E5DE`, borders) to `neutral-600` (`#56615A`, secondary text) and `neutral-800` (`#1F2A24`, primary text). All of 50 to 900 are defined, so no Tailwind default grey shows through.
 
-## Typography
+### Money states
 
-**Primary Font:** Atlassian Sans (proprietary), falling back to system fonts
+Colour means something about money, so it is reserved for it.
 
-**Monospace:** Atlassian Mono, Menlo, Monaco, Consolas, monospace
+| Token | Hex | Meaning |
+|-------|-----|---------|
+| `success` | `#1E7A45` | Funded, positive where it matters |
+| `warning` | `#8A5A0B` | Short of target, credit to cover |
+| `danger` | `#B42D2D` | Overspent, negative balance, errors |
 
-### Type Scale
+Ordinary balances are neutral text; only a negative one turns red. Each `target-*` status has a solid, a `-bg` tint and a `-fg` text colour for chips.
 
-| Role | Size | Line Height | Weight |
-|------|------|-------------|--------|
-| Display | 35px | 40px | 500 |
-| Heading 1 | 29px | 32px | 600 |
-| Heading 2 | 24px | 28px | 500 |
-| Heading 3 | 20px | 24px | 500 |
-| Body | 14px | 20px | 400 |
-| Small | 12px | 16px | 400 |
+### Charts
 
-## Spacing
+`series-1` (teal `#0E7C66`) then `series-2` (orange `#D9822B`). Never use status colours for series.
 
-Based on 8px grid: space.100 = 8px, space.200 = 16px, space.300 = 24px, space.400 = 32px
+## Type
 
-## Do's and Don'ts
+**Rubik** for everything, loaded by `next/font` with Latin and Hebrew subsets, so English and Hebrew share one look. Figures are tabular across the app so amounts line up.
 
-### Do's
-- Use Blue 700 for primary interactive elements
-- Maintain 4.5:1 contrast ratio for text
-- Use consistent spacing from the 8px grid
+| Role | Size / line | Weight |
+|------|-------------|--------|
+| Display | 35 / 40 | 500 |
+| Heading 1 | 29 / 32 | 700 |
+| Heading 2 | 24 / 28 | 500 |
+| Heading 3 | 20 / 24 | 500 |
+| Body | 14 / 20 | 400 |
+| Small | 12 / 16 | 400 |
 
-### Don'ts
-- Don't use color alone to convey meaning
-- Don't use custom fonts outside the type system
-- Don't create custom button styles
+## Shape and space
 
-## Resources
+- Corners: `rounded-sm` 8px for controls, `rounded-lg` 12px for rows and cards, `rounded-xl` 16px for panels, `rounded-full` for chips.
+- Spacing on an 8px grid: `100` 8px, `200` 16px, `300` 24px, `400` 32px.
+- Touch targets at least 36px tall in lists, 40px for navigation.
 
-- [Atlassian Design System](https://atlassian.design/)
+## Principles
 
-<!-- Source: https://designmd.app/brands/atlassian · designmd.app -->
+- **One thing loud per screen.** Ready to Assign on the budget, the balance on a register. Everything else is quiet.
+- **Read first, edit on tap.** Rows show values; inputs appear when you choose to change something.
+- **Colour only for money.** Don't decorate with status colours.
+- **Mirror, don't translate layouts.** Use logical utilities (`ms-`, `ps-`, `start-`, `text-start`) so Hebrew mirrors cleanly; keep amounts `dir="ltr"`.
+- Don't use colour alone to convey meaning: pair it with a word or icon.
+- Keep text contrast at 4.5:1 or better.
