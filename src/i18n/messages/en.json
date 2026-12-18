@@ -187,8 +187,10 @@
       "nameLabel": "Category group name",
       "needed": "{amount} needed",
       "locked": "Payment categories follow their accounts",
-      "rename": "Rename category group",
-      "delete": "Delete empty category group"
+      "edit": "Edit category group",
+      "drag": "Drag to reorder category groups",
+      "deleteGroup": "Delete category group",
+      "deleteHint": "Only an empty group can be deleted."
     },
     "category": {
       "drag": "Drag to reorder or move to another group",
@@ -197,7 +199,8 @@
       "hide": "Hide category",
       "unhide": "Unhide category",
       "nameLabel": "Category name",
-      "rename": "Rename category"
+      "editTitle": "Edit category",
+      "paymentName": "A payment category takes its card's name."
     },
     "addGroup": {
       "title": "Add category group"
@@ -321,6 +324,10 @@
       "fundedSoFar": "Funded so far",
       "due": "Due",
       "wholeTarget": "Whole target"
+    },
+    "reorder": {
+      "moveUp": "Move up",
+      "moveDown": "Move down"
     }
   },
   "accounts": {

@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
-import { CategoryRenameForm } from "@/components/CategoryRenameForm";
-import { DeleteCategoryButton } from "@/components/DeleteCategoryDialog";
+import { CategoryEditButton } from "@/components/CategoryEditButton";
 import type { TargetActions } from "@/components/TargetEditor";
 import { useServerAction } from "@/components/useServerAction";
 import type { BudgetCategoryRow as Row } from "@/lib/budget";
@@ -53,9 +51,6 @@ export function HiddenCategoriesSection({
   targetActions: TargetActions;
   categoryOptions: GroupOption[];
 }) {
-  const [renamingCategoryId, setRenamingCategoryId] = useState<string | null>(
-    null,
-  );
   const unhideAction = useServerAction(setCategoryHidden);
   const t = useTranslations("budget.hidden");
   const tCategory = useTranslations("budget.category");
@@ -67,18 +62,7 @@ export function HiddenCategoriesSection({
   }
 
   function categoryNameCell(category: HiddenCategoryRow) {
-    return renamingCategoryId === category.id ? (
-      <CategoryRenameForm
-        category={category}
-        renameCategory={renameCategory}
-        onClose={() => setRenamingCategoryId(null)}
-        extra={
-          <DeleteCategoryButton
-            category={category}
-          />
-        }
-      />
-    ) : (
+    return (
       <div className="col-span-2 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:col-span-1">
         <span className="min-w-20 truncate" title={`${category.name} — ${category.groupName}`}>
           <bdi>{category.name}</bdi>
@@ -86,14 +70,11 @@ export function HiddenCategoriesSection({
         <span className="min-w-0 truncate text-small font-normal text-neutral-400 lg:hidden 2xl:inline">
           — <bdi>{category.groupName}</bdi>
         </span>
-        <button
-          type="button"
-          onClick={() => setRenamingCategoryId(category.id)}
-          title={tCategory("rename")}
-          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
-        >
-          <Icon name="edit" label={tCategory("rename")} />
-        </button>
+        <CategoryEditButton
+          category={category}
+          renameCategory={renameCategory}
+          setCategoryHidden={setCategoryHidden}
+        />
         <button
           type="button"
           onClick={() => handleUnhide(category.id)}
@@ -136,6 +117,7 @@ export function HiddenCategoriesSection({
           transferAvailable={transferAvailable}
           targetActions={targetActions}
           categoryOptions={categoryOptions}
+          className="group/row"
           nameCell={categoryNameCell(category)}
         />
       ))}
