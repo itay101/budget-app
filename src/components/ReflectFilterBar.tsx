@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatBudgetMonth, monthLabel } from "@/lib/budgetMonth";
 import { intlLocale, type Locale } from "@/lib/locale";
@@ -9,35 +10,75 @@ import {
   type ReflectFilters,
 } from "@/lib/reflectFilters";
 import type { ReflectOptions } from "@/lib/reflect";
+import { Icon } from "@/components/Icon";
+import { CloseFilterPanels } from "@/components/reflect/CloseFilterPanels";
 
-const chipBase = "cursor-pointer rounded-sm border px-2 py-1 text-small ";
-const panelClass = "mt-100 max-h-72 overflow-y-auto rounded-sm border border-neutral-200 bg-neutral-0 p-200";
+const panelClass =
+  "absolute start-0 top-full z-30 mt-2 max-h-80 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-neutral-200 bg-neutral-0 p-200 shadow-lg";
 const fieldClass =
-  "mt-1 block rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700";
-const checkLabel = "flex items-center gap-100 text-body text-neutral-800";
+  "mt-1 block rounded-md border border-neutral-300 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700";
+const checkLabel = "flex items-center gap-100 rounded-md px-1 py-0.5 text-body text-neutral-800 hover:bg-neutral-50";
 
-function chipClass(active: boolean): string {
-  return chipBase + (active ? "border-brand-700 bg-brand-700/10 text-brand-700" : "border-neutral-200 text-neutral-600 hover:bg-neutral-100");
+/**
+ * A filter chip that opens a floating panel: a native <details>, so it
+ * works without JavaScript. Mint pill with an icon and an open/close
+ * arrow in place of the browser's triangle. The chips share one `name`,
+ * so opening one closes the others.
+ */
+function FilterChip({
+  icon,
+  label,
+  active,
+  children,
+}: {
+  icon: string;
+  label: string;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details name="reflect-filter" className="group/chip relative">
+      <summary
+        className={
+          "flex min-h-9 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-full border ps-3 pe-2 text-small font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-700 [&::-webkit-details-marker]:hidden " +
+          (active
+            ? "border-brand-700 bg-brand-50 text-brand-800"
+            : "border-neutral-300 bg-neutral-0 text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50")
+        }
+      >
+        <Icon name={icon} className="text-[18px]" />
+        <span>{label}</span>
+        <Icon name="expand_more" className="text-[18px] transition-transform group-open/chip:rotate-180" />
+      </summary>
+      {children}
+    </details>
+  );
 }
 
+/** The date presets as one segmented control; on a phone it scrolls sideways. */
 function PresetLinks({ path, filters }: { path: string; filters: ReflectFilters }) {
   const t = useTranslations("reflect.filters");
   return (
-    <nav aria-label={t("dateRange")} className="flex flex-wrap gap-100">
-      {REFLECT_PRESETS.map((preset) => {
-        const active = filters.preset === preset;
-        return (
-          <Link
-            key={preset}
-            href={`${path}?${reflectQuery({ ...filters, preset })}`}
-            aria-current={active ? "true" : undefined}
-            className={chipClass(active)}
-          >
-            {t(`presets.${preset}`)}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="-mx-200 overflow-x-auto px-200 sm:mx-0 sm:px-0">
+      <nav aria-label={t("dateRange")} className="flex w-max gap-1 rounded-full bg-neutral-200/60 p-1">
+        {REFLECT_PRESETS.map((preset) => {
+          const active = filters.preset === preset;
+          return (
+            <Link
+              key={preset}
+              href={`${path}?${reflectQuery({ ...filters, preset })}`}
+              aria-current={active ? "true" : undefined}
+              className={
+                "whitespace-nowrap rounded-full px-3 py-1.5 text-small font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand-700 " +
+                (active ? "bg-neutral-0 text-brand-800 shadow-sm" : "text-neutral-600 hover:text-neutral-800")
+              }
+            >
+              {t(`presets.${preset}`)}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
@@ -53,10 +94,11 @@ function CustomRange({ filters }: { filters: ReflectFilters }) {
   const locale = intlLocale(useLocale() as Locale);
   const month = (date: Date) => monthLabel(date, "short", locale);
   return (
-    <details>
-      <summary className={chipClass(custom)}>
-        {custom ? t("range", { from: month(filters.from), to: month(filters.to) }) : t("customRange")}
-      </summary>
+    <FilterChip
+      icon="calendar_month"
+      label={custom ? t("range", { from: month(filters.from), to: month(filters.to) }) : t("customRange")}
+      active={custom}
+    >
       <div className={panelClass + " flex flex-wrap gap-200"}>
         <label className="text-small text-neutral-600">
           {t("from")}
@@ -67,16 +109,15 @@ function CustomRange({ filters }: { filters: ReflectFilters }) {
           <input type="month" name="to" defaultValue={value(filters.to)} className={fieldClass} />
         </label>
       </div>
-    </details>
+    </FilterChip>
   );
 }
 
 function AccountPicker({ options, picked }: { options: ReflectOptions["accounts"]; picked: Set<string> }) {
   const t = useTranslations("reflect.filters");
   return (
-    <details>
-      <summary className={chipClass(picked.size > 0)}>{t("accountCount", { count: picked.size })}</summary>
-      <fieldset className={panelClass + " space-y-100"}>
+    <FilterChip icon="account_balance" label={t("accountCount", { count: picked.size })} active={picked.size > 0}>
+      <fieldset className={panelClass + " space-y-1"}>
         <legend className="sr-only">{t("accounts")}</legend>
         {options.map((account) => (
           <label key={account.id} className={checkLabel}>
@@ -86,7 +127,7 @@ function AccountPicker({ options, picked }: { options: ReflectOptions["accounts"
           </label>
         ))}
       </fieldset>
-    </details>
+    </FilterChip>
   );
 }
 
@@ -102,15 +143,14 @@ function CategoryCheckbox({ id, name, picked }: { id: string; name: string; pick
 function CategoryPicker({ groups, picked }: { groups: ReflectOptions["categoryGroups"]; picked: Set<string> }) {
   const t = useTranslations("reflect.filters");
   return (
-    <details>
-      <summary className={chipClass(picked.size > 0)}>{t("categoryCount", { count: picked.size })}</summary>
+    <FilterChip icon="sell" label={t("categoryCount", { count: picked.size })} active={picked.size > 0}>
       <fieldset className={panelClass + " space-y-200"}>
         <legend className="sr-only">{t("categories")}</legend>
         <CategoryCheckbox id={REFLECT_UNCATEGORIZED} name={t("uncategorized")} picked={picked} />
         {groups.map((group) => (
           <div key={group.id} role="group" aria-label={group.name} className="space-y-100">
-            <p className="text-small font-medium text-neutral-600">{group.name}</p>
-            <div className="space-y-100 pl-200">
+            <p className="px-1 text-small font-medium text-neutral-500">{group.name}</p>
+            <div className="space-y-1 ps-200">
               {group.categories.map((category) => (
                 <CategoryCheckbox key={category.id} id={category.id} name={category.name} picked={picked} />
               ))}
@@ -118,7 +158,7 @@ function CategoryPicker({ groups, picked }: { groups: ReflectOptions["categoryGr
           </div>
         ))}
       </fieldset>
-    </details>
+    </FilterChip>
   );
 }
 
@@ -141,9 +181,10 @@ function ClearFilters({
   return (
     <Link
       href={`${path}?${reflectQuery({ ...filters, accountIds: [], categoryIds: [] })}`}
-      className="px-100 py-1 text-small text-brand-700 hover:underline"
+      className="flex min-h-9 items-center gap-1 rounded-full px-2 text-small font-medium text-brand-700 hover:bg-brand-50"
     >
-      {t("clear")}
+      <Icon name="close" className="text-[18px]" />
+      <span>{t("clear")}</span>
     </Link>
   );
 }
@@ -171,16 +212,22 @@ export function ReflectFilterBar({
 }) {
   const t = useTranslations("reflect.filters");
   return (
-    <form method="get" action={path} className="space-y-200" aria-label={t("ariaLabel")}>
+    <form
+      method="get"
+      action={path}
+      className="flex flex-col gap-200 xl:flex-row xl:items-center"
+      aria-label={t("ariaLabel")}
+    >
+      <CloseFilterPanels />
       <PresetLinks path={path} filters={filters} />
       {filters.preset && <input type="hidden" name="range" value={filters.preset} />}
-      <div className="flex flex-wrap items-start gap-200">
+      <div className="flex flex-wrap items-center gap-2">
         <CustomRange filters={filters} />
         {showAccounts && <AccountPicker options={options.accounts} picked={new Set(filters.accountIds)} />}
         {showCategories && <CategoryPicker groups={options.categoryGroups} picked={new Set(filters.categoryIds)} />}
         <button
           type="submit"
-          className="rounded-sm bg-brand-700 px-300 py-1 text-small font-medium text-neutral-0 hover:bg-brand-800"
+          className="min-h-9 rounded-full bg-brand-700 px-4 text-small font-medium text-neutral-0 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
         >
           {t("apply")}
         </button>
