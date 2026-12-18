@@ -7,11 +7,12 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { accessibleBudgetWhere, requireTransactionAccess } from "@/lib/authorization";
+import { requireTransactionAccess } from "@/lib/authorization";
 import { diffFields, recordAuditEntries } from "@/lib/audit";
 import { UserError } from "@/lib/userError";
 import { applyBalanceDelta } from "./ledger";
 import { importedPayeeResolver } from "./importedPayee";
+import { approveTransactionsAs } from "./transactionWrites";
 
 function revalidateReviewPaths(accountIds: string[], { budget = false } = {}): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
@@ -35,35 +36,8 @@ export async function approveTransactions(formData: FormData) {
   }
 
   const user = await getCurrentUser();
-  const pending = await prisma.transaction.findMany({
-    where: {
-      id: { in: transactionIds.map(String) },
-      approved: false,
-      account: { budget: { deleted: false, ...accessibleBudgetWhere(user.id) } },
-    },
-    select: { id: true, accountId: true, account: { select: { budgetId: true } } },
-  });
-  if (pending.length === 0) return;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.transaction.updateMany({
-      where: { id: { in: pending.map((t) => t.id) } },
-      data: { approved: true },
-    });
-    await recordAuditEntries(
-      tx,
-      pending.map((t) => ({
-        budgetId: t.account.budgetId,
-        entityType: "TRANSACTION" as const,
-        entityId: t.id,
-        action: "updated",
-        actorId: user.id,
-        changes: diffFields({ approved: false }, { approved: true }),
-      })),
-    );
-  });
-
-  revalidateReviewPaths(pending.map((t) => t.accountId));
+  const accountIds = await approveTransactionsAs(user, transactionIds.map(String));
+  if (accountIds.length > 0) revalidateReviewPaths(accountIds);
 }
 
 /**

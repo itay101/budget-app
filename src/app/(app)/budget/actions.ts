@@ -25,6 +25,7 @@ import { planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 import { UserError } from "@/lib/userError";
+import { setAssignedAs } from "./assignWrites";
 import type { UserErrorKey } from "@/lib/userErrorInfo";
 
 /**
@@ -638,37 +639,21 @@ export async function transferAvailable(formData: FormData) {
 }
 
 export async function setBudgeted(formData: FormData) {
-  const { categoryId, month, actorId, budgetId } = await requireCategoryMonth(formData);
-  const budgeted = numberToMilliunits(Number(formData.get("amount") ?? "0") || 0);
-
-  const before = await prisma.categoryMonth.findUnique({
-    where: { categoryId_month: { categoryId, month } },
-    select: { budgeted: true },
-  });
-  if (before && before.budgeted === budgeted) {
-    return;
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const month = String(formData.get("month") ?? "");
+  if (!categoryId || !month) {
+    throw new Error("categoryId and month are required");
   }
-
-  await prisma.$transaction(async (tx) => {
-    const categoryMonth = await tx.categoryMonth.upsert({
-      where: { categoryId_month: { categoryId, month } },
-      create: { categoryId, month, budgeted },
-      update: { budgeted },
-    });
-    await recordAuditEntry(tx, {
-      budgetId,
-      entityType: "CATEGORY_MONTH",
-      entityId: categoryMonth.id,
-      action: "updated",
-      actorId,
-      changes: diffFields({ budgeted: before?.budgeted ?? 0 }, { budgeted }),
-    });
+  const actor = await getCurrentUser();
+  const changed = await setAssignedAs(actor, {
+    categoryId,
+    month,
+    budgeted: numberToMilliunits(Number(formData.get("amount") ?? "0") || 0),
   });
-
-  revalidatePath("/budget");
+  if (changed) revalidatePath("/budget");
 }
 
-/** The category and viewed month setBudgeted and every target action
+/** The category and viewed month every target action
  * start from: authorized, refused for the system Inflow: Ready to Assign
  * category, and the month checked to be navigable. */
 async function requireCategoryMonth(formData: FormData) {

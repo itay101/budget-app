@@ -5,30 +5,12 @@
 // ./actions so that file stays within the complexity gate.
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
-import { requireAccountAccess, requireBudgetAccess } from "@/lib/authorization";
-import { auditedCreate, auditedUpdate } from "@/lib/audit";
+import { getCurrentUser } from "@/lib/auth";
 import { numberToMilliunits } from "@/lib/money";
-import { parseSplitLines, splitLinesError, type SplitLine } from "@/lib/splitLines";
-import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
-import { parseTransferPayeeName } from "@/lib/transfers";
-import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
-import {
-  assertNotOwnedBySplit,
-  createSplitLines,
-  deleteSplitLines,
-  splitOwnershipSelect,
-} from "./splitTransactions";
+import { parseSplitLines } from "@/lib/splitLines";
 import { UserError } from "@/lib/userError";
+import { assertValidSplit, saveSplitTransactionAs, type SplitInput } from "./splitWrites";
 
-
-type SplitInput = {
-  date: Date;
-  payeeName: string;
-  memo: string | null;
-  amount: number;
-  lines: SplitLine[];
-};
 
 function revalidateSplitPaths(accountIds: string[]): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
@@ -37,144 +19,31 @@ function revalidateSplitPaths(accountIds: string[]): void {
   revalidatePath("/budget");
 }
 
-/** Reads and validates the split fields every save sends. */
+/** Reads the split fields every save sends; saveSplitTransactionAs
+ * checks them. */
 function parseSplitInput(formData: FormData): SplitInput {
-  const amount = numberToMilliunits(Number(formData.get("amount")) || 0);
-  const lines = parseSplitLines(String(formData.get("lines") ?? "[]"));
-  const error = splitLinesError(amount, lines);
-  if (error) throw UserError.from(error);
-  return {
-    date: requiredDate(formData),
-    payeeName: splitPayeeName(formData),
-    memo: String(formData.get("memo") ?? "").trim() || null,
-    amount,
-    lines,
-  };
-}
-
-function requiredDate(formData: FormData): Date {
   const dateInput = String(formData.get("date") ?? "");
   if (!dateInput) throw new UserError("dateRequired");
-  return new Date(dateInput);
+  const input: SplitInput = {
+    date: new Date(dateInput),
+    payeeName: String(formData.get("payeeName") ?? "").trim(),
+    memo: String(formData.get("memo") ?? "").trim() || null,
+    amount: numberToMilliunits(Number(formData.get("amount")) || 0),
+    lines: parseSplitLines(String(formData.get("lines") ?? "[]")),
+  };
+  assertValidSplit(input);
+  return input;
 }
 
-/** The split's payee: anything but a Transfer, which goes on a line. */
-function splitPayeeName(formData: FormData): string {
-  const payeeName = String(formData.get("payeeName") ?? "").trim();
-  if (parseTransferPayeeName(payeeName)) throw new UserError("splitCantBeTransfer");
-  if (payeeName === STARTING_BALANCE_PAYEE) throw new UserError("startingBalanceCantBeSplit");
-  return payeeName;
-}
-
-/**
- * Saves a split transaction (#244). Without `transactionId` it creates a
- * new one on `accountId`. With one, it splits that transaction, or
- * replaces the lines of a split it already is.
- *
- * The parent carries the total and alone moves the account balance; the
- * lines must add up to it exactly (ADR 0016).
- */
+/** The split editor's save: see saveSplitTransactionAs. */
 export async function saveSplitTransaction(formData: FormData): Promise<void> {
   const input = parseSplitInput(formData);
   const transactionId = String(formData.get("transactionId") ?? "");
-  const accountIds = transactionId
-    ? await resplitTransaction(transactionId, input)
-    : await createSplitTransaction(String(formData.get("accountId") ?? ""), input);
+  const actor = await getCurrentUser();
+  const { accountIds } = await saveSplitTransactionAs(
+    actor,
+    transactionId ? { transactionId } : { accountId: String(formData.get("accountId") ?? "") },
+    input,
+  );
   revalidateSplitPaths(accountIds);
-}
-
-async function createSplitTransaction(accountId: string, input: SplitInput): Promise<string[]> {
-  if (!accountId) throw new Error("accountId is required");
-  const { user, budgetId } = await requireAccountAccess(accountId);
-  return prisma.$transaction(async (tx) => {
-    const account = await tx.account.findUniqueOrThrow({
-      where: { id: accountId },
-      select: { onBudget: true },
-    });
-    const payeeId = input.payeeName ? await findOrCreatePayee(tx, budgetId, input.payeeName, user.id) : null;
-    const fields = {
-      accountId,
-      payeeId,
-      categoryId: null,
-      date: input.date,
-      amount: input.amount,
-      memo: input.memo,
-    };
-    const parent = await auditedCreate({
-      tx,
-      budgetId,
-      entityType: "TRANSACTION",
-      actorId: user.id,
-      apply: () => tx.transaction.create({ data: fields }),
-      entityId: (row) => row.id,
-      fields: () => fields,
-    });
-    await applyBalanceDelta(tx, accountId, input.amount);
-    const others = await createSplitLines(tx, {
-      budgetId,
-      actorId: user.id,
-      parent: { id: parent.id, accountId, date: input.date, onBudget: account.onBudget },
-      lines: input.lines,
-    });
-    return [accountId, ...others];
-  });
-}
-
-async function resplitTransaction(transactionId: string, input: SplitInput): Promise<string[]> {
-  const transaction = await prisma.transaction.findUniqueOrThrow({
-    where: { id: transactionId },
-    select: {
-      accountId: true,
-      amount: true,
-      date: true,
-      payeeId: true,
-      categoryId: true,
-      memo: true,
-      transferTransactionId: true,
-      payee: { select: { name: true } },
-      account: { select: { budgetId: true, onBudget: true } },
-      ...splitOwnershipSelect,
-    },
-  });
-  const { user } = await requireBudgetAccess(transaction.account.budgetId);
-  assertNotOwnedBySplit(transaction);
-  if (transaction.transferTransactionId) throw new UserError("splitCantBeTransfer");
-  if (transaction.payee?.name === STARTING_BALANCE_PAYEE) throw new UserError("startingBalanceCantBeSplit");
-  const budgetId = transaction.account.budgetId;
-  const { accountId } = transaction;
-
-  return prisma.$transaction(async (tx) => {
-    const removed = await deleteSplitLines(tx, { budgetId, actorId: user.id, parentId: transactionId });
-    const after = {
-      date: input.date,
-      payeeId: input.payeeName ? await findOrCreatePayee(tx, budgetId, input.payeeName, user.id) : null,
-      categoryId: null,
-      memo: input.memo,
-      amount: input.amount,
-    };
-    await auditedUpdate({
-      tx,
-      budgetId,
-      entityType: "TRANSACTION",
-      entityId: transactionId,
-      actorId: user.id,
-      before: {
-        date: transaction.date,
-        payeeId: transaction.payeeId,
-        categoryId: transaction.categoryId,
-        memo: transaction.memo,
-        amount: transaction.amount,
-      },
-      after,
-      apply: () => tx.transaction.update({ where: { id: transactionId }, data: after }),
-    });
-    await applyBalanceDelta(tx, accountId, input.amount - transaction.amount);
-    const added = await createSplitLines(tx, {
-      budgetId,
-      actorId: user.id,
-      parent: { id: transactionId, accountId, date: input.date, onBudget: transaction.account.onBudget },
-      lines: input.lines,
-    });
-    return [accountId, ...removed, ...added];
-  });
 }
