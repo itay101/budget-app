@@ -166,15 +166,19 @@ function BudgetInitial({ name }: { name: string }) {
   );
 }
 
-/** The pencil beside the sidebar's budget button that starts renaming it. */
-function RenameBudgetButton({ onClick }: { onClick: () => void }) {
+/**
+ * The pencil on the current budget's row in the open menu that starts
+ * renaming it (#297: moved off the sidebar, beside the budget button).
+ */
+function RenameBudgetButton({ shown, onClick }: { shown: boolean; onClick: () => void }) {
   const t = useTranslations();
+  if (!shown) return null;
   return (
     <button
       type="button"
       onClick={onClick}
       title={t("sidebar.renameBudget")}
-      className="shrink-0 rounded-sm p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+      className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
     >
       <Icon name="edit" label={t("sidebar.renameBudget")} />
     </button>
@@ -200,10 +204,12 @@ function RenameBudgetButton({ onClick }: { onClick: () => void }) {
  * full budget list), so a duplicate currency can't even be submitted from
  * this form — createBudget's own check is what actually enforces it.
  *
- * The header button doubles as a rename control for the current budget
- * (via the pencil icon beside it) — e.g. "My main budget (₪)", where the
- * currency symbol is shown but not itself editable: it's fixed for a
- * budget's lifetime by createBudget's uniqueness guard.
+ * The current budget is renamed from its own row in the open menu (a
+ * pencil beside its star, #297), which swaps the header button for an
+ * inline name field — e.g. "My main budget (₪)", where the currency
+ * symbol is shown but not itself editable: it's fixed for a budget's
+ * lifetime by createBudget's uniqueness guard. Only an Owner's row has
+ * the pencil, matching renameBudget's ownership check.
  *
  * The budget list (Variant A from #59's prototype, per #76) is grouped
  * into "Your budgets" and "Shared with you". An owned row expands in
@@ -400,28 +406,20 @@ export function BudgetSwitcherList({
           onCancel={cancelRename}
         />
       ) : (
-        <div className="flex items-center gap-1">
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 text-start text-body font-medium hover:bg-neutral-100"
-          >
-            <BudgetInitial name={currentBudget.name} />
-            <span className="min-w-0 flex-1 truncate text-neutral-800">
-              {currentBudget.name}{" "}
-              <span className="text-neutral-600">({currencySymbol})</span>
-            </span>
-            <Icon name="unfold_more" className="shrink-0 text-neutral-500" />
-          </button>
-          <RenameBudgetButton
-            onClick={() => {
-              setOpen(false);
-              setRenaming(true);
-            }}
-          />
-        </div>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 text-start text-body font-medium hover:bg-neutral-100"
+        >
+          <BudgetInitial name={currentBudget.name} />
+          <span className="min-w-0 flex-1 truncate text-neutral-800">
+            {currentBudget.name}{" "}
+            <span className="text-neutral-600">({currencySymbol})</span>
+          </span>
+          <Icon name="unfold_more" className="shrink-0 text-neutral-500" />
+        </button>
       )}
 
       {open &&
@@ -529,6 +527,13 @@ export function BudgetSwitcherList({
                           <span className="block truncate">{b.name}</span>
                         </button>
                         {defaultToggle(b)}
+                        <RenameBudgetButton
+                          shown={b.id === currentBudget.id}
+                          onClick={() => {
+                            setOpen(false);
+                            setRenaming(true);
+                          }}
+                        />
                         {b.collaborators.length > 0 && (
                           <span
                             className="flex shrink-0 items-center gap-0.5 text-neutral-600"

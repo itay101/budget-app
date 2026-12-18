@@ -5,7 +5,7 @@ import { getCurrentBudget, listBudgets } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { formatMilliunits, getCurrencySymbol } from "@/lib/money";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
-import { createAccount } from "@/app/(app)/accounts/actions";
+import { createAccount, updateAccount } from "@/app/(app)/accounts/actions";
 import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEntry";
 import {
   createBudget,
@@ -27,6 +27,7 @@ import { deactivateAccount, signOut } from "@/app/auth/actions";
 import { setLocale } from "@/app/locale/actions";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { Icon } from "@/components/Icon";
+import { SidebarAccountRow } from "@/components/SidebarAccountRow";
 import { SidebarNav } from "./SidebarNav";
 
 export async function Sidebar() {
@@ -99,7 +100,7 @@ export async function Sidebar() {
           <li>
             <Link
               href="/accounts/all"
-              className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body font-medium hover:bg-neutral-100"
+              className="flex min-h-9 items-center justify-between gap-2 rounded-lg ps-9 pe-3 text-body font-medium hover:bg-neutral-100"
             >
               <span className="text-neutral-800">{t("sidebar.allAccounts")}</span>
               {/* dir="ltr" keeps a negative balance's minus before the number in Hebrew. */}
@@ -111,23 +112,15 @@ export async function Sidebar() {
               </span>
             </Link>
           </li>
+          {/* #297: each account's pencil shows on hover, like YNAB. */}
           {accounts.map((account) => (
-            <li key={account.id}>
-              <Link
-                href={`/accounts/${account.id}`}
-                className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body hover:bg-neutral-100"
-              >
-                <span className="truncate text-neutral-700">
-                  {account.name}
-                </span>
-                <span
-                  dir="ltr"
-                  className={"shrink-0 " + balanceClass(account.balance)}
-                >
-                  {formatMilliunits(account.balance, budget.currency)}
-                </span>
-              </Link>
-            </li>
+            <SidebarAccountRow
+              key={account.id}
+              account={account}
+              balance={formatMilliunits(account.balance, budget.currency)}
+              balanceClassName={balanceClass(account.balance)}
+              updateAccount={updateAccount}
+            />
           ))}
           {accounts.length === 0 && (
             <li className="px-3 py-1.5 text-small text-neutral-600">
@@ -147,19 +140,13 @@ export async function Sidebar() {
             </div>
             <ul className="mt-1.5 space-y-0.5">
               {closedAccounts.map((account) => (
-                <li key={account.id}>
-                  <Link
-                    href={`/accounts/${account.id}`}
-                    className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body opacity-60 hover:bg-neutral-100 hover:opacity-100"
-                  >
-                    <span className="truncate text-neutral-700">
-                      {account.name}
-                    </span>
-                    <span dir="ltr" className="shrink-0 text-neutral-600">
-                      {formatMilliunits(account.balance, budget.currency)}
-                    </span>
-                  </Link>
-                </li>
+                <SidebarAccountRow
+                  key={account.id}
+                  account={account}
+                  balance={formatMilliunits(account.balance, budget.currency)}
+                  balanceClassName="text-neutral-600"
+                  updateAccount={updateAccount}
+                />
               ))}
             </ul>
           </>
