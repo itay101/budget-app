@@ -7,6 +7,8 @@ jest.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { getClaims: mockGetClaims } }),
 }));
 
+jest.mock("@/lib/api/rateLimit", () => ({ countApiRequest: jest.fn() }));
+
 jest.mock("@/lib/prisma", () => ({
   prisma: { apiGrant: { findUnique: jest.fn() } },
 }));

@@ -8,6 +8,9 @@ export class ApiError extends Error {
     readonly id: string,
     readonly errorName: string,
     readonly detail: string,
+    /** Seconds until the request may be tried again, sent as Retry-After
+     * with a 429. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(detail);
     this.name = "ApiError";
@@ -24,6 +27,26 @@ export function badRequest(detail: string): ApiError {
 
 export function unauthorized(detail = "Unauthorized"): ApiError {
   return new ApiError(401, "401", "unauthorized", detail);
+}
+
+/** A token whose API Grant is read-only asked to change something (#287,
+ * ADR 0024). YNAB answers a scope that doesn't allow the request this way. */
+export function forbiddenScope(
+  detail = "This app was connected with read-only access. Reconnect it with read and write access to make changes.",
+): ApiError {
+  return new ApiError(403, "403.3", "unauthorized_scope", detail);
+}
+
+/** The connected app made more than its hourly allowance of requests
+ * (#287, ADR 0024), as YNAB answers its own rate limit. */
+export function tooManyRequests(retryAfterSeconds: number): ApiError {
+  return new ApiError(
+    429,
+    "429",
+    "too_many_requests",
+    "Too many requests. This app can make 200 requests an hour.",
+    retryAfterSeconds,
+  );
 }
 
 /** The same answer whether the thing doesn't exist or isn't the user's to

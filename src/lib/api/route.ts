@@ -25,6 +25,9 @@ export function apiErrorResponse(err: unknown): NextResponse {
     headers: {
       "Cache-Control": "no-store",
       ...(error.status === 401 ? { "WWW-Authenticate": 'Bearer realm="api"' } : {}),
+      ...(error.retryAfterSeconds !== undefined
+        ? { "Retry-After": String(error.retryAfterSeconds) }
+        : {}),
     },
   });
 }

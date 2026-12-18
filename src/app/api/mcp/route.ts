@@ -32,6 +32,12 @@ async function handle(request: Request): Promise<Response> {
     caller = await authenticateApiRequest(request);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return unauthorizedResponse(request);
+    if (err instanceof ApiError && err.status === 429) {
+      return Response.json(err.toBody(), {
+        status: 429,
+        headers: { "Cache-Control": "no-store", "Retry-After": String(err.retryAfterSeconds ?? 60) },
+      });
+    }
     console.error("MCP request failed", err);
     return Response.json({ error: "server_error" }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
