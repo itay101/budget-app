@@ -26,20 +26,27 @@ function unauthorizedResponse(request: Request): Response {
   );
 }
 
+/** The answer when the bearer check refuses a request or fails. */
+function authFailureResponse(request: Request, err: unknown): Response {
+  const status = err instanceof ApiError ? err.status : 500;
+  if (status === 401) return unauthorizedResponse(request);
+  if (status === 429) {
+    const limited = err as ApiError;
+    return Response.json(limited.toBody(), {
+      status: 429,
+      headers: { "Cache-Control": "no-store", "Retry-After": String(limited.retryAfterSeconds ?? 60) },
+    });
+  }
+  console.error("MCP request failed", err);
+  return Response.json({ error: "server_error" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+}
+
 async function handle(request: Request): Promise<Response> {
   let caller: ApiCaller;
   try {
     caller = await authenticateApiRequest(request);
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return unauthorizedResponse(request);
-    if (err instanceof ApiError && err.status === 429) {
-      return Response.json(err.toBody(), {
-        status: 429,
-        headers: { "Cache-Control": "no-store", "Retry-After": String(err.retryAfterSeconds ?? 60) },
-      });
-    }
-    console.error("MCP request failed", err);
-    return Response.json({ error: "server_error" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    return authFailureResponse(request, err);
   }
 
   const server = createBudgetMcpServer(caller);
