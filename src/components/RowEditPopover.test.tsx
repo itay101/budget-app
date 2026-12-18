@@ -7,7 +7,7 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { RowEditPopover, dragHandleClass, showOnRowHover, type RowMoves } from "@/components/RowEditPopover";
+import { HandleSpacer, RowEditPopover, dragHandleClass, showOnRowHover, type RowMoves } from "@/components/RowEditPopover";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -182,5 +182,19 @@ describe("dragHandleClass", () => {
     expect(className).toContain("group-hover/row:opacity-100");
     expect(className).toContain("pointer-coarse:hidden");
     expect(className).toContain("cursor-grab");
+  });
+});
+
+describe("HandleSpacer", () => {
+  it("keeps a handle-wide gap that screen readers skip", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    act(() => {
+      root = createRoot(container);
+      root.render(<HandleSpacer />);
+    });
+    const spacer = container.firstElementChild!;
+    expect(spacer.getAttribute("aria-hidden")).toBe("true");
+    expect(spacer.className).toContain("invisible");
   });
 });
