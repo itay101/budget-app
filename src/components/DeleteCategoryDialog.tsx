@@ -3,7 +3,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { Icon } from "@/components/Icon";
 import { useServerAction } from "@/components/useServerAction";
 import { useEscapeKey } from "@/components/useEscapeKey";
 import { CategoryOptgroups } from "@/components/CategoryOptions";
@@ -24,57 +23,40 @@ interface CategoryDeleteValue {
 const CategoryDeleteContext = createContext<CategoryDeleteValue | null>(null);
 
 /**
- * Hands Delete Category's action and figures to every rename row's trash
- * button on the budget page, in the group sections and the Hidden section
- * alike, without threading them through each section's props.
+ * Hands Delete Category's action and figures to every category's edit box
+ * on the budget page, in the group sections and the Hidden section alike,
+ * without threading them through each section's props.
  */
 export function CategoryDeleteProvider({ value, children }: { value: CategoryDeleteValue; children: ReactNode }) {
   return <CategoryDeleteContext.Provider value={value}>{children}</CategoryDeleteContext.Provider>;
 }
 
 /**
- * The trash icon in a category's inline rename row, next to Hide or
- * Unhide. Renders nothing for a category that can't be deleted: Inflow:
- * Ready to Assign and Payment Categories are never in `info`
- * (getCategoryDeleteInfo), so callers don't check for them.
+ * Delete Category for one category's edit box (#299): whether it can be
+ * deleted, a `start` that opens the confirm dialog, and the dialog to
+ * render. The dialog lives outside the edit box, so the box can close
+ * first and the dialog isn't dismissed with it. Inflow: Ready to Assign
+ * and Payment Categories are never in `info` (getCategoryDeleteInfo), so
+ * `canDelete` is false for them and callers don't check.
  */
-export function DeleteCategoryButton({
-  category,
-  disabled = false,
-}: {
-  category: { id: string; name: string };
-  disabled?: boolean;
-}) {
-  const t = useTranslations("budget.deleteCategory");
+export function useCategoryDelete(category: { id: string; name: string }) {
   const [open, setOpen] = useState(false);
   const categoryDelete = useContext(CategoryDeleteContext);
   const info = categoryDelete?.info[category.id];
-  if (!categoryDelete || !info) return null;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={disabled}
-        title={t("title")}
-        className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-      >
-        <Icon name="delete" label={t("title")} />
-      </button>
-      {open && (
-        <DeleteCategoryDialog
-          category={category}
-          info={info}
-          currency={categoryDelete.currency}
-          replacementOptions={categoryDelete.replacementOptions}
-          deleteCategory={categoryDelete.deleteCategory}
-          onClose={() => setOpen(false)}
-          // The row itself disappears once the page revalidates.
-          onDeleted={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
+  const dialog =
+    open && categoryDelete && info ? (
+      <DeleteCategoryDialog
+        category={category}
+        info={info}
+        currency={categoryDelete.currency}
+        replacementOptions={categoryDelete.replacementOptions}
+        deleteCategory={categoryDelete.deleteCategory}
+        onClose={() => setOpen(false)}
+        // The row itself disappears once the page revalidates.
+        onDeleted={() => setOpen(false)}
+      />
+    ) : null;
+  return { canDelete: Boolean(categoryDelete && info), start: () => setOpen(true), dialog };
 }
 
 /**
@@ -114,8 +96,8 @@ export function DeleteCategoryDialog({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // React events bubble through the portal into the rename form this
-    // dialog was opened from, which would otherwise submit too.
+    // React events bubble through the portal into whatever form renders
+    // the dialog, which would otherwise submit too.
     e.stopPropagation();
     if (needsReplacement && !replacementId) return;
     try {

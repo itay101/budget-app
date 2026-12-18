@@ -25,6 +25,7 @@ import { planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 import { UserError } from "@/lib/userError";
+import { reorderIds } from "@/lib/reorder";
 import { setAssignedAs } from "./assignWrites";
 import type { UserErrorKey } from "@/lib/userErrorInfo";
 
@@ -538,18 +539,12 @@ export async function moveCategory(formData: FormData) {
     select: { id: true },
   });
 
-  const insertAt = beforeCategoryId
-    ? targetCategories.findIndex((c) => c.id === beforeCategoryId)
-    : -1;
-  const ordered =
-    insertAt === -1
-      ? [...targetCategories, { id: categoryId }]
-      : [
-          ...targetCategories.slice(0, insertAt),
-          { id: categoryId },
-          ...targetCategories.slice(insertAt),
-        ];
-  const movedSortOrder = ordered.findIndex((c) => c.id === categoryId);
+  const ordered = reorderIds(
+    targetCategories.map((c) => c.id),
+    categoryId,
+    beforeCategoryId,
+  );
+  const movedSortOrder = ordered.indexOf(categoryId);
 
   await prisma.$transaction((tx) =>
     // Only the dragged category's move is a substantive audit-worthy
@@ -566,11 +561,76 @@ export async function moveCategory(formData: FormData) {
       after: { categoryGroupId: targetGroupId, sortOrder: movedSortOrder },
       apply: () =>
         Promise.all(
-          ordered.map((c, index) =>
+          ordered.map((id, index) =>
             tx.category.update({
-              where: { id: c.id },
+              where: { id },
               data: { sortOrder: index, categoryGroupId: targetGroupId },
             }),
+          ),
+        ),
+    }),
+  );
+
+  revalidatePath("/budget");
+}
+
+/**
+ * Reorders the budget page's category groups (#299): places
+ * `categoryGroupId` immediately before `beforeCategoryGroupId`, or last
+ * when that's omitted, and renumbers the groups 0..n. Only the groups the
+ * page shows take part (ordinary ones and Credit Card Payments); the
+ * hidden Inflow group keeps its place. A system group can't be moved,
+ * but others can be placed either side of Credit Card Payments.
+ */
+export async function moveCategoryGroup(formData: FormData) {
+  const categoryGroupId = String(formData.get("categoryGroupId") ?? "");
+  const beforeCategoryGroupId =
+    String(formData.get("beforeCategoryGroupId") ?? "") || null;
+
+  if (!categoryGroupId) {
+    throw new Error("categoryGroupId is required");
+  }
+  if (categoryGroupId === beforeCategoryGroupId) {
+    return;
+  }
+
+  const { user, budgetId, systemKind } = await requireCategoryGroupAccess(categoryGroupId);
+  assertNotSystem(systemKind);
+
+  const groups = await prisma.categoryGroup.findMany({
+    where: {
+      budgetId,
+      OR: [{ systemKind: null }, { systemKind: "CREDIT_CARD_PAYMENTS" }],
+    },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, sortOrder: true },
+  });
+  const before = groups.find((g) => g.id === categoryGroupId);
+  if (!before) throw new Error("category group not found");
+
+  // An id from another budget isn't in `groups`, so it just means "last".
+  const ordered = reorderIds(
+    groups.map((g) => g.id),
+    categoryGroupId,
+    beforeCategoryGroupId,
+  );
+  const sortOrder = ordered.indexOf(categoryGroupId);
+
+  await prisma.$transaction((tx) =>
+    // As in moveCategory, only the moved group's new place is audited;
+    // the others are just renumbered around it.
+    auditedUpdate({
+      tx,
+      budgetId,
+      entityType: "CATEGORY_GROUP",
+      entityId: categoryGroupId,
+      actorId: user.id,
+      before: { sortOrder: before.sortOrder },
+      after: { sortOrder },
+      apply: () =>
+        Promise.all(
+          ordered.map((id, index) =>
+            tx.categoryGroup.update({ where: { id }, data: { sortOrder: index } }),
           ),
         ),
     }),

@@ -37,6 +37,7 @@ import {
   deleteCategory,
   deleteCategoryGroup,
   moveCategory,
+  moveCategoryGroup,
   removeTarget,
   renameCategory,
   renameCategoryGroup,
@@ -208,6 +209,8 @@ export default async function BudgetPage({
                 renameCategory={renameCategory}
                 deleteCategoryGroup={deleteCategoryGroup}
                 moveCategory={moveCategory}
+                moveCategoryGroup={moveCategoryGroup}
+                groupIds={table.groups.map((g) => g.id)}
                 setBudgeted={setBudgeted}
                 setCategoryHidden={setCategoryHidden}
                 transferAvailable={transferAvailable}
