@@ -87,8 +87,20 @@ argument, and a change made on a page keeps `null`.
 The app has no screen that shows the audit history yet, so "via Claude" is
 recorded but not shown anywhere.
 
+### The MCP server gets the same writes as tools
+
+For a read-and-write grant, the MCP server (ADR 0023) adds four tools:
+`create_transaction`, `update_transactions` (up to 100 at once),
+`delete_transaction` and `set_category_assigned`. A read-only grant doesn't
+see them, and its instructions still say read-only. Each tool passes its
+input, in the API's field names, through the same readers and writers in
+`src/lib/api/writeInput.ts` and `writes.ts`, inside `withApiClient`, so a
+tool refuses what the API refuses, with the same message as a tool error.
+`delete_transaction` is marked destructive, so a client can ask the user
+first; the server's instructions ask for that too, and mention the hourly
+limit so an assistant batches its changes.
+
 ## Out of scope
 
 Scheduled transactions, payees, categories and groups, `import_id`, and a
-screen for the audit history. The MCP write tools (#288) come next and call
-the same functions in `src/lib/api/writes.ts`.
+screen for the audit history.
