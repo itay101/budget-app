@@ -149,6 +149,23 @@ function NewBudgetForm({
   );
 }
 
+/**
+ * The current budget's first letter in a small teal tile (Mint, #293), so
+ * the switcher reads as a menu button rather than a text field. Decorative:
+ * the button's name is the budget's name beside it.
+ */
+function BudgetInitial({ name }: { name: string }) {
+  const initial = Array.from(name.trim())[0]?.toUpperCase() ?? "?";
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-7 shrink-0 place-items-center rounded-md bg-brand-100 text-small font-bold text-brand-900"
+    >
+      {initial}
+    </span>
+  );
+}
+
 /** The pencil beside the sidebar's budget button that starts renaming it. */
 function RenameBudgetButton({ onClick }: { onClick: () => void }) {
   const t = useTranslations();
@@ -388,12 +405,15 @@ export function BudgetSwitcherList({
             ref={triggerRef}
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="flex min-w-0 flex-1 items-center rounded-sm border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-start text-small font-medium hover:bg-neutral-100"
+            aria-expanded={open}
+            className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 text-start text-body font-medium hover:bg-neutral-100"
           >
-            <span className="truncate text-neutral-800">
+            <BudgetInitial name={currentBudget.name} />
+            <span className="min-w-0 flex-1 truncate text-neutral-800">
               {currentBudget.name}{" "}
               <span className="text-neutral-600">({currencySymbol})</span>
             </span>
+            <Icon name="unfold_more" className="shrink-0 text-neutral-500" />
           </button>
           <RenameBudgetButton
             onClick={() => {

@@ -14,7 +14,7 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#1868DB", // brand.700, see tailwind.config.ts
+          background: "#0E7C66", // brand-700 in globals.css (Mint)
           borderRadius: 7,
           color: "#FFFFFF",
           fontSize: 21,

@@ -6,7 +6,8 @@
   "nav": {
     "budget": "תקציב",
     "accounts": "חשבונות",
-    "reflect": "דוחות"
+    "reflect": "דוחות",
+    "payees": "מוטבים"
   },
   "sidebar": {
     "accounts": "חשבונות",
@@ -23,7 +24,8 @@
     "deletingAccount": "מוחק…",
     "deleteAccountWarning": "הפעולה מוחקת לצמיתות את פרטי ההתחברות שלך, ולא תהיה לך אפשרות להתחבר שוב. כדי לאשר, יש להקליד <strong>{email}</strong>.",
     "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש",
-    "connectedApps": "אפליקציות מחוברות"
+    "connectedApps": "אפליקציות מחוברות",
+    "settings": "הגדרות"
   },
   "accountTypes": {
     "CHECKING": "עו״ש",

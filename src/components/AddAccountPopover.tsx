@@ -25,7 +25,7 @@ export function AddAccountPopover({
   return (
     <AddFormPopover
       triggerLabel={t("sidebar.addAccount")}
-      triggerClassName="mt-1 flex w-full items-center gap-0.5 rounded-sm px-3 py-1.5 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
+      triggerClassName="mt-0.5 flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-start text-body font-medium text-brand-700 hover:bg-brand-50"
       title={t("sidebar.addAccount")}
       submitLabel={t("sidebar.addAccount")}
       onSubmit={createAccount}

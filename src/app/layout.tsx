@@ -1,10 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Rubik } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { MutationIndicator } from "@/components/MutationIndicator";
 import { localeDirection } from "@/lib/locale";
 import "./globals.css";
+
+// The app font (Mint, #293): Rubik covers Latin and Hebrew with the same
+// shapes, so both languages read as one design. Self-hosted by next/font
+// and exposed as --font-rubik, which --font-sans in globals.css uses.
+const rubik = Rubik({
+  subsets: ["latin", "hebrew"],
+  display: "swap",
+  variable: "--font-rubik",
+});
 
 export const metadata: Metadata = {
   title: "Budget App",
@@ -14,6 +24,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#f2f4f0",
 };
 
 export default async function RootLayout({
@@ -26,7 +37,7 @@ export default async function RootLayout({
   // utilities (ms-/me-/ps-/pe-/start-/end-/text-start) so they mirror.
   const locale = await getLocale();
   return (
-    <html lang={locale} dir={localeDirection(locale)}>
+    <html lang={locale} dir={localeDirection(locale)} className={rubik.variable}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
