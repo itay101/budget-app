@@ -352,3 +352,52 @@ export async function setTransactionsFlagAs(
   });
   return changed.map((t) => t.accountId);
 }
+
+/**
+ * Marks every listed transaction Cleared or Uncleared (#287). Ids from
+ * budgets the actor can't reach are silently skipped, and so are a
+ * split's lines (which carry no cleared status, ADR 0016) and Reconciled
+ * rows, which only reconciling and un-reconciling change. Only rows whose
+ * status changes are written and audited. Nothing but `cleared` changes,
+ * so no balance moves. Returns their accounts.
+ */
+export async function setTransactionsClearedAs(
+  actor: User,
+  transactionIds: string[],
+  cleared: "CLEARED" | "UNCLEARED",
+): Promise<string[]> {
+  if (transactionIds.length === 0) return [];
+  const changed = await prisma.transaction.findMany({
+    where: {
+      ...reachableTransactions(actor, transactionIds),
+      parentTransactionId: null,
+      cleared: { notIn: ["RECONCILED", cleared] },
+    },
+    select: {
+      id: true,
+      accountId: true,
+      cleared: true,
+      account: { select: { budgetId: true } },
+    },
+  });
+  if (changed.length === 0) return [];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.updateMany({
+      where: { id: { in: changed.map((t) => t.id) } },
+      data: { cleared },
+    });
+    await recordAuditEntries(
+      tx,
+      changed.map((t) => ({
+        budgetId: t.account.budgetId,
+        entityType: "TRANSACTION" as const,
+        entityId: t.id,
+        action: "updated",
+        actorId: actor.id,
+        changes: diffFields({ cleared: t.cleared }, { cleared }),
+      })),
+    );
+  });
+  return changed.map((t) => t.accountId);
+}

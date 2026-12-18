@@ -3,6 +3,7 @@ import {
   approveTransactionsAs,
   createTransactionAs,
   deleteTransactionAs,
+  setTransactionsClearedAs,
   setTransactionsFlagAs,
   updateTransactionAs,
 } from "@/app/(app)/accounts/transactionWrites";
@@ -143,6 +144,47 @@ describe("approveTransactionsAs and setTransactionsFlagAs", () => {
     await expect(approveTransactionsAs(apiUser, [])).resolves.toEqual([]);
     await expect(setTransactionsFlagAs(apiUser, [], null)).resolves.toEqual([]);
     expect(prisma.transaction.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("setTransactionsClearedAs", () => {
+  it("changes only reachable top-level rows that aren't reconciled, and audits each", async () => {
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([
+      { id: "t-1", accountId: "checking", cleared: "UNCLEARED", account: { budgetId: "budget-1" } },
+    ] as never);
+
+    await expect(setTransactionsClearedAs(apiUser, ["t-1", "t-2"], "CLEARED")).resolves.toEqual(["checking"]);
+
+    expect(prisma.transaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { in: ["t-1", "t-2"] },
+          parentTransactionId: null,
+          cleared: { notIn: ["RECONCILED", "CLEARED"] },
+        }),
+      }),
+    );
+    expect(accessibleBudgetWhere).toHaveBeenCalledWith("api-user");
+    expect(prisma.transaction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["t-1"] } },
+      data: { cleared: "CLEARED" },
+    });
+    expect(prisma.auditEntry.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entityId: "t-1",
+          actorId: "api-user",
+          changes: { cleared: ["UNCLEARED", "CLEARED"] },
+        }),
+      ],
+    });
+  });
+
+  it("writes nothing when no row would change", async () => {
+    jest.mocked(prisma.transaction.findMany).mockResolvedValue([] as never);
+    await expect(setTransactionsClearedAs(apiUser, ["t-1"], "UNCLEARED")).resolves.toEqual([]);
+    await expect(setTransactionsClearedAs(apiUser, [], "UNCLEARED")).resolves.toEqual([]);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,7 @@ import type { ApiGrant, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { apiClientIdOf } from "@/lib/api/tokenClaims";
 import { unauthorized } from "@/lib/api/errors";
+import { countApiRequest } from "@/lib/api/rateLimit";
 
 let verifier: SupabaseClient | null = null;
 
@@ -35,7 +36,9 @@ export type ApiCaller = { user: User; grant: ApiGrant };
  * - be covered by an API Grant for that User and client, which the User
  *   gave on the consent page and can revoke on Connected apps.
  *
- * Anything else is 401, with no hint of which check failed.
+ * Anything else is 401, with no hint of which check failed. A caller who
+ * passes is then counted against their grant's hourly allowance, which
+ * answers 429 once it's used up (src/lib/api/rateLimit.ts).
  */
 export async function authenticateApiRequest(request: Request): Promise<ApiCaller> {
   const token = bearerToken(request.headers.get("authorization"));
@@ -52,6 +55,8 @@ export async function authenticateApiRequest(request: Request): Promise<ApiCalle
     include: { user: true },
   });
   if (!grant || grant.user.deactivatedAt) throw unauthorized();
+
+  await countApiRequest(grant.id);
 
   const { user, ...grantRow } = grant;
   return { user, grant: grantRow };

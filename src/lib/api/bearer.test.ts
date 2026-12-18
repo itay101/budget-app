@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { authenticateApiRequest, bearerToken } from "@/lib/api/bearer";
+import { countApiRequest } from "@/lib/api/rateLimit";
 
 const mockGetClaims = jest.fn();
 
 jest.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { getClaims: mockGetClaims } }),
 }));
+
+jest.mock("@/lib/api/rateLimit", () => ({ countApiRequest: jest.fn() }));
 
 jest.mock("@/lib/prisma", () => ({
   prisma: { apiGrant: { findUnique: jest.fn() } },
@@ -37,6 +40,7 @@ function claims(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   mockGetClaims.mockReset();
   mockFindUnique.mockReset();
+  jest.mocked(countApiRequest).mockReset();
 });
 
 describe("bearerToken", () => {
@@ -97,5 +101,26 @@ describe("authenticateApiRequest", () => {
     mockGetClaims.mockResolvedValue(claims());
     mockFindUnique.mockResolvedValue({ ...grantRow, user: { ...user, deactivatedAt: new Date() } } as never);
     await expect(authenticateApiRequest(request("Bearer tok"))).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("counts a request that passes against its grant's hourly allowance", async () => {
+    mockGetClaims.mockResolvedValue(claims());
+    mockFindUnique.mockResolvedValue({ ...grantRow, user } as never);
+    await authenticateApiRequest(request("Bearer tok"));
+    expect(countApiRequest).toHaveBeenCalledWith("grant-1");
+  });
+
+  it("counts nothing for a request it refuses", async () => {
+    mockGetClaims.mockResolvedValue(claims());
+    mockFindUnique.mockResolvedValue(null);
+    await expect(authenticateApiRequest(request("Bearer tok"))).rejects.toMatchObject({ status: 401 });
+    expect(countApiRequest).not.toHaveBeenCalled();
+  });
+
+  it("passes on the rate limit's 429", async () => {
+    mockGetClaims.mockResolvedValue(claims());
+    mockFindUnique.mockResolvedValue({ ...grantRow, user } as never);
+    jest.mocked(countApiRequest).mockRejectedValue(Object.assign(new Error("too many"), { status: 429 }));
+    await expect(authenticateApiRequest(request("Bearer tok"))).rejects.toMatchObject({ status: 429 });
   });
 });
