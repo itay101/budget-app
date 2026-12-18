@@ -25,6 +25,7 @@ import { planCategoryMerge } from "@/lib/categoryMerge";
 import { moveLegs } from "@/lib/readyToAssign";
 import { isAutoAssignOption } from "@/lib/autoAssign";
 import { UserError } from "@/lib/userError";
+import { reorderIds } from "@/lib/reorder";
 import { setAssignedAs } from "./assignWrites";
 import type { UserErrorKey } from "@/lib/userErrorInfo";
 
@@ -538,18 +539,12 @@ export async function moveCategory(formData: FormData) {
     select: { id: true },
   });
 
-  const insertAt = beforeCategoryId
-    ? targetCategories.findIndex((c) => c.id === beforeCategoryId)
-    : -1;
-  const ordered =
-    insertAt === -1
-      ? [...targetCategories, { id: categoryId }]
-      : [
-          ...targetCategories.slice(0, insertAt),
-          { id: categoryId },
-          ...targetCategories.slice(insertAt),
-        ];
-  const movedSortOrder = ordered.findIndex((c) => c.id === categoryId);
+  const ordered = reorderIds(
+    targetCategories.map((c) => c.id),
+    categoryId,
+    beforeCategoryId,
+  );
+  const movedSortOrder = ordered.indexOf(categoryId);
 
   await prisma.$transaction((tx) =>
     // Only the dragged category's move is a substantive audit-worthy
@@ -566,9 +561,9 @@ export async function moveCategory(formData: FormData) {
       after: { categoryGroupId: targetGroupId, sortOrder: movedSortOrder },
       apply: () =>
         Promise.all(
-          ordered.map((c, index) =>
+          ordered.map((id, index) =>
             tx.category.update({
-              where: { id: c.id },
+              where: { id },
               data: { sortOrder: index, categoryGroupId: targetGroupId },
             }),
           ),
