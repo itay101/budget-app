@@ -37,7 +37,7 @@ export function UncategorizedSection({
 
   return (
     <section aria-label={t("name")}>
-      <div className="flex items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
+      <div className="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-200 py-2 text-body font-semibold text-neutral-800">
         <span>{t("name")}</span>
       </div>
       <div className={ROW_GRID}>

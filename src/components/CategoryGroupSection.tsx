@@ -208,7 +208,7 @@ export function CategoryGroupSection({
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
+      <div className="group/header flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-200 py-2 text-body font-semibold text-neutral-800">
         {groupRenaming ? (
           <GroupRenameForm
             draft={groupNameDraft}
@@ -397,18 +397,22 @@ function GroupHeading({
       <span>
         <bdi>{groupName}</bdi>
       </span>
-      <GroupEditButtons
-        groupId={groupId}
-        locked={locked}
-        isEmpty={isEmpty}
-        pending={pending}
-        createCategory={createCategory}
-        onRename={onRename}
-        onDelete={() => {
-          if (window.confirm(t("deleteConfirm", { group: groupName }))) onDelete();
-        }}
-      />
-      <GroupAutoAssignPopover groupId={groupId} groupName={groupName} month={month} currency={currency} />
+      {/* The group's tools fade in on hover or focus where there's a mouse
+          (Mint redesign, #292); on touch screens they always show. */}
+      <span className="flex items-center gap-0.5 text-small font-normal transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/header:opacity-100">
+        <GroupEditButtons
+          groupId={groupId}
+          locked={locked}
+          isEmpty={isEmpty}
+          pending={pending}
+          createCategory={createCategory}
+          onRename={onRename}
+          onDelete={() => {
+            if (window.confirm(t("deleteConfirm", { group: groupName }))) onDelete();
+          }}
+        />
+        <GroupAutoAssignPopover groupId={groupId} groupName={groupName} month={month} currency={currency} />
+      </span>
       <GroupNeeded needed={needed} currency={currency} />
     </>
   );
@@ -419,7 +423,7 @@ function GroupNeeded({ needed, currency }: { needed: number; currency: string })
   const t = useTranslations("budget.group");
   if (needed <= 0) return null;
   return (
-    <span className="ms-auto whitespace-nowrap normal-case tracking-normal text-target-underfunded-fg">
+    <span className="ms-auto whitespace-nowrap text-small font-medium text-target-underfunded-fg">
       {t("needed", { amount: formatMilliunitsLtr(needed, currency) })}
     </span>
   );

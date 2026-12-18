@@ -109,7 +109,7 @@ export function HiddenCategoriesSection({
 
   return (
     <details>
-      <summary className="flex cursor-pointer list-none items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
+      <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-200 py-2 text-body font-semibold text-neutral-600">
         <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90 rtl:[details[open]_&]:-rotate-90" />
         <span>{t("heading", { count: categories.length })}</span>
         <span
