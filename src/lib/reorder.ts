@@ -28,3 +28,20 @@ export function beforeIdForStep(ids: readonly string[], id: string, step: -1 | 1
   if (index === ids.length - 1) return undefined;
   return ids[index + 2] ?? null;
 }
+
+/** Which half of a row the pointer is over, while dragging. */
+export type DropEdge = "before" | "after";
+
+/** "before" over the top half of `rect`, "after" over the bottom half. */
+export function dropEdge(clientY: number, rect: { top: number; height: number }): DropEdge {
+  return clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
+/**
+ * The `beforeId` for a row dropped on `targetId`'s `edge`: the target
+ * itself for its top half, the row after it (or the end, null) for its
+ * bottom half.
+ */
+export function dropBeforeId(edge: DropEdge, targetId: string, nextId: string | null): string | null {
+  return edge === "before" ? targetId : nextId;
+}
