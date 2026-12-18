@@ -25,14 +25,14 @@ datasource db {
 // constraint) as of 20260913150000_budget_owner_not_null — otherwise two
 // different Users could never each have their own USD budget.
 model Budget {
-  id             String          @id @default(cuid())
-  name           String
-  currency       String          @default("USD")
+  id                    String                 @id @default(cuid())
+  name                  String
+  currency              String                 @default("USD")
   // Soft delete: deleteBudget (src/app/budgets/actions.ts) sets this and
   // closes the budget's accounts, but never removes rows — actual removal
   // is left to a future cleanup job that doesn't exist yet. A deleted
   // budget is invisible to every query in src/lib/budget.ts.
-  deleted        Boolean         @default(false)
+  deleted               Boolean                @default(false)
   // The single User this Budget belongs to (ADR 0001 — a direct FK, not a
   // membership row, so "who owns this" is always exactly one unambiguous
   // value). `onDelete: Restrict` is defensive: in practice a User row is
@@ -43,23 +43,23 @@ model Budget {
   // 20260913150000_budget_owner_not_null migration — it shipped nullable
   // for one migration first; see that migration's comment and ADR 0006
   // for why.
-  ownerId        String          @db.Uuid
-  owner          User            @relation("BudgetOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  accounts       Account[]
-  categoryGroups CategoryGroup[]
-  payees         Payee[]
-  payeeRenameRules PayeeRenameRule[]
-  memberships    BudgetMembership[]
-  invites        Invite[]
-  auditEntries   AuditEntry[]
-  flagNames      BudgetFlagName[]
+  ownerId               String                 @db.Uuid
+  owner                 User                   @relation("BudgetOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  accounts              Account[]
+  categoryGroups        CategoryGroup[]
+  payees                Payee[]
+  payeeRenameRules      PayeeRenameRule[]
+  memberships           BudgetMembership[]
+  invites               Invite[]
+  auditEntries          AuditEntry[]
+  flagNames             BudgetFlagName[]
   scheduledTransactions ScheduledTransaction[]
-  expectedIncomes ExpectedIncome[]
+  expectedIncomes       ExpectedIncome[]
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
-  defaultForUsers User[]        @relation("UserDefaultBudget")
+  defaultForUsers       User[]                 @relation("UserDefaultBudget")
 }
 
 enum AccountType {
@@ -72,35 +72,35 @@ enum AccountType {
 }
 
 model Account {
-  id           String        @id @default(cuid())
-  budgetId     String
-  budget       Budget        @relation(fields: [budgetId], references: [id], onDelete: Cascade)
-  name         String
-  type         AccountType   @default(CHECKING)
-  onBudget     Boolean       @default(true)
-  closed       Boolean       @default(false)
+  id                        String                 @id @default(cuid())
+  budgetId                  String
+  budget                    Budget                 @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  name                      String
+  type                      AccountType            @default(CHECKING)
+  onBudget                  Boolean                @default(true)
+  closed                    Boolean                @default(false)
   // Cached running balance in milliunits, kept in sync when transactions change.
-  balance      Int           @default(0)
-  transactions Transaction[]
+  balance                   Int                    @default(0)
+  transactions              Transaction[]
   // #243 / ADR 0015: schedules in this account, and Transfer schedules
   // that target it. Deleting the account removes both.
   scheduledTransactions     ScheduledTransaction[] @relation("ScheduledFrom")
   scheduledTransfersInbound ScheduledTransaction[] @relation("ScheduledTransferTo")
   // The Payment Category for an on-budget card or line of credit (ADR 0010).
   // Absent for every other account. Deleting the account removes it.
-  paymentCategory Category? @relation("PaymentCategory")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  paymentCategory           Category?              @relation("PaymentCategory")
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
 
   @@index([budgetId])
 }
 
 model CategoryGroup {
-  id         String     @id @default(cuid())
+  id         String                   @id @default(cuid())
   budgetId   String
-  budget     Budget     @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  budget     Budget                   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   name       String
-  sortOrder  Int        @default(0)
+  sortOrder  Int                      @default(0)
   // Set only on system-owned groups. INFLOW holds Inflow: Ready to Assign
   // (ADR 0008). CREDIT_CARD_PAYMENTS holds one Payment Category per
   // on-budget card (ADR 0010). Null for every ordinary group, and
@@ -123,33 +123,33 @@ enum CategorySystemKind {
 }
 
 model Category {
-  id              String          @id @default(cuid())
-  categoryGroupId String
-  categoryGroup   CategoryGroup   @relation(fields: [categoryGroupId], references: [id], onDelete: Cascade)
-  name            String
-  sortOrder       Int             @default(0)
+  id                    String                 @id @default(cuid())
+  categoryGroupId       String
+  categoryGroup         CategoryGroup          @relation(fields: [categoryGroupId], references: [id], onDelete: Cascade)
+  name                  String
+  sortOrder             Int                    @default(0)
   // A hidden category keeps its real categoryGroupId/sortOrder — hiding
   // is purely presentational. The budget page groups every hidden
   // category (from any group) under a synthetic "Hidden" section at the
   // end, and unhiding puts it right back where it was.
-  hidden          Boolean         @default(false)
+  hidden                Boolean                @default(false)
   // Set only on system-owned categories (ADR 0008). READY_TO_ASSIGN is
   // Inflow: Ready to Assign, the one category whose on-budget
   // transactions count as Ready to Assign income. A system category
   // can't be renamed, hidden, moved, deleted, assigned to or targeted,
   // and isn't a row on the budget page (src/lib/systemCategories.ts).
-  systemKind      CategorySystemKind?
+  systemKind            CategorySystemKind?
   // Set only on a Payment Category (ADR 0010): the on-budget card or line
   // of credit this category pays. Null on every other category. Unique, so
   // an account has at most one.
-  paymentForAccountId String?  @unique
-  paymentForAccount   Account? @relation("PaymentCategory", fields: [paymentForAccountId], references: [id], onDelete: Cascade)
-  months          CategoryMonth[]
-  transactions    Transaction[]
+  paymentForAccountId   String?                @unique
+  paymentForAccount     Account?               @relation("PaymentCategory", fields: [paymentForAccountId], references: [id], onDelete: Cascade)
+  months                CategoryMonth[]
+  transactions          Transaction[]
   // #243: Delete Category re-points these explicitly (ADR 0012/0015).
   scheduledTransactions ScheduledTransaction[]
-  targets         CategoryTarget[]
-  targetSnoozes   CategoryTargetSnooze[]
+  targets               CategoryTarget[]
+  targetSnoozes         CategoryTargetSnooze[]
 
   @@index([categoryGroupId])
 }
@@ -247,16 +247,16 @@ model CategoryMonth {
 }
 
 model Payee {
-  id           String        @id @default(cuid())
-  budgetId     String
-  budget       Budget        @relation(fields: [budgetId], references: [id], onDelete: Cascade)
-  name         String
+  id                    String                 @id @default(cuid())
+  budgetId              String
+  budget                Budget                 @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  name                  String
   // #274 / ADR 0020: a Hidden Payee leaves the payee suggestions; its
   // transactions keep showing its name. Typing its exact name un-hides it.
-  hidden       Boolean       @default(false)
-  transactions Transaction[]
+  hidden                Boolean                @default(false)
+  transactions          Transaction[]
   scheduledTransactions ScheduledTransaction[]
-  renameRules  PayeeRenameRule[]
+  renameRules           PayeeRenameRule[]
 
   @@index([budgetId])
 }
@@ -384,54 +384,54 @@ enum ClearedStatus {
 }
 
 model Transaction {
-  id         String        @id @default(cuid())
-  accountId  String
-  account    Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  payeeId    String?
-  payee      Payee?        @relation(fields: [payeeId], references: [id])
-  categoryId String?
-  category   Category?     @relation(fields: [categoryId], references: [id])
-  date       DateTime
+  id                    String        @id @default(cuid())
+  accountId             String
+  account               Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  payeeId               String?
+  payee                 Payee?        @relation(fields: [payeeId], references: [id])
+  categoryId            String?
+  category              Category?     @relation(fields: [categoryId], references: [id])
+  date                  DateTime
   // Milliunits. Negative = outflow, positive = inflow.
-  amount     Int
-  memo       String?
-  cleared    ClearedStatus @default(UNCLEARED)
+  amount                Int
+  memo                  String?
+  cleared               ClearedStatus @default(UNCLEARED)
   // #272 / ADR 0019: false while an imported row waits for review. A
   // review marker only: balances, Available and Ready to Assign ignore it.
-  approved   Boolean       @default(true)
+  approved              Boolean       @default(true)
   // #272 / ADR 0019: the file's values for an imported row (new or
   // matched). importedDate IS NOT NULL means "imported". They drive the
   // re-import duplicate check and Unmatch.
-  importedDate      DateTime?
-  importedPayeeName String?
-  importedMemo      String?
+  importedDate          DateTime?
+  importedPayeeName     String?
+  importedMemo          String?
   // The file's amount, in milliunits, so Unmatch and the duplicate check
   // still see it after the matched row's own amount is edited.
-  importedAmount    Int?
+  importedAmount        Int?
   // Set when the import merged into a transaction entered by hand.
-  matchedAt         DateTime?
+  matchedAt             DateTime?
   // #245: an optional follow-up marker (reimbursement, dispute…). Purely
   // presentational: no balance, Available or Ready to Assign math reads it.
   // Each side of a Transfer carries its own flag; they aren't synced.
-  flag       FlagColor?
+  flag                  FlagColor?
   // #244 / ADR 0016: a split's lines are rows pointing at their parent.
   // The parent has no category and alone moves Account.balance; a line has
   // the parent's account and date, its own category/memo/amount, and the
   // lines sum exactly to the parent's amount. Lines don't nest.
-  parentTransactionId String?
-  parentTransaction   Transaction?  @relation("SplitLines", fields: [parentTransactionId], references: [id], onDelete: Cascade)
-  splitLines          Transaction[] @relation("SplitLines")
+  parentTransactionId   String?
+  parentTransaction     Transaction?  @relation("SplitLines", fields: [parentTransactionId], references: [id], onDelete: Cascade)
+  splitLines            Transaction[] @relation("SplitLines")
   // ADR 0007: a Transfer is two rows that each point at the other. Null
   // for ordinary transactions. Unique so a row is the twin of at most one
   // other row; payeeId stays null and the UI labels the row from the link.
   // DEFERRABLE INITIALLY DEFERRED is set in the migration SQL (Prisma
   // schema can't express it). onDelete: NoAction matches that FK — the
   // AFTER DELETE trigger removes the counterpart (ADR 0007 / #233).
-  transferTransactionId String?      @unique
-  transferTransaction   Transaction? @relation("TransferPair", fields: [transferTransactionId], references: [id], onDelete: NoAction)
-  transferCounterpart   Transaction? @relation("TransferPair")
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  transferTransactionId String?       @unique
+  transferTransaction   Transaction?  @relation("TransferPair", fields: [transferTransactionId], references: [id], onDelete: NoAction)
+  transferCounterpart   Transaction?  @relation("TransferPair")
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   @@index([accountId])
   @@index([categoryId])
@@ -449,16 +449,16 @@ model Transaction {
 // on signup and on email change; nothing here is ever written by the app
 // directly except `deactivatedAt` and `defaultBudgetId`.
 model User {
-  id            String    @id @db.Uuid
+  id              String    @id @db.Uuid
   // Lower-cased on write (by the mirroring trigger, and by app code for
   // the one column it does touch — deactivatedAt).
-  email         String
+  email           String
   // "Deleting your account" deactivates the User (this timestamp) and
   // truly deletes the underlying Supabase credentials, but never removes
   // this row (ADR 0005) — AuditEntry.actorId stays a plain required FK,
   // permanently resolvable, forever. See the "prevent orphaning" trigger
   // below for the backstop this implies.
-  deactivatedAt DateTime?
+  deactivatedAt   DateTime?
   // The Budget this User lands on when there's no current-budget cookie
   // (#189): after signing out, or on a new device. A per-user preference,
   // not budget data, so setting it writes no AuditEntry. Read through
@@ -474,16 +474,16 @@ model User {
   // "follow the browser". A per-user preference like defaultBudgetId, so
   // changing it writes no AuditEntry. The NEXT_LOCALE cookie is the fast
   // copy each request reads; the sign-in callback restores it from here.
-  locale        String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  locale          String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  ownedBudgets Budget[]           @relation("BudgetOwner")
-  memberships  BudgetMembership[]
-  invitesSent  Invite[]
-  auditEntries AuditEntry[]
+  ownedBudgets                 Budget[]               @relation("BudgetOwner")
+  memberships                  BudgetMembership[]
+  invitesSent                  Invite[]
+  auditEntries                 AuditEntry[]
   scheduledTransactionsCreated ScheduledTransaction[]
-  apiGrants    ApiGrant[]
+  apiGrants                    ApiGrant[]
 
   // A partial unique index enforces email uniqueness only among active
   // users (`WHERE "deactivatedAt" IS NULL`) — Prisma's schema DSL can't
@@ -516,16 +516,16 @@ model BudgetMembership {
 // happened to it. No app-level expiry either (relies on Supabase's own
 // magic-link OTP expiry).
 model Invite {
-  id        String @id @default(cuid())
+  id                  String   @id @default(cuid())
   // Lower-cased on write.
-  email     String
-  budgetId  String
-  budget    Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
-  invitedBy String @db.Uuid
+  email               String
+  budgetId            String
+  budget              Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  invitedBy           String   @db.Uuid
   // NoAction matches the constraint 20260913120000_add_auth_and_sharing
   // created; Prisma's default (Restrict) would show up as drift in every
   // new migration.
-  inviter   User   @relation(fields: [invitedBy], references: [id], onDelete: NoAction)
+  inviter             User     @relation(fields: [invitedBy], references: [id], onDelete: NoAction)
   // true: this Invite created a fresh, unconfirmed auth.users row via
   //   admin.inviteUserByEmail — canceling must admin.deleteUser it too
   //   (ADR 0003), or the old invite link keeps working.
@@ -568,28 +568,32 @@ enum AuditEntityType {
 // referential integrity there is an app-layer concern, not the schema's.
 // Kept forever; no retention/pruning in scope.
 model AuditEntry {
-  id         String          @id @default(cuid())
-  budgetId   String
-  budget     Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
-  entityType AuditEntityType
+  id            String          @id @default(cuid())
+  budgetId      String
+  budget        Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  entityType    AuditEntityType
   // Not a real FK — see the model comment.
-  entityId   String
+  entityId      String
   // Free text, not an enum: covers generic CRUD ("created"/"updated"/
   // "deleted") and the membership-specific phrasing ADR 0002/0004 use
   // verbatim ("invite sent"/"accepted"/"revoked", "collaborator
   // removed", "ownership transferred").
-  action     String
+  action        String
   // Always a User — never a system/cron process, since this only covers
   // changes made by people. A Scheduled Transaction occurrence entered
   // automatically is attributed to the schedule's creator, whose standing
   // instruction it carries out (ADR 0015). Required, no special onDelete behavior: safe
   // only because User rows are never hard-deleted (ADR 0005). NoAction
   // matches the constraint the add_auth_and_sharing migration created.
-  actorId    String          @db.Uuid
-  actor      User            @relation(fields: [actorId], references: [id], onDelete: NoAction)
+  actorId       String          @db.Uuid
+  actor         User            @relation(fields: [actorId], references: [id], onDelete: NoAction)
   // Field-level diff: `{ fieldName: [oldValue, newValue] }`.
-  changes    Json
-  createdAt  DateTime        @default(now())
+  changes       Json
+  // #287 / ADR 0024: the API Client's name when the change came through
+  // the REST API or the MCP server for the actor, e.g. "Claude"; null for
+  // a change made in the app's own pages.
+  apiClientName String?
+  createdAt     DateTime        @default(now())
 
   @@index([budgetId, createdAt])
   @@index([entityType, entityId])
@@ -607,14 +611,27 @@ enum ApiAccess {
 // token's user and client; revoking deletes the row. Per User, not per
 // Budget, so it is not audited (ADR 0002).
 model ApiGrant {
-  id         String    @id @default(cuid())
-  userId     String    @db.Uuid
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientId   String
-  clientName String
-  access     ApiAccess
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id             String             @id @default(cuid())
+  userId         String             @db.Uuid
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId       String
+  clientName     String
+  access         ApiAccess
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  requestWindows ApiRequestWindow[]
 
   @@unique([userId, clientId])
+}
+
+// #287 / ADR 0024: how many requests one API Grant made in one clock hour,
+// for the 200-an-hour rate limit. Counted per grant, so a refreshed token
+// keeps its count. Hours more than a day old are pruned by the daily cron.
+model ApiRequestWindow {
+  grantId     String
+  grant       ApiGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([grantId, windowStart])
 }
