@@ -15,7 +15,7 @@ type GroupOption = { id: string; name: string; categories: CategoryOption[] };
  * page's header row uses too). Keeps `grid-cols-2`, which the e2e specs
  * find a row by. */
 const ROW_GRID =
-  "grid grid-cols-2 gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body sm:grid-cols-budget sm:items-center sm:gap-2 sm:py-2 lg:grid-cols-budget-targets lg:gap-x-4";
+  "group/row grid grid-cols-2 gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body sm:grid-cols-budget sm:items-center sm:gap-2 sm:py-2 lg:grid-cols-budget-targets lg:gap-x-4 hover:bg-neutral-50";
 
 /**
  * One category row of the budget table, shared by CategoryGroupSection and

@@ -9,7 +9,8 @@ import { UNCATEGORIZED, transactionFiltersWhere } from "../src/lib/transactionFi
 import { allAccountsTransactionWhere } from "../src/lib/transactionsView";
 
 /**
- * The pinned Uncategorized row (#225, #182). Specs share one database, and
+ * The Uncategorized notice above the budget table (#225, #182, #292).
+ * Specs share one database, and
  * earlier ones can leave uncategorized transactions behind, so the amounts
  * and the count are read back from the database rather than hardcoded.
  * The count uses the all-accounts list's where. Activity and Available use
@@ -23,7 +24,7 @@ function utcMonthKey(offset: number) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** The spec's line under the name. One transaction takes "needs". */
+/** The notice's count. One transaction takes "needs". */
 function nudge(count: number) {
   return count === 1 ? "1 needs a category" : `${count} need a category`;
 }
@@ -58,6 +59,12 @@ test.afterAll(async () => {
   await prisma.payee.delete({ where: { id: payeeId } }).catch(() => {});
   await prisma.$disconnect();
 });
+
+/** The notice's amount line. Amounts sit in left-to-right isolates. */
+function amountLine(available: number) {
+  const amount = `\u2066${formatMilliunits(Math.abs(available), "USD")}\u2069`;
+  return available > 0 ? `${amount} is waiting to be sorted` : `${amount} spent with no category`;
+}
 
 function region(page: Page) {
   return page.getByRole("region", { name: "Uncategorized" });
@@ -101,8 +108,8 @@ async function listCount(month: Date) {
   });
 }
 
-test.describe("Uncategorized row", () => {
-  test("pins the row, links its name and activity, and the count matches the list", async ({ page }) => {
+test.describe("Uncategorized notice", () => {
+  test("shows the notice above the groups, links to the list, and the count matches it", async ({ page }) => {
     const month = currentBudgetMonth();
     const coffee = await prisma.transaction.create({
       data: { accountId: checkingId, payeeId, date: new Date(), amount: -12_500, memo: "E2E uncategorized coffee" },
@@ -120,19 +127,17 @@ test.describe("Uncategorized row", () => {
     const row = region(page);
     await expect(row).toBeVisible();
     await expect(row.getByText(nudge(count))).toBeVisible();
-    await expect(row.getByTitle("Categorize these transactions instead of budgeting here")).toHaveText("—");
     await expect(row.locator("input, button")).toHaveCount(0);
     await expect(row.getByText("Add target")).toHaveCount(0);
 
-    const activity = row.getByRole("link", { name: formatMilliunits(figures.activity, "USD") });
-    await expect(activity).toBeVisible();
-    const availableClass = figures.available < 0 ? ".text-danger" : figures.available > 0 ? ".font-medium.text-neutral-600" : ".text-success";
-    await expect(row.locator(availableClass).last()).toHaveText(formatMilliunits(figures.available, "USD"));
+    // Checking is cash, so overspending here is red. A positive or zero
+    // balance is amber.
+    if (figures.available !== 0) await expect(row).toContainText(amountLine(figures.available));
+    await expect(row).toHaveClass(figures.available < 0 ? /bg-target-overspent-bg/ : /bg-target-underfunded-bg/);
 
     const { from, to } = monthDateRange(month);
     const href = `/accounts/all?category=__uncategorized__&from=${from}&to=${to}`;
-    await expect(row.getByRole("link", { name: "Uncategorized" })).toHaveAttribute("href", href);
-    await expect(activity).toHaveAttribute("href", href);
+    await expect(row.getByRole("link", { name: "Categorize" })).toHaveAttribute("href", href);
 
     const rowBox = await row.boundingBox();
     const groupBox = await page.getByText("Immediate Obligations", { exact: true }).boundingBox();
@@ -150,7 +155,7 @@ test.describe("Uncategorized row", () => {
     await page.getByRole("link", { name: /^Snoozed/ }).click();
     await expect(region(page)).toBeVisible();
 
-    await row.getByRole("link", { name: "Uncategorized" }).click();
+    await region(page).getByRole("link", { name: "Categorize" }).click();
     await expect(page).toHaveURL(new RegExp(`category=__uncategorized__.*from=${from}`));
     await expect(page.locator("input[value='E2E Uncategorized Cafe']")).toHaveCount(2);
     await expect(page.getByText(`Showing ${count} of`)).toBeVisible();
@@ -166,7 +171,7 @@ test.describe("Uncategorized row", () => {
     }
   });
 
-  test("keeps a carried positive Available on screen in grey", async ({ page }) => {
+  test("keeps a carried positive Available on screen in amber", async ({ page }) => {
     const month = currentBudgetMonth();
     const lastMonth = addMonths(month, -1);
     // Large enough that this month's Available stays positive even when
@@ -186,10 +191,7 @@ test.describe("Uncategorized row", () => {
     const row = region(page);
     await expect(row).toBeVisible();
     await expect(row.getByText(nudge(count))).toBeVisible();
-    await expect(row.getByRole("link", { name: formatMilliunits(figures.activity, "USD") })).toBeVisible();
-    const available = row.locator(".font-medium.text-neutral-600");
-    await expect(available).toHaveText(formatMilliunits(figures.available, "USD"));
-    await expect(row.locator(".text-success")).toHaveCount(0);
-    await expect(row.locator(".text-danger")).toHaveCount(0);
+    await expect(row).toContainText(amountLine(figures.available));
+    await expect(row).toHaveClass(/bg-target-underfunded-bg/);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The pinned Uncategorized row on the budget page (#182, #225).
+ * The Uncategorized notice on the budget page (#182, #225, #292).
  *
  * Activity and Available come from the on-budget Ready to Assign totals.
  * `count` is how many rows the viewed month's uncategorized transactions
@@ -19,20 +19,20 @@ export function showUncategorizedRow(count: number, available: number): boolean 
 }
 
 /**
- * Colour of the Available amount. Cash overspending is red, matching every
- * other category, and Credit Overspending with no cash shortfall is amber
- * (ADR 0010). A positive Available is grey: that money can't be spent
- * until the inflow is categorized (#182). Zero keeps the usual green.
- * Without the split, a negative Available counts as cash.
+ * Tone of the Uncategorized notice (#292). Cash overspending is red,
+ * matching every other category. Everything else is amber: a positive
+ * balance can't be spent until the inflow is categorized (#182), Credit
+ * Overspending alone is amber (ADR 0010), and transactions that net to
+ * zero still need a category. Without the split, a negative Available
+ * counts as cash.
  */
-export function uncategorizedAvailableClass(
+export function uncategorizedNoticeTone(
   available: number,
   cashOverspending: number = Math.max(0, -available),
   creditOverspending = 0,
-): string {
-  if (available > 0) return "text-neutral-600";
-  if (available === 0) return "text-success";
-  if (cashOverspending > 0) return "text-danger";
-  if (creditOverspending > 0) return "text-warning";
-  return "text-danger";
+): "danger" | "warning" {
+  if (available >= 0) return "warning";
+  if (cashOverspending > 0) return "danger";
+  if (creditOverspending > 0) return "warning";
+  return "danger";
 }

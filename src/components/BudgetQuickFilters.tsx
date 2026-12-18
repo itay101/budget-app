@@ -83,7 +83,8 @@ export function UnderfundedBanner({
 /**
  * The quick filters with their counts (#171): All · Snoozed · Underfunded ·
  * Overfunded · Money Available. Links, so the filter lives in the URL next
- * to the month. On phones they scroll in one row.
+ * to the month. On phones they scroll in one row. Pill-shaped, with the
+ * selected one filled in the brand colour (Mint redesign, #292).
  */
 export function QuickFilterBar({
   counts,
@@ -106,17 +107,17 @@ export function QuickFilterBar({
                 href={budgetHref(month, key)}
                 aria-current={active ? "page" : undefined}
                 className={
-                  "flex items-center gap-1.5 whitespace-nowrap rounded-lg border-2 px-3 py-1.5 text-body font-medium " +
+                  "flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-body font-medium " +
                   (active
-                    ? "border-brand-700 bg-target-overfunded-bg text-target-overfunded-fg"
-                    : "border-transparent bg-neutral-200/60 text-neutral-800 hover:bg-neutral-200")
+                    ? "border-brand-700 bg-brand-700 text-neutral-0"
+                    : "border-neutral-300 bg-neutral-0 text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50")
                 }
               >
                 {t(key)}
                 <span
                   className={
                     "min-w-6 rounded-full px-1.5 text-center text-small tabular-nums " +
-                    (active ? "bg-neutral-0" : "bg-neutral-100")
+                    (active ? "bg-neutral-0/20" : "bg-neutral-100 text-neutral-600")
                   }
                 >
                   {counts[key]}

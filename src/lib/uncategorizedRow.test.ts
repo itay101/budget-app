@@ -1,4 +1,4 @@
-import { showUncategorizedRow, uncategorizedAvailableClass } from "./uncategorizedRow";
+import { showUncategorizedRow, uncategorizedNoticeTone } from "./uncategorizedRow";
 
 // #182 / #225: the pinned row shows when this month has transactions that
 // still need a category, or when Available isn't zero. Amounts are milliunits.
@@ -20,18 +20,16 @@ describe("showUncategorizedRow", () => {
   });
 });
 
-describe("uncategorizedAvailableClass", () => {
-  it("is red for cash overspending, grey for a positive balance, and green at zero", () => {
-    expect(uncategorizedAvailableClass(-1)).toBe("text-danger");
-    expect(uncategorizedAvailableClass(30_000)).toBe("text-neutral-600");
-    expect(uncategorizedAvailableClass(0)).toBe("text-success");
+describe("uncategorizedNoticeTone", () => {
+  it("is red for cash overspending and amber for a positive balance or zero", () => {
+    expect(uncategorizedNoticeTone(-1)).toBe("danger");
+    expect(uncategorizedNoticeTone(30_000)).toBe("warning");
+    expect(uncategorizedNoticeTone(0)).toBe("warning");
   });
-});
 
-describe("uncategorizedAvailableClass with the cash/credit split (ADR 0010)", () => {
-  it("is amber for credit overspending alone and red once any of it is cash", () => {
-    expect(uncategorizedAvailableClass(-25_000, 0, 25_000)).toBe("text-warning");
-    expect(uncategorizedAvailableClass(-25_000, 5_000, 20_000)).toBe("text-danger");
-    expect(uncategorizedAvailableClass(30_000, 0, 0)).toBe("text-neutral-600");
+  it("is amber for credit overspending alone and red once any of it is cash (ADR 0010)", () => {
+    expect(uncategorizedNoticeTone(-25_000, 0, 25_000)).toBe("warning");
+    expect(uncategorizedNoticeTone(-25_000, 5_000, 20_000)).toBe("danger");
+    expect(uncategorizedNoticeTone(30_000, 0, 0)).toBe("warning");
   });
 });

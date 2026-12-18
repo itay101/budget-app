@@ -23,12 +23,13 @@ import {
 } from "@/lib/targetDisplay";
 import { MonthHeader } from "@/components/MonthHeader";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
+import { ReadyToAssignStickyAmount } from "@/components/ReadyToAssignStickyAmount";
 import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { AddCategoryGroupPopover } from "@/components/AddCategoryGroupPopover";
 import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
 import { CategoryDeleteProvider } from "@/components/DeleteCategoryDialog";
-import { UncategorizedSection } from "@/components/UncategorizedSection";
+import { UncategorizedNotice } from "@/components/UncategorizedNotice";
 import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
 import {
   createCategory,
@@ -63,8 +64,8 @@ export const dynamic = "force-dynamic";
  * `&filter=` picks a quick filter (#171). All is the normal budget, with
  * hidden categories collapsed into their own section; every other filter
  * lists the matching categories, hidden ones included, in their real
- * groups. The Uncategorized row, when the month has one, stays pinned at
- * the top under every filter (#225).
+ * groups. The Uncategorized notice, when the month has one, shows above
+ * the filters under every filter (#225, #292).
  */
 export default async function BudgetPage({
   searchParams,
@@ -125,8 +126,9 @@ export default async function BudgetPage({
         <h1 className="text-h2 text-neutral-800 sm:text-h1">{tNav("budget")}</h1>
 
         {/* Sticky month toolbar (#136): under the mobile top bar on phones,
-            edge to edge there; at the top of the page from md up. The Ready
-            to Assign pill sits at its end, wrapping to the right on phones. */}
+            edge to edge there; at the top of the page from md up. A small copy
+            of Ready to Assign appears at its end once the card below scrolls
+            under it. */}
         <div className="sticky top-mobile-nav z-10 -mx-200 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-neutral-200 bg-neutral-100/95 px-200 py-1 backdrop-blur-sm md:top-0 md:mx-0 md:rounded-lg md:border md:bg-neutral-0/95 md:px-2">
           <MonthHeader
             month={monthKey}
@@ -144,24 +146,31 @@ export default async function BudgetPage({
             }}
           />
           <div className="ms-auto">
-            <ReadyToAssignPill
-              breakdown={readyToAssign}
-              currency={budget.currency}
-              month={monthKey}
-              categoryOptions={categoryOptions}
-              transferAvailable={transferAvailable}
-              setExpectedIncome={setExpectedIncome}
-              monthName={monthLabel(month, "long", formatLocale)}
-              nextMonthName={monthLabel(addMonths(month, 1), "long", formatLocale)}
-              previousMonthName={monthLabel(addMonths(month, -1), "long", formatLocale)}
-              isPast={month.getTime() < current.getTime()}
-              nextMonthWarning={nextMonthWarning}
-              summary={monthSummary}
-            />
+            <ReadyToAssignStickyAmount state={readyToAssign.state} total={readyToAssign.total} currency={budget.currency} />
           </div>
         </div>
 
+        {/* The Ready to Assign card (#292): the page's main figure, above
+            the banner and filters. It opens the drawer. */}
+        <ReadyToAssignPill
+          breakdown={readyToAssign}
+          currency={budget.currency}
+          month={monthKey}
+          categoryOptions={categoryOptions}
+          transferAvailable={transferAvailable}
+          setExpectedIncome={setExpectedIncome}
+          monthName={monthLabel(month, "long", formatLocale)}
+          nextMonthName={monthLabel(addMonths(month, 1), "long", formatLocale)}
+          previousMonthName={monthLabel(addMonths(month, -1), "long", formatLocale)}
+          isPast={month.getTime() < current.getTime()}
+          nextMonthWarning={nextMonthWarning}
+          summary={monthSummary}
+        />
+
         <div className="space-y-200">
+          {/* Uncategorized money, as a notice rather than a table group
+              (#292). Shown under every quick filter. */}
+          <UncategorizedNotice row={uncategorized} month={monthKey} currency={budget.currency} />
           <UnderfundedBanner
             totals={totals}
             counts={underfundedBanner(allRows)}
@@ -184,8 +193,6 @@ export default async function BudgetPage({
               <div className="hidden text-end sm:block">{tTable("activity")}</div>
               <div className="hidden text-end sm:block">{tTable("available")}</div>
             </div>
-
-            <UncategorizedSection row={uncategorized} month={monthKey} currency={budget.currency} />
 
             {table.groups.map((group) => (
               <CategoryGroupSection
