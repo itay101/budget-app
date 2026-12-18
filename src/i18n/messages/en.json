@@ -400,7 +400,6 @@
     "splitCount": "Split ({count})",
     "scheduledNoSplit": "A scheduled transaction can't be split.",
     "reconciled": "Reconciled",
-    "notReconciled": "Not reconciled",
     "noPayee": "(No payee)",
     "collapse": "Collapse",
     "reconcile": "Reconcile",

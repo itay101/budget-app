@@ -33,7 +33,7 @@ export function MemoFilter({
         placeholder={t("memoPlaceholder")}
         aria-label={t("memoLabel")}
         className={
-          "w-44 rounded-sm border py-1 ps-8 pe-6 text-small placeholder:text-neutral-400 focus:outline-hidden " +
+          "w-60 max-w-full rounded-sm border py-1 ps-8 pe-6 text-small placeholder:text-neutral-400 focus:outline-hidden " +
           (hasFilter
             ? "border-brand-700 bg-brand-700/10 text-brand-700"
             : "border-neutral-200 text-neutral-600 hover:bg-neutral-100")

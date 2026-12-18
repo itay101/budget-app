@@ -1,4 +1,4 @@
-import { ceilDiv, formatMilliunitsLtr } from "./money";
+import { ceilDiv, formatMilliunitsLtr, milliunitsToInput, numberToMilliunits } from "./money";
 
 describe("ceilDiv", () => {
   it("divides exactly when there's no remainder", () => {
@@ -28,5 +28,19 @@ describe("ceilDiv", () => {
 describe("formatMilliunitsLtr", () => {
   it("wraps the formatted amount in a left-to-right isolate", () => {
     expect(formatMilliunitsLtr(-150000, "ILS")).toBe("⁦-₪150.00⁩");
+  });
+});
+
+describe("milliunitsToInput (#301)", () => {
+  it("shows two decimals, like the rest of the app", () => {
+    expect(milliunitsToInput(124_500)).toBe("124.50");
+    expect(milliunitsToInput(60_000)).toBe("60.00");
+    expect(milliunitsToInput(12_340)).toBe("12.34");
+    expect(milliunitsToInput(0)).toBe("0.00");
+  });
+
+  it("keeps a third decimal so saving an untouched amount never rounds it", () => {
+    expect(milliunitsToInput(1_005)).toBe("1.005");
+    expect(numberToMilliunits(Number(milliunitsToInput(1_005)))).toBe(1_005);
   });
 });

@@ -82,7 +82,7 @@ export default async function AllAccountsPage({
           <div
             className={
               "text-h3 font-semibold sm:text-h2 " +
-              (total < 0 ? "text-danger" : "text-success")
+              (total < 0 ? "text-danger" : "text-neutral-800")
             }
             dir="ltr"
           >

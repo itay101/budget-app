@@ -9,7 +9,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { formatMilliunits, formatMilliunitsLtr, milliunitsToNumber } from "@/lib/money";
+import { formatMilliunits, formatMilliunitsLtr, milliunitsToInput } from "@/lib/money";
 import { useIntlLocale } from "@/components/useIntlLocale";
 import {
   amountFromDraft,
@@ -175,8 +175,8 @@ function draftFrom(t: TransactionRowData): Draft {
     payeeName: t.payeeName,
     categoryId: t.categoryId,
     memo: t.memo,
-    inflow: t.amount > 0 ? String(milliunitsToNumber(t.amount)) : "",
-    outflow: t.amount < 0 ? String(milliunitsToNumber(-t.amount)) : "",
+    inflow: t.amount > 0 ? milliunitsToInput(t.amount) : "",
+    outflow: t.amount < 0 ? milliunitsToInput(-t.amount) : "",
   };
 }
 
@@ -1138,6 +1138,15 @@ function TransactionRow({
   const lineTransferAccounts = transferAccounts.filter(
     (a) => a.id !== ownAccountId && a.name !== transaction.accountName,
   );
+  // #301: a row still waiting for a category reads amber, like the
+  // budget's Uncategorized notice - in the editor and on the phone summary.
+  const needsCategory = !categoryDisabled && !splitLines && draft.categoryId === "";
+  const committedNeedsCategory =
+    !committedSplit &&
+    !committed.categoryId &&
+    !locked &&
+    !isStartingBalance &&
+    transferCategoryMode(committed.payeeName, rowOnBudget, transferAccounts) !== "none";
   const splitError = splitSaveError(splitLines, amountFromDraft(draft));
   const saveError = splitError && t(`errors.${splitError.key}`, splitError.values);
 
@@ -1181,20 +1190,26 @@ function TransactionRow({
         >
           <div className="min-w-0">
             <div className="flex items-center gap-1 truncate font-semibold text-neutral-800">
-              <Icon
-                name={isReconciled ? "lock" : "lock_open"}
-                label={isReconciled ? t("transactions.reconciled") : t("transactions.notReconciled")}
-                className={
-                  "shrink-0 text-[1rem] " +
-                  (isReconciled ? "text-brand-700" : "text-neutral-400")
-                }
-              />
+              {isReconciled && (
+                <Icon
+                  name="lock"
+                  label={t("transactions.reconciled")}
+                  className="shrink-0 text-[1rem] text-neutral-500"
+                />
+              )}
               <FlagMark flag={transaction.flag} />
               <span className="truncate">
                 {committed.payeeName || t("transactions.noPayee")}
               </span>
             </div>
-            <span className="mt-1 inline-block max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 text-small text-neutral-600">
+            <span
+              className={
+                "mt-1 inline-block max-w-full truncate rounded-full px-2 py-0.5 text-small " +
+                (committedNeedsCategory
+                  ? "bg-target-underfunded-bg font-medium text-target-underfunded-fg"
+                  : "bg-neutral-100 text-neutral-600")
+              }
+            >
               {committedSplit
                 ? t("transactions.splitCount", { count: committedSplit.length })
                 : (categoryName ?? t("budget.uncategorized.name"))}
@@ -1221,6 +1236,8 @@ function TransactionRow({
       <div
         className={
           (expanded ? "grid " : "hidden ") +
+          // #301: a saved, untouched row stays quiet until hovered.
+          (isDirty || menuOpen ? "" : "txn-quiet ") +
           `grid-cols-2 gap-x-3 gap-y-2 px-200 py-3 md:grid md:items-center md:gap-2 md:py-1 ${gridCols}`
         }
       >
@@ -1279,6 +1296,7 @@ function TransactionRow({
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
+            dir="auto"
             placeholder={t("transactions.columns.payee")}
             onChange={(e) => handlePayeeChange(e.target.value)}
             disabled={locked}
@@ -1295,7 +1313,12 @@ function TransactionRow({
               onChange={handleCategoryChange}
               disabled={categoryDisabled}
               disabledTitle={categoryDisabledTitle}
-              className={inputClass}
+              className={
+                inputClass +
+                (needsCategory
+                  ? " font-medium text-target-underfunded-fg [&_optgroup]:text-neutral-800 [&_option]:text-neutral-800"
+                  : "")
+              }
               splitOption={canSplit || splitLines ? splitLabel : undefined}
             />
             {/* While the split is being edited its lines stay open. */}
@@ -1314,6 +1337,7 @@ function TransactionRow({
           <input
             type="text"
             value={draft.memo}
+            dir="auto"
             placeholder={t("transactions.columns.memo")}
             onChange={(e) => patch({ memo: e.target.value })}
             disabled={locked}
@@ -1346,17 +1370,19 @@ function TransactionRow({
         </div>
 
         <div className="col-span-2 flex justify-end gap-1 md:col-span-1">
-          <TransactionFlagButton
-            transactionId={transaction.id}
-            flag={transaction.flag}
-          />
+          <span className={transaction.flag ? "" : "txn-hover"}>
+            <TransactionFlagButton
+              transactionId={transaction.id}
+              flag={transaction.flag}
+            />
+          </span>
           {isReconciled ? (
             <button
               type="button"
               onClick={handleUnreconcile}
               disabled={pending}
               title={t("transactions.unreconcile")}
-              className="rounded-sm p-1 text-brand-700 hover:bg-brand-700/10 disabled:opacity-50"
+              className="rounded-sm p-1 text-neutral-500 hover:bg-brand-700/10 hover:text-brand-700 disabled:opacity-50"
             >
               <Icon
                 name="lock"
@@ -1370,7 +1396,7 @@ function TransactionRow({
               onClick={handleReconcile}
               disabled={pending}
               title={t("transactions.reconcile")}
-              className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
+              className="txn-hover rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
             >
               <Icon
                 name="lock_open"
@@ -1385,7 +1411,7 @@ function TransactionRow({
             onClick={() => setMenuOpen((o) => !o)}
             disabled={pending}
             title={t("transactions.moreActions")}
-            className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
+            className="txn-hover rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
           >
             <Icon
               name="more_vert"
@@ -1694,6 +1720,7 @@ function NewTransactionRow({
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
+            dir="auto"
             placeholder={t("transactions.columns.payee")}
             onChange={(e) => handlePayeeChange(e.target.value)}
             className={inputClass}
@@ -1728,6 +1755,7 @@ function NewTransactionRow({
           <input
             type="text"
             value={draft.memo}
+            dir="auto"
             placeholder={t("transactions.columns.memo")}
             onChange={(e) => patch({ memo: e.target.value })}
             className={inputClass}

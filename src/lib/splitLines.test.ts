@@ -26,11 +26,11 @@ describe("split line amounts (#244)", () => {
       transferAccountId: "",
       memo: "Milk",
       inflow: "",
-      outflow: "60",
+      outflow: "60.00",
     });
     expect(splitLineDraftFrom({ ...line, amount: 2_500, categoryId: null })).toMatchObject({
       categoryId: "",
-      inflow: "2.5",
+      inflow: "2.50",
       outflow: "",
     });
   });
