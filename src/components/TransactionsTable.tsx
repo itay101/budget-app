@@ -9,7 +9,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { formatMilliunits, formatMilliunitsLtr, milliunitsToNumber } from "@/lib/money";
+import { formatMilliunits, formatMilliunitsLtr, milliunitsToInput } from "@/lib/money";
 import { useIntlLocale } from "@/components/useIntlLocale";
 import {
   amountFromDraft,
@@ -175,8 +175,8 @@ function draftFrom(t: TransactionRowData): Draft {
     payeeName: t.payeeName,
     categoryId: t.categoryId,
     memo: t.memo,
-    inflow: t.amount > 0 ? String(milliunitsToNumber(t.amount)) : "",
-    outflow: t.amount < 0 ? String(milliunitsToNumber(-t.amount)) : "",
+    inflow: t.amount > 0 ? milliunitsToInput(t.amount) : "",
+    outflow: t.amount < 0 ? milliunitsToInput(-t.amount) : "",
   };
 }
 

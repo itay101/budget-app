@@ -6,7 +6,7 @@
  * like createTransaction's "amount" field, carries plain decimal numbers
  * that the server converts once with numberToMilliunits.
  */
-import { milliunitsToNumber, numberToMilliunits } from "@/lib/money";
+import { milliunitsToInput, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
 import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /** The category picker's value for "this transaction is split". */
@@ -49,8 +49,8 @@ export function splitLineDraftFrom(line: SplitLine): SplitLineDraft {
     categoryId: line.categoryId ?? "",
     transferAccountId: line.transferAccountId ?? "",
     memo: line.memo ?? "",
-    inflow: line.amount > 0 ? String(milliunitsToNumber(line.amount)) : "",
-    outflow: line.amount < 0 ? String(milliunitsToNumber(-line.amount)) : "",
+    inflow: line.amount > 0 ? milliunitsToInput(line.amount) : "",
+    outflow: line.amount < 0 ? milliunitsToInput(-line.amount) : "",
   };
 }
 

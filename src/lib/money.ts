@@ -12,6 +12,17 @@ export function numberToMilliunits(amount: number): number {
   return Math.round(amount * 1000);
 }
 
+/**
+ * A non-negative milliunit amount as the text an amount input starts with:
+ * two decimals ("124.50", "1200.00") so a column of amounts lines up, but
+ * every digit kept when the amount has a third one ("0.005"), so opening and
+ * saving a row never rounds what was stored.
+ */
+export function milliunitsToInput(milliunits: number): string {
+  const amount = milliunitsToNumber(milliunits);
+  return milliunits % 10 === 0 ? amount.toFixed(2) : String(amount);
+}
+
 export function formatMilliunits(
   milliunits: number,
   currency: string = "USD",
