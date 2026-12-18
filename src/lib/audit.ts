@@ -1,5 +1,5 @@
 import type { AuditEntityType, Prisma } from "@prisma/client";
-import { currentApiClient } from "@/lib/api/clientContext";
+import { currentApiClient } from "@/lib/apiClientName";
 
 /**
  * The interactive-transaction client every audit write goes through, so an
