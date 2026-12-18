@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { useServerAction } from "@/components/useServerAction";
+import { localeDirection, type Locale } from "@/lib/locale";
 
 type SidebarAccount = { id: string; name: string; closed: boolean };
 
@@ -36,10 +37,14 @@ export function SidebarAccountRow({
   updateAccount: (formData: FormData) => Promise<void>;
 }) {
   const t = useTranslations();
+  const rtl = localeDirection(useLocale() as Locale) === "rtl";
   const { run, pending, error } = useServerAction(updateAccount);
   const [name, setName] = useState(account.name);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the panel's w-64
+    // Line the panel up with the pencil's start edge: its left in English,
+    // its right in Hebrew, so it never runs off the screen edge.
+    align: rtl ? "right" : "left",
     onDismiss: () => setName(account.name),
   });
 
