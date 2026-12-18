@@ -255,7 +255,7 @@ export async function loadTransactions(
 
 /** 404 unless the account, category or payee a list is scoped to is in
  * this Budget. */
-async function requireInPlan(
+export async function requireInPlan(
   budgetId: string,
   kind: "account" | "category" | "payee",
   id: string,

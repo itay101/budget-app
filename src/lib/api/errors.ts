@@ -1,3 +1,5 @@
+import { UserError } from "@/lib/userError";
+
 /**
  * Errors the REST API answers with, in YNAB's shape (#278, ADR 0022):
  * `{"error": {"id", "name", "detail"}}` with the matching HTTP status.
@@ -57,4 +59,24 @@ export function notFound(detail = "Resource not found"): ApiError {
 
 export function internalError(): ApiError {
   return new ApiError(500, "500", "internal_server_error", "Internal server error");
+}
+
+/** The app's refusals that mean "no such thing here": 404, as for reads.
+ * Every other refusal is a 400 with the app's own English message. */
+const NOT_FOUND_KEYS = new Set<string>([
+  "budgetNotFound",
+  "accountNotFound",
+  "transactionNotFound",
+  "categoryNotFound",
+  "categoryGroupNotFound",
+  "payeeNotFound",
+  "transferAccountNotFound",
+]);
+
+/** An error from a write, as the API answers it. */
+export function writeError(err: unknown): unknown {
+  if (err instanceof UserError) {
+    return NOT_FOUND_KEYS.has(err.key) ? notFound(err.message) : badRequest(err.message);
+  }
+  return err;
 }
