@@ -23,6 +23,7 @@ import {
 } from "@/lib/targetDisplay";
 import { MonthHeader } from "@/components/MonthHeader";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
+import { ReadyToAssignStickyAmount } from "@/components/ReadyToAssignStickyAmount";
 import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { AddCategoryGroupPopover } from "@/components/AddCategoryGroupPopover";
 import { CategoryGroupSection } from "@/components/CategoryGroupSection";
@@ -125,8 +126,9 @@ export default async function BudgetPage({
         <h1 className="text-h2 text-neutral-800 sm:text-h1">{tNav("budget")}</h1>
 
         {/* Sticky month toolbar (#136): under the mobile top bar on phones,
-            edge to edge there; at the top of the page from md up. The Ready
-            to Assign pill sits at its end, wrapping to the right on phones. */}
+            edge to edge there; at the top of the page from md up. A small copy
+            of Ready to Assign appears at its end once the card below scrolls
+            under it. */}
         <div className="sticky top-mobile-nav z-10 -mx-200 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-y border-neutral-200 bg-neutral-100/95 px-200 py-1 backdrop-blur-sm md:top-0 md:mx-0 md:rounded-lg md:border md:bg-neutral-0/95 md:px-2">
           <MonthHeader
             month={monthKey}
@@ -144,22 +146,26 @@ export default async function BudgetPage({
             }}
           />
           <div className="ms-auto">
-            <ReadyToAssignPill
-              breakdown={readyToAssign}
-              currency={budget.currency}
-              month={monthKey}
-              categoryOptions={categoryOptions}
-              transferAvailable={transferAvailable}
-              setExpectedIncome={setExpectedIncome}
-              monthName={monthLabel(month, "long", formatLocale)}
-              nextMonthName={monthLabel(addMonths(month, 1), "long", formatLocale)}
-              previousMonthName={monthLabel(addMonths(month, -1), "long", formatLocale)}
-              isPast={month.getTime() < current.getTime()}
-              nextMonthWarning={nextMonthWarning}
-              summary={monthSummary}
-            />
+            <ReadyToAssignStickyAmount state={readyToAssign.state} total={readyToAssign.total} currency={budget.currency} />
           </div>
         </div>
+
+        {/* The Ready to Assign card (#292): the page's main figure, above
+            the banner and filters. It opens the drawer. */}
+        <ReadyToAssignPill
+          breakdown={readyToAssign}
+          currency={budget.currency}
+          month={monthKey}
+          categoryOptions={categoryOptions}
+          transferAvailable={transferAvailable}
+          setExpectedIncome={setExpectedIncome}
+          monthName={monthLabel(month, "long", formatLocale)}
+          nextMonthName={monthLabel(addMonths(month, 1), "long", formatLocale)}
+          previousMonthName={monthLabel(addMonths(month, -1), "long", formatLocale)}
+          isPast={month.getTime() < current.getTime()}
+          nextMonthWarning={nextMonthWarning}
+          summary={monthSummary}
+        />
 
         <div className="space-y-200">
           <UnderfundedBanner

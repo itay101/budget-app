@@ -88,7 +88,8 @@
       "assignedFuture": "הוקצה לחודשים הבאים",
       "total": "מוכן להקצאה",
       "pillWarningLabel": "{label}: {amount}. החודש הבא יתחיל במינוס",
-      "nextMonthNegative": "החודש הבא יתחיל במינוס"
+      "nextMonthNegative": "החודש הבא יתחיל במינוס",
+      "openDetails": "פרטים"
     },
     "monthSummary": {
       "title": "סיכום החודש",

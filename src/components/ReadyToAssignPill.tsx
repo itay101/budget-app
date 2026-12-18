@@ -32,7 +32,7 @@ type GroupOption = { id: string; name: string; categories: CategoryOption[] };
  * are the same fills #136 settled on. Class names are spelled out in full
  * so Tailwind finds them.
  */
-const READY_TO_ASSIGN_STYLE: Record<ReadyToAssignState, { icon: string; fill: string }> = {
+export const READY_TO_ASSIGN_STYLE: Record<ReadyToAssignState, { icon: string; fill: string }> = {
   positive: { icon: "savings", fill: "bg-target-funded-bg text-target-funded-fg" },
   zero: { icon: "check_circle", fill: "bg-neutral-100 text-neutral-800" },
   negative: { icon: "error", fill: "bg-target-overspent-bg text-target-overspent-fg" },
@@ -75,8 +75,9 @@ function BreakdownLine({
 }
 
 /**
- * The Ready to Assign pill in the budget page's sticky month toolbar, and
- * the drawer it opens (#121, design from #136): a right-hand panel from
+ * The Ready to Assign card at the top of the budget page (a pill in the
+ * month toolbar before the Mint redesign, #292), and the drawer it opens
+ * (#121, design from #136): a right-hand panel from
  * `md` up and a bottom sheet on phones. The drawer shows the month's
  * figure, its state and the Breakdown, whose lines add up to the total
  * (ADR 0009). An earlier month shows its own figure, so it has no
@@ -826,7 +827,17 @@ function BreakdownList({
   );
 }
 
-/** Toolbar pill button, with an optional Next-Month Warning red dot (#226). */
+/** The element id of the Ready to Assign card, which the toolbar's sticky
+ * amount watches to know when the card has scrolled away. */
+export const READY_TO_ASSIGN_CARD_ID = "ready-to-assign-card";
+
+/**
+ * The Ready to Assign card at the top of the budget (Mint redesign, #292;
+ * it was a small pill in the month toolbar): the state's label, the
+ * month's figure in large type and the state's hint, filled with the
+ * state's colour. The whole card opens the drawer. An optional red dot
+ * marks the Next-Month Warning (#226).
+ */
 function ReadyToAssignTrigger({
   triggerRef,
   open,
@@ -851,6 +862,7 @@ function ReadyToAssignTrigger({
   return (
     <button
       ref={triggerRef}
+      id={READY_TO_ASSIGN_CARD_ID}
       type="button"
       onClick={onOpen}
       aria-haspopup="dialog"
@@ -859,17 +871,31 @@ function ReadyToAssignTrigger({
         warn ? t("pillWarningLabel", { label, amount: formatMilliunits(total, currency) }) : undefined
       }
       title={warn ? t("nextMonthNegative") : undefined}
-      className={`relative flex items-center gap-1 rounded-full px-3 py-1 text-body font-semibold ${style.fill}`}
+      className={`relative flex w-full items-center gap-200 rounded-xl px-200 py-200 text-start transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:px-300 ${style.fill}`}
     >
-      <Icon name={style.icon} />
-      <span className="tabular-nums">
-        <Amount milliunits={total} currency={currency} />
+      <span className="hidden size-12 shrink-0 place-items-center rounded-full bg-neutral-0/60 text-h3 sm:grid">
+        <Icon name={style.icon} />
       </span>
-      <span className="hidden font-normal md:inline">{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1 text-small font-medium">
+          <span className="sm:hidden">
+            <Icon name={style.icon} />
+          </span>
+          {label}
+        </span>
+        <span className="block text-h1 font-bold leading-tight tabular-nums sm:text-display">
+          <Amount milliunits={total} currency={currency} />
+        </span>
+        <span className="block text-small opacity-80">{t(`states.${state}.hint`)}</span>
+      </span>
+      <span className="hidden shrink-0 items-center gap-1 rounded-full bg-neutral-0/70 px-3 py-1.5 text-body font-medium sm:flex">
+        {t("openDetails")}
+        <Icon name="chevron_right" className="rtl:rotate-180" />
+      </span>
       {warn ? (
         <span
           aria-hidden="true"
-          className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-danger ring-2 ring-neutral-0"
+          className="absolute end-2 top-2 size-3 rounded-full bg-danger ring-2 ring-neutral-0"
         />
       ) : null}
     </button>

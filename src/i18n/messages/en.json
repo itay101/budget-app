@@ -88,7 +88,8 @@
       "assignedFuture": "Assigned in future months",
       "total": "Ready to Assign",
       "pillWarningLabel": "{label}: {amount}. Next month will start negative",
-      "nextMonthNegative": "Next month will start negative"
+      "nextMonthNegative": "Next month will start negative",
+      "openDetails": "Details"
     },
     "monthSummary": {
       "title": "Month summary",
