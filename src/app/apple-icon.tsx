@@ -14,7 +14,7 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#1868DB", // brand.700, see tailwind.config.ts
+          background: "#0E7C66", // brand-700 in globals.css (Mint)
           color: "#FFFFFF",
           fontSize: 108,
           fontWeight: 700,

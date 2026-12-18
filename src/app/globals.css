@@ -1,67 +1,88 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-brand-700: #1868db;
-  --color-brand-800: #0055cc;
-  --color-brand-900: #09326c;
+  /* Mint (#292, #293): warm paper, one deep teal, and colour only where
+     money needs attention. design.md documents each token. */
+  --color-brand-50: #e6f2ee;
+  --color-brand-100: #cfe8df;
+  --color-brand-700: #0e7c66;
+  --color-brand-800: #0b6654;
+  --color-brand-900: #094f42;
 
+  /* A full neutral scale, so no Tailwind default grey leaks through. */
   --color-neutral-0: #ffffff;
-  --color-neutral-100: #f7f8f9;
-  --color-neutral-200: #dcdfe4;
-  --color-neutral-600: #44546f;
-  --color-neutral-800: #172b4d;
+  --color-neutral-50: #f9faf8;
+  --color-neutral-100: #f2f4f0;
+  --color-neutral-200: #e1e5de;
+  --color-neutral-300: #cdd3ca;
+  --color-neutral-400: #9aa39c;
+  --color-neutral-500: #6e7871;
+  --color-neutral-600: #56615a;
+  --color-neutral-700: #3a453e;
+  --color-neutral-800: #1f2a24;
+  --color-neutral-900: #141b17;
 
-  --color-success: #22a06b;
-  --color-warning: #b38600;
-  --color-danger: #ca3521;
-  --color-discovery: #6e5dc6;
-  --color-info: #1d7f8c;
+  --color-success: #1e7a45;
+  --color-warning: #8a5a0b;
+  --color-danger: #b42d2d;
+  --color-discovery: #6d4bb8;
+  --color-info: #1f6f8b;
 
-  /* Chart series, in fixed order (validated together for color-blind
-     separation against white). Never status colors. */
-  --color-series-1: #1868db;
-  --color-series-2: #e76624;
+  /* Chart series, in fixed order (teal and orange stay apart for
+     colour-blind readers against white). Never status colors. */
+  --color-series-1: #0e7c66;
+  --color-series-2: #d9822b;
 
-  --color-target-funded: #22a06b;
-  --color-target-funded-bg: #dcfff1;
-  --color-target-funded-fg: #216e4e;
+  --color-target-funded: #1e7a45;
+  --color-target-funded-bg: #e3f4ea;
+  --color-target-funded-fg: #17623a;
 
-  --color-target-overfunded: #1868db;
-  --color-target-overfunded-bg: #e9f2ff;
-  --color-target-overfunded-fg: #0055cc;
+  --color-target-overfunded: #0e7c66;
+  --color-target-overfunded-bg: #e6f2ee;
+  --color-target-overfunded-fg: #0b5e4e;
 
-  --color-target-ontrack: #1d7f8c;
-  --color-target-ontrack-bg: #e7f9ff;
-  --color-target-ontrack-fg: #206a83;
+  --color-target-ontrack: #2f6f9a;
+  --color-target-ontrack-bg: #e6f0f7;
+  --color-target-ontrack-fg: #285d80;
 
-  --color-target-underfunded: #b38600;
-  --color-target-underfunded-bg: #fff7d6;
-  --color-target-underfunded-fg: #7f5f01;
+  --color-target-underfunded: #b7791f;
+  --color-target-underfunded-bg: #fdf1d8;
+  --color-target-underfunded-fg: #8a5a0b;
 
-  --color-target-overspent: #ca3521;
-  --color-target-overspent-bg: #ffeceb;
-  --color-target-overspent-fg: #ae2e24;
+  --color-target-overspent: #b42d2d;
+  --color-target-overspent-bg: #fce4e2;
+  --color-target-overspent-fg: #9b2424;
 
-  --color-target-credit: #b38600;
-  --color-target-credit-bg: #fff7d6;
-  --color-target-credit-fg: #7f5f01;
+  --color-target-credit: #b7791f;
+  --color-target-credit-bg: #fdf1d8;
+  --color-target-credit-fg: #8a5a0b;
 
-  --color-target-snoozed: #6e5dc6;
-  --color-target-snoozed-bg: #f3f0ff;
-  --color-target-snoozed-fg: #5e4db2;
+  --color-target-snoozed: #7b61c4;
+  --color-target-snoozed-bg: #f1edfb;
+  --color-target-snoozed-fg: #5e4aa0;
 
-  --color-target-none: #8590a2;
-  --color-target-none-bg: #f1f2f4;
-  --color-target-none-fg: #44546f;
+  --color-target-none: #9aa39c;
+  --color-target-none-bg: #eef0ec;
+  --color-target-none-fg: #56615a;
 
-  --color-target-track: #ebecf0;
+  --color-target-track: #e7eae4;
+
+  /* Rubik, loaded in the root layout with its Hebrew subset. */
+  --font-sans: var(--font-rubik), system-ui, -apple-system, "Segoe UI",
+    Arial, sans-serif;
+
+  /* Softer corners than the old 4px Atlassian radius. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
 
   --text-display: 35px;
   --text-display--line-height: 40px;
   --text-display--font-weight: 500;
   --text-h1: 29px;
   --text-h1--line-height: 32px;
-  --text-h1--font-weight: 600;
+  --text-h1--font-weight: 700;
   --text-h2: 24px;
   --text-h2--line-height: 28px;
   --text-h2--font-weight: 500;
@@ -79,7 +100,8 @@
   --spacing-200: 16px;
   --spacing-300: 24px;
   --spacing-400: 32px;
-  --spacing-mobile-nav: 57px;
+  /* The phone top bar: 12px padding twice, a 40px menu button, 1px border. */
+  --spacing-mobile-nav: 65px;
   /* The tallest a phone bottom sheet gets (#136). */
   --spacing-sheet: 85vh;
 
@@ -116,12 +138,11 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--color-neutral-200, currentcolor);
   }
 
   /* v4's Preflight also dropped v3's pointer cursor on buttons and its
-     gray-400 placeholder colour; keep both so controls look and feel the
-     same as before the upgrade. */
+     placeholder colour; keep a pointer and a light neutral placeholder. */
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -129,17 +150,15 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: var(--color-neutral-400);
   }
 }
 
-/* Fonts per design.md: Atlassian Sans is proprietary, so we fall back to
-   the closest available system fonts. */
+/* The app font is Rubik (see --font-sans); tabular figures keep amounts
+   lined up in every column. */
 body {
-  @apply bg-neutral-100 text-neutral-800 text-body overflow-x-hidden;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+  @apply bg-neutral-100 font-sans text-neutral-800 text-body overflow-x-hidden;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Material Symbols (fonts.google.com/icons), used via the Icon component
