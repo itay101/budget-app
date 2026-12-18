@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { roundDiv, SPENDING_UNCATEGORIZED_ID } from "@/lib/spendingReport";
 import { INCOME_NO_PAYEE_ID, type IncomeExpenseReport, type IncomeLine } from "@/lib/incomeExpenseReport";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
 import { ChartLegend, MonthColumnChart, type ChartSeries } from "@/components/reflect/MonthColumnChart";
 
 /** A net figure: green when money was left over, red when more went out than came in. */
@@ -14,7 +14,7 @@ function Summary({ report, currency }: { report: IncomeExpenseReport; currency: 
   const t = useTranslations("reflect");
   const perMonth = (amount: number) => t("perMonth", { amount: formatMilliunitsLtr(amount, currency) });
   return (
-    <dl className="grid grid-cols-1 gap-200 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className={`${STAT_GRID} lg:grid-cols-4`}>
       <StatTile
         label={t("incomeExpense.income")}
         value={formatMilliunitsLtr(report.income.total, currency)}

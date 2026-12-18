@@ -245,3 +245,15 @@ html .material-symbols-outlined {
     appearance: none;
   }
 }
+
+/* A list row's spare actions (Payees, #307) appear when the pointer is on
+   the row or one of them has focus, like the register's above. Phones and
+   other touch screens always see them. */
+.row-actions {
+  transition: opacity 120ms ease-out;
+}
+@media (hover: hover) and (min-width: 48rem) {
+  .quiet-row:not(:hover):not(:focus-within) .row-actions {
+    opacity: 0;
+  }
+}

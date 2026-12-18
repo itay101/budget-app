@@ -9,11 +9,12 @@ import { TargetEditor, type TargetActions } from "@/components/TargetEditor";
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
-/** The row grid: stacked on phones, the name row plus a full-width
- * target line from `sm`, and Category · Target · Budgeted · Activity ·
- * Available from `lg` (tailwind.config.ts's `budget` templates, which the
- * page's header row uses too). Keeps `grid-cols-2`, which the e2e specs
- * find a row by. */
+/** The row grid: two columns on phones, with the cells reordered (#307)
+ * to name · Available, then the target line, then Budgeted · Activity;
+ * the name row plus a full-width target line from `sm`; and Category ·
+ * Target · Budgeted · Activity · Available from `lg` (tailwind.config.ts's
+ * `budget` templates, which the page's header row uses too). Keeps
+ * `grid-cols-2`, which the e2e specs find a row by. */
 const ROW_GRID =
   "group/row grid grid-cols-2 gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body sm:grid-cols-budget sm:items-center sm:gap-2 sm:py-2 lg:grid-cols-budget-targets lg:gap-x-4 hover:bg-neutral-50";
 

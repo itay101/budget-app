@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { AGE_OF_MONEY_OUTFLOWS, type AgeOfMoneyReport } from "@/lib/ageOfMoney";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
 import { AgeOfMoneyChart, useDaysLabel } from "@/components/reflect/AgeOfMoneyChart";
 
 /** Green when money got older (more of a buffer), red when younger. */
@@ -17,7 +17,7 @@ function Summary({ report }: { report: AgeOfMoneyReport }) {
   const format = useMonthFormat();
   const daysLabel = useDaysLabel();
   return (
-    <dl className="grid grid-cols-1 gap-200 sm:grid-cols-3">
+    <dl className={`${STAT_GRID} sm:grid-cols-3`}>
       <StatTile
         label={t("ageOfMoney.title")}
         value={report.currentAge === null ? "—" : daysLabel(report.currentAge)}

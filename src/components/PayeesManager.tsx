@@ -36,7 +36,10 @@ type RowControls = {
   pending: boolean;
 };
 
-const ROW_GRID = "grid grid-cols-[auto_1fr_auto] items-center gap-2 md:grid-cols-[auto_1fr_12rem_auto]";
+/** The actions column keeps one width on every row, so the usage column
+ * lines up whether or not a row can be deleted. */
+const ROW_GRID =
+  "grid grid-cols-[auto_1fr_auto] items-center gap-2 md:grid-cols-[auto_1fr_12rem_minmax(8.5rem,auto)]";
 const iconButton =
   "shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50";
 const primaryButton =
@@ -132,14 +135,20 @@ export function PayeesManager({
 
   return (
     <div className="space-y-200">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t("search")}
-        aria-label={t("search")}
-        className="w-full max-w-sm rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-      />
+      <div className="relative w-full max-w-sm">
+        <Icon
+          name="search"
+          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[20px] text-neutral-500"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("search")}
+          aria-label={t("search")}
+          className="w-full rounded-full border border-neutral-300 bg-neutral-0 py-1.5 ps-10 pe-3 text-body placeholder:text-neutral-400 focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+        />
+      </div>
 
       {error && <p className="rounded-sm bg-danger/10 px-2 py-1 text-small text-danger">{error}</p>}
 
@@ -152,7 +161,7 @@ export function PayeesManager({
         />
       )}
 
-      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0">
+      <div className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0">
         <ListBody payees={payees} shown={shown} hiddenCount={hidden.length} query={query.trim()} controls={controls} />
       </div>
 
@@ -203,7 +212,7 @@ function HiddenSection({ payees, open, controls }: { payees: PayeeRow[]; open: b
   const t = useTranslations("payees");
   const heading = t("hiddenHeading", { count: payees.length });
   return (
-    <details className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-0" open={open}>
+    <details className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-0" open={open}>
       <summary className="flex cursor-pointer list-none items-center gap-2 bg-neutral-100 px-200 py-1.5 text-small font-semibold uppercase tracking-wide text-neutral-600">
         <Icon name="chevron_right" className="transition-transform [details[open]_&]:rotate-90 rtl:[details[open]_&]:-rotate-90" />
         <span>{heading}</span>
@@ -229,14 +238,37 @@ function useUsage(): (payee: PayeeRow) => string {
   };
 }
 
+/** A payee on no transaction and no scheduled one, which may be deleted. */
+function isUnused(payee: PayeeRow): boolean {
+  return payee.transactionCount + payee.scheduledCount === 0;
+}
+
+/** While a row is being renamed, combined, deleted or has its rules open,
+ * its controls stay in view rather than waiting for the pointer. */
+function isRowBusy(payee: PayeeRow, controls: RowControls, rulesOpen: boolean): boolean {
+  return (
+    rulesOpen ||
+    controls.renamingId === payee.id ||
+    controls.confirmDeleteId === payee.id ||
+    controls.clash?.from.id === payee.id
+  );
+}
+
 function PayeeListRow({ payee, controls }: { payee: PayeeRow; controls: RowControls }) {
   const t = useTranslations("payees");
   const usage = useUsage()(payee);
   const renaming = controls.renamingId === payee.id;
   const clash = controls.clash?.from.id === payee.id ? controls.clash : null;
   const [rulesOpen, setRulesOpen] = useState(false);
+  const busy = isRowBusy(payee, controls, rulesOpen);
+  const usageClass = `text-small ${isUnused(payee) ? "text-neutral-400" : "text-neutral-600"}`;
   return (
-    <li className="border-b border-neutral-100 px-200 py-1.5 text-body last:border-b-0">
+    <li
+      className={
+        "border-b border-neutral-100 px-200 py-2 text-body last:border-b-0 hover:bg-neutral-50 " +
+        (busy ? "" : "quiet-row")
+      }
+    >
       <div className={ROW_GRID}>
         <input
           type="checkbox"
@@ -247,7 +279,7 @@ function PayeeListRow({ payee, controls }: { payee: PayeeRow; controls: RowContr
           className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:invisible"
         />
         {renaming ? <RenameForm payee={payee} controls={controls} /> : <PayeeName payee={payee} />}
-        <span className="hidden text-small text-neutral-600 md:block">{usage}</span>
+        <span className={`hidden md:block ${usageClass}`}>{usage}</span>
         <RowActions
           payee={payee}
           controls={controls}
@@ -256,7 +288,7 @@ function PayeeListRow({ payee, controls }: { payee: PayeeRow; controls: RowContr
           toggleRules={() => setRulesOpen((open) => !open)}
         />
       </div>
-      <p className="ps-6 text-small text-neutral-600 md:hidden">{usage}</p>
+      <p className={`ps-6 md:hidden ${usageClass}`}>{usage}</p>
       {clash && <ClashOffer clash={clash} controls={controls} />}
       {rulesOpen && !payee.locked && (
         <PayeeRenameRules payee={payee} actions={controls.ruleActions} onClose={() => setRulesOpen(false)} />
@@ -365,10 +397,10 @@ function RowActions({
     );
   }
 
-  const unused = payee.transactionCount + payee.scheduledCount === 0;
+  const unused = isUnused(payee);
   const hideLabel = payee.hidden ? t("unhide") : t("hide");
   return (
-    <div className="flex items-center justify-end gap-0.5">
+    <div className="row-actions flex items-center justify-end gap-0.5">
       <button type="button" onClick={() => controls.setRenamingId(payee.id)} title={t("rename")} className={iconButton}>
         <Icon name="edit" label={t("rename")} />
       </button>

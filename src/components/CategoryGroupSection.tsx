@@ -248,7 +248,7 @@ export function CategoryGroupSection({
 function CategoryNameDisplay({ category, children }: { category: CategoryRow; children: React.ReactNode }) {
   const t = useTranslations("budget.category");
   return (
-    <div className="col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
+    <div className="order-1 flex min-w-0 items-center gap-1.5 text-neutral-800 sm:order-none sm:col-span-1">
       {category.payment ? (
         <HandleSpacer />
       ) : (
