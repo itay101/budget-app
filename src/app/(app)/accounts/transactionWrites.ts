@@ -8,10 +8,14 @@
 // exporting them from a server-action file would let a browser call them
 // with any User it liked.
 
-import type { User } from "@prisma/client";
+import type { FlagColor, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAccountAccess, requireBudgetAccess } from "@/lib/authorization";
-import { auditedCreate, auditedDelete } from "@/lib/audit";
+import {
+  accessibleBudgetWhere,
+  requireAccountAccess,
+  requireBudgetAccess,
+} from "@/lib/authorization";
+import { auditedCreate, auditedDelete, diffFields, recordAuditEntries } from "@/lib/audit";
 import { assertCategoryUsable } from "@/lib/systemCategories";
 import { parseTransferPayeeName } from "@/lib/transfers";
 import { UserError } from "@/lib/userError";
@@ -255,3 +259,96 @@ export async function deleteTransactionAs(actor: User, transactionId: string): P
   });
 }
 
+/** Where clause for listed transactions in budgets the actor can reach. */
+function reachableTransactions(actor: User, transactionIds: string[]) {
+  return {
+    id: { in: transactionIds },
+    account: { budget: { deleted: false, ...accessibleBudgetWhere(actor.id) } },
+  };
+}
+
+/**
+ * Approves every listed Unapproved transaction (ADR 0019). Ids from
+ * budgets the actor can't reach, and rows already approved, are silently
+ * skipped. Nothing but `approved` changes, so no balance moves. Returns
+ * the accounts of the rows it approved.
+ */
+export async function approveTransactionsAs(actor: User, transactionIds: string[]): Promise<string[]> {
+  if (transactionIds.length === 0) return [];
+  const pending = await prisma.transaction.findMany({
+    where: { ...reachableTransactions(actor, transactionIds), approved: false },
+    select: { id: true, accountId: true, account: { select: { budgetId: true } } },
+  });
+  if (pending.length === 0) return [];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.updateMany({
+      where: { id: { in: pending.map((t) => t.id) } },
+      data: { approved: true },
+    });
+    await recordAuditEntries(
+      tx,
+      pending.map((t) => ({
+        budgetId: t.account.budgetId,
+        entityType: "TRANSACTION" as const,
+        entityId: t.id,
+        action: "updated",
+        actorId: actor.id,
+        changes: diffFields({ approved: false }, { approved: true }),
+      })),
+    );
+  });
+  return pending.map((t) => t.accountId);
+}
+
+/**
+ * Sets or clears the flag on every listed transaction (#245). Ids from
+ * budgets the actor can't reach are silently skipped, and so are a
+ * split's lines, which carry no flag (ADR 0016). Transfer twins keep
+ * their own flag. Only rows whose flag changes are written and audited.
+ * Returns their accounts.
+ */
+export async function setTransactionsFlagAs(
+  actor: User,
+  transactionIds: string[],
+  flag: FlagColor | null,
+): Promise<string[]> {
+  if (transactionIds.length === 0) return [];
+  // Only rows whose flag would change. `flag: { not: X }` alone would
+  // miss unflagged rows (SQL `NULL <> X` isn't true), hence the OR.
+  const changed = await prisma.transaction.findMany({
+    where: {
+      ...reachableTransactions(actor, transactionIds),
+      parentTransactionId: null,
+      ...(flag === null
+        ? { flag: { not: null } }
+        : { OR: [{ flag: null }, { flag: { not: flag } }] }),
+    },
+    select: {
+      id: true,
+      accountId: true,
+      flag: true,
+      account: { select: { budgetId: true } },
+    },
+  });
+  if (changed.length === 0) return [];
+
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.updateMany({
+      where: { id: { in: changed.map((t) => t.id) } },
+      data: { flag },
+    });
+    await recordAuditEntries(
+      tx,
+      changed.map((t) => ({
+        budgetId: t.account.budgetId,
+        entityType: "TRANSACTION" as const,
+        entityId: t.id,
+        action: "updated",
+        actorId: actor.id,
+        changes: diffFields({ flag: t.flag }, { flag }),
+      })),
+    );
+  });
+  return changed.map((t) => t.accountId);
+}

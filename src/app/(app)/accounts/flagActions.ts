@@ -10,13 +10,10 @@ import type { FlagColor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getCurrentBudget } from "@/lib/budget";
-import {
-  accessibleBudgetWhere,
-  requireBudgetAccess,
-  requireTransactionAccess,
-} from "@/lib/authorization";
-import { auditedUpdate, diffFields, recordAuditEntries } from "@/lib/audit";
+import { requireBudgetAccess, requireTransactionAccess } from "@/lib/authorization";
+import { auditedUpdate } from "@/lib/audit";
 import { assertNotSplitLine } from "./splitTransactions";
+import { setTransactionsFlagAs } from "./transactionWrites";
 import {
   flagNameAuditField,
   normalizeFlagName,
@@ -91,46 +88,8 @@ export async function setTransactionsFlag(formData: FormData) {
   const flag = flagFrom(formData);
 
   const user = await getCurrentUser();
-  // Only rows whose flag would change. `flag: { not: X }` alone would
-  // miss unflagged rows (SQL `NULL <> X` isn't true), hence the OR.
-  const changed = await prisma.transaction.findMany({
-    where: {
-      id: { in: transactionIds.map(String) },
-      // A split's lines carry no flag of their own (ADR 0016).
-      parentTransactionId: null,
-      ...(flag === null
-        ? { flag: { not: null } }
-        : { OR: [{ flag: null }, { flag: { not: flag } }] }),
-      account: { budget: { deleted: false, ...accessibleBudgetWhere(user.id) } },
-    },
-    select: {
-      id: true,
-      accountId: true,
-      flag: true,
-      account: { select: { budgetId: true } },
-    },
-  });
-  if (changed.length === 0) return;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.transaction.updateMany({
-      where: { id: { in: changed.map((t) => t.id) } },
-      data: { flag },
-    });
-    await recordAuditEntries(
-      tx,
-      changed.map((t) => ({
-        budgetId: t.account.budgetId,
-        entityType: "TRANSACTION" as const,
-        entityId: t.id,
-        action: "updated",
-        actorId: user.id,
-        changes: diffFields({ flag: t.flag }, { flag }),
-      })),
-    );
-  });
-
-  revalidateFlagPaths(changed.map((t) => t.accountId));
+  const accountIds = await setTransactionsFlagAs(user, transactionIds.map(String), flag);
+  if (accountIds.length > 0) revalidateFlagPaths(accountIds);
 }
 
 /**
