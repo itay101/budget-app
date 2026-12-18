@@ -34,7 +34,7 @@ type GroupOption = { id: string; name: string; categories: CategoryOption[] };
  */
 export const READY_TO_ASSIGN_STYLE: Record<ReadyToAssignState, { icon: string; fill: string }> = {
   positive: { icon: "savings", fill: "bg-target-funded-bg text-target-funded-fg" },
-  zero: { icon: "check_circle", fill: "bg-neutral-100 text-neutral-800" },
+  zero: { icon: "check_circle", fill: "bg-neutral-100 text-neutral-800 ring-1 ring-inset ring-neutral-200" },
   negative: { icon: "error", fill: "bg-target-overspent-bg text-target-overspent-fg" },
 };
 
