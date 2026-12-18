@@ -1,4 +1,5 @@
-import { auditedCreate, auditedDelete, auditedUpdate } from "./audit";
+import { withApiClient } from "@/lib/api/clientContext";
+import { auditedCreate, auditedDelete, auditedUpdate, recordAuditEntries, recordAuditEntry } from "./audit";
 
 // Same mock-Tx pattern as ledger.test.ts: a hand-built stub client rather
 // than a real Postgres transaction, since the rule under test (ordering
@@ -190,5 +191,37 @@ describe("auditedDelete", () => {
     ).rejects.toThrow("boom");
 
     expect(tx.auditEntry.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("the API client on an audit entry (#287)", () => {
+  const entry = {
+    budgetId: "budget-1",
+    entityType: "TRANSACTION" as const,
+    entityId: "t1",
+    action: "updated",
+    actorId: "user-1",
+    changes: { memo: ["old", "new"] as [unknown, unknown] },
+  };
+
+  it("records the connected app a write came through", async () => {
+    const tx = mockTx();
+    await withApiClient("Claude", async () => {
+      await recordAuditEntry(tx as never, entry);
+      await recordAuditEntries(tx as never, [entry]);
+    });
+
+    expect(tx.auditEntry.create).toHaveBeenCalledWith({
+      data: { ...entry, apiClientName: "Claude" },
+    });
+    expect(tx.auditEntry.createMany).toHaveBeenCalledWith({
+      data: [{ ...entry, apiClientName: "Claude" }],
+    });
+  });
+
+  it("records none for a change made in the app's own pages", async () => {
+    const tx = mockTx();
+    await recordAuditEntry(tx as never, entry);
+    expect(tx.auditEntry.create.mock.calls[0][0].data).not.toHaveProperty("apiClientName");
   });
 });
