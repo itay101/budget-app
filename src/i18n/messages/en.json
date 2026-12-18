@@ -6,7 +6,8 @@
   "nav": {
     "budget": "Budget",
     "accounts": "Accounts",
-    "reflect": "Reflect"
+    "reflect": "Reflect",
+    "payees": "Payees"
   },
   "sidebar": {
     "accounts": "Accounts",
@@ -23,7 +24,8 @@
     "deletingAccount": "Deleting…",
     "deleteAccountWarning": "This permanently deletes your sign-in credentials — you won't be able to sign in again. Type <strong>{email}</strong> to confirm.",
     "deleteAccountConfirmLabel": "Type \"{email}\" to confirm account deletion",
-    "connectedApps": "Connected apps"
+    "connectedApps": "Connected apps",
+    "settings": "Settings"
   },
   "accountTypes": {
     "CHECKING": "Checking",

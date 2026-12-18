@@ -26,6 +26,7 @@ import { DeactivateAccountControl } from "@/components/DeactivateAccountControl"
 import { deactivateAccount, signOut } from "@/app/auth/actions";
 import { setLocale } from "@/app/locale/actions";
 import { LanguagePicker } from "@/components/LanguagePicker";
+import { Icon } from "@/components/Icon";
 import { SidebarNav } from "./SidebarNav";
 
 export async function Sidebar() {
@@ -52,11 +53,23 @@ export async function Sidebar() {
     (c) => !takenCurrencies.has(c.code),
   );
 
-  return (
-    <nav className="min-h-full w-72 max-w-[85vw] shrink-0 overflow-y-auto border-e border-neutral-200 bg-neutral-0 p-200 md:h-auto md:w-56 md:max-w-none">
-      <div className="mb-300 text-h3 text-neutral-800">{t("app.name")}</div>
+  // Mint (#293): balances stay calm; only a negative one turns red.
+  const balanceClass = (balance: number) =>
+    balance < 0 ? "text-danger" : "text-neutral-600";
 
-      <div className="mb-300">
+  return (
+    <nav className="flex min-h-full w-72 max-w-[85vw] shrink-0 flex-col gap-300 overflow-y-auto border-e border-neutral-200 bg-neutral-0 px-3 py-300 md:h-auto md:w-64 md:max-w-none">
+      <div className="flex items-center gap-2.5 px-2">
+        <span
+          aria-hidden="true"
+          className="grid size-8 place-items-center rounded-lg bg-brand-700 text-neutral-0"
+        >
+          <Icon name="savings" filled />
+        </span>
+        <span className="text-h3 font-bold text-neutral-800">{t("app.name")}</span>
+      </div>
+
+      <div>
         <BudgetSwitcherList
           currentBudget={budget}
           currencySymbol={getCurrencySymbol(budget.currency)}
@@ -78,24 +91,21 @@ export async function Sidebar() {
 
       <SidebarNav />
 
-      <div className="mt-300">
-        <div className="px-3 text-small font-medium uppercase tracking-wide text-neutral-600">
+      <div>
+        <div className="px-3 text-small font-semibold uppercase tracking-wider text-neutral-600">
           {t("sidebar.accounts")}
         </div>
-        <ul className="mt-1 space-y-0.5">
+        <ul className="mt-1.5 space-y-0.5">
           <li>
             <Link
               href="/accounts/all"
-              className="flex items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-small font-medium hover:bg-neutral-100"
+              className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body font-medium hover:bg-neutral-100"
             >
               <span className="text-neutral-800">{t("sidebar.allAccounts")}</span>
               {/* dir="ltr" keeps a negative balance's minus before the number in Hebrew. */}
               <span
                 dir="ltr"
-                className={
-                  "shrink-0 " +
-                  (total < 0 ? "text-danger" : "text-success")
-                }
+                className={"shrink-0 " + (total < 0 ? "text-danger" : "text-neutral-800")}
               >
                 {formatMilliunits(total, budget.currency)}
               </span>
@@ -105,17 +115,14 @@ export async function Sidebar() {
             <li key={account.id}>
               <Link
                 href={`/accounts/${account.id}`}
-                className="flex items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-small hover:bg-neutral-100"
+                className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body hover:bg-neutral-100"
               >
-                <span className="truncate text-neutral-800">
+                <span className="truncate text-neutral-700">
                   {account.name}
                 </span>
                 <span
                   dir="ltr"
-                  className={
-                    "shrink-0 font-medium " +
-                    (account.balance < 0 ? "text-danger" : "text-success")
-                  }
+                  className={"shrink-0 " + balanceClass(account.balance)}
                 >
                   {formatMilliunits(account.balance, budget.currency)}
                 </span>
@@ -135,20 +142,20 @@ export async function Sidebar() {
 
         {closedAccounts.length > 0 && (
           <>
-            <div className="mt-300 px-3 text-small font-medium uppercase tracking-wide text-neutral-600">
+            <div className="mt-300 px-3 text-small font-semibold uppercase tracking-wider text-neutral-600">
               {t("sidebar.closed")}
             </div>
-            <ul className="mt-1 space-y-0.5">
+            <ul className="mt-1.5 space-y-0.5">
               {closedAccounts.map((account) => (
                 <li key={account.id}>
                   <Link
                     href={`/accounts/${account.id}`}
-                    className="flex items-center justify-between gap-2 rounded-sm px-3 py-1.5 text-small opacity-60 hover:bg-neutral-100 hover:opacity-100"
+                    className="flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-body opacity-60 hover:bg-neutral-100 hover:opacity-100"
                   >
-                    <span className="truncate text-neutral-800">
+                    <span className="truncate text-neutral-700">
                       {account.name}
                     </span>
-                    <span dir="ltr" className="shrink-0 font-medium text-neutral-600">
+                    <span dir="ltr" className="shrink-0 text-neutral-600">
                       {formatMilliunits(account.balance, budget.currency)}
                     </span>
                   </Link>
@@ -159,26 +166,41 @@ export async function Sidebar() {
         )}
       </div>
 
-      <div className="mt-300 space-y-1 border-t border-neutral-200 pt-200">
+      {/* Everyday links stay in view; Sign out, Language and Delete account
+          sit one tap away under Settings rather than beside navigation. */}
+      <div className="mt-auto space-y-0.5 border-t border-neutral-200 pt-200">
         <Link
           href="/connected-apps"
-          className="block w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-neutral-100"
+          className="flex min-h-9 items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100"
         >
+          <Icon name="hub" className="text-neutral-500" />
           {t("sidebar.connectedApps")}
         </Link>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-600 hover:bg-neutral-100"
-          >
-            {t("sidebar.signOut")}
-          </button>
-        </form>
-        <LanguagePicker setLocale={setLocale} />
-        <DeactivateAccountControl
-          email={user.email}
-          deactivateAccount={deactivateAccount}
-        />
+        <details className="group">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
+            <Icon name="settings" className="text-neutral-500" />
+            <span className="flex-1">{t("sidebar.settings")}</span>
+            <Icon
+              name="expand_more"
+              className="text-neutral-500 transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div className="mt-1 space-y-1 rounded-lg bg-neutral-50 py-1">
+            <LanguagePicker setLocale={setLocale} />
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="w-full rounded-sm px-3 py-1.5 text-start text-small text-neutral-700 hover:bg-neutral-100"
+              >
+                {t("sidebar.signOut")}
+              </button>
+            </form>
+            <DeactivateAccountControl
+              email={user.email}
+              deactivateAccount={deactivateAccount}
+            />
+          </div>
+        </details>
       </div>
     </nav>
   );

@@ -46,24 +46,30 @@ export function MobileNavShell({
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-neutral-200 bg-neutral-0 p-200 md:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-2.5 border-b border-neutral-200 bg-neutral-0 px-200 py-3 md:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={t("openMenu")}
           aria-expanded={open}
-          className="-ms-1 rounded-sm p-1.5 text-neutral-600 hover:bg-neutral-100"
+          className="-ms-1 grid size-10 place-items-center rounded-lg text-neutral-700 hover:bg-neutral-100"
         >
           <Icon name="menu" label={t("openMenu")} />
         </button>
-        <span className="text-h3 text-neutral-800">{t("name")}</span>
+        <span
+          aria-hidden="true"
+          className="grid size-7 place-items-center rounded-md bg-brand-700 text-neutral-0"
+        >
+          <Icon name="savings" filled />
+        </span>
+        <span className="text-h3 font-bold text-neutral-800">{t("name")}</span>
       </header>
 
       {open && (
         <div
           onClick={() => setOpen(false)}
           aria-hidden="true"
-          className="fixed inset-0 z-30 bg-neutral-800/40 md:hidden"
+          className="fixed inset-0 z-30 bg-neutral-900/40 md:hidden"
         />
       )}
 
