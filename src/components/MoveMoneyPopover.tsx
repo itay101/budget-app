@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
+import { AVAILABLE_TONE_CLASS, availableTone } from "@/lib/availableTone";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
 import { useReadyToAssign } from "@/components/ReadyToAssignContext";
@@ -14,15 +15,6 @@ type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
 type Direction = "out" | "in";
-
-/** Cash overspending stays red. Credit overspending, with no cash shortfall, is amber. */
-function availableClassName(available: number, cashOverspending: number | undefined, creditOverspending: number): string {
-  if (available >= 0) return "text-success";
-  const cash = cashOverspending ?? -available;
-  if (cash > 0) return "text-danger";
-  if (creditOverspending > 0) return "text-warning";
-  return "text-danger";
-}
 
 /**
  * The "Available" figure for a category, rendered as a button that opens a
@@ -90,7 +82,7 @@ export function MoveMoneyPopover({
     });
   }
 
-  const availableClass = availableClassName(available, cashOverspending, creditOverspending);
+  const availableClass = AVAILABLE_TONE_CLASS[availableTone(available, cashOverspending, creditOverspending)];
   const t = useTranslations("budget.moveMoney");
 
   return (
@@ -142,7 +134,11 @@ function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string 
   if (asLink) {
     return "text-start font-medium text-target-overspent-fg underline-offset-2 hover:underline";
   }
-  return "w-full rounded-sm px-1 py-0.5 text-end font-medium hover:bg-neutral-100 " + availableClass;
+  // A chip that keeps its tint on hover, with a ring to show it opens Move Money.
+  return (
+    "inline-flex min-h-8 items-center rounded-full px-2.5 py-0.5 font-medium tabular-nums hover:ring-1 hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-brand-700 " +
+    availableClass
+  );
 }
 
 /** "Out of" moves from this category to `other`; "Into" the reverse. */

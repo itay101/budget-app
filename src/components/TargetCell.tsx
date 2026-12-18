@@ -21,6 +21,12 @@ function TargetStatusChip({ status, children }: { status: TargetStatus; children
   );
 }
 
+/** "Add target" stays out of the way on wide screens until its row is
+ * hovered or focused (Mint redesign, #292); it's faded, not removed, so
+ * keyboards still reach it. Below `lg`, with no hover to rely on, it shows. */
+const ADD_TARGET_CLASS =
+  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-small text-neutral-600 transition-opacity hover:bg-brand-50 hover:text-brand-700 focus:opacity-100 lg:opacity-0 lg:group-hover/row:opacity-100 lg:group-focus-within/row:opacity-100";
+
 /**
  * A budget row's Target cell (#171, variant C of #148): a labelled bar
  * ("$250 of $400" and when it's due, or "+$150 · 125%" when overspent)
@@ -62,7 +68,7 @@ export function TargetCell({
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-small text-neutral-600 hover:bg-neutral-100 hover:text-brand-700"
+          className={ADD_TARGET_CLASS}
         >
           <Icon name="add" /> {t("add")}
         </button>

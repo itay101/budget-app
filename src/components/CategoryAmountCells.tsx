@@ -9,6 +9,19 @@ type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
 
 /**
+ * Budgeted reads as plain text until the row is hovered or the field is
+ * focused (Mint redesign, #292): from `sm` up the border and the Save
+ * check only show then, so a page of categories isn't a page of empty
+ * boxes. On phones the field keeps its border, since there's no hover.
+ * The check is faded, not removed, so it stays in the tab order and
+ * clickable, and Enter still saves.
+ */
+const QUIET_INPUT =
+  "w-full rounded-md border border-neutral-200 bg-neutral-0 px-2 py-1 text-end text-body tabular-nums sm:w-28 sm:border-transparent sm:bg-transparent sm:hover:border-neutral-300 sm:hover:bg-neutral-0 focus:border-brand-700 focus:bg-neutral-0 focus:outline-hidden focus:ring-1 focus:ring-brand-700";
+const QUIET_SAVE =
+  "rounded-md px-1.5 py-1 text-small text-brand-700 transition-opacity hover:bg-brand-50 focus:opacity-100 sm:opacity-0 sm:group-hover/budgeted:opacity-100 sm:group-focus-within/budgeted:opacity-100";
+
+/**
  * A budget-page category row's three money cells (Budgeted, Activity,
  * Available), shared by CategoryGroupSection and HiddenCategoriesSection so
  * both rows stay identical. Renders as siblings to drop into the row's
@@ -44,7 +57,7 @@ export function CategoryAmountCells({
     <>
       <form
         action={setBudgeted}
-        className="col-span-2 sm:col-span-1 sm:flex sm:items-center sm:justify-end sm:gap-1"
+        className="group/budgeted col-span-2 sm:col-span-1 sm:flex sm:items-center sm:justify-end sm:gap-1"
       >
         <input type="hidden" name="categoryId" value={category.id} />
         <input type="hidden" name="month" value={month} />
@@ -56,11 +69,11 @@ export function CategoryAmountCells({
             name="amount"
             currency={currency}
             defaultValue={milliunitsToNumber(category.budgeted)}
-            className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-end text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700 sm:w-24"
+            className={QUIET_INPUT}
           />
           <button
             type="submit"
-            className="rounded-sm px-1.5 py-1 text-small text-brand-700 hover:bg-brand-700/10"
+            className={QUIET_SAVE}
             title={tCommon("save")}
           >
             <Icon name="check" label={tCommon("save")} />
