@@ -8,12 +8,10 @@ import { getCurrentUser } from "@/lib/auth";
 import {
   accessibleBudgetWhere,
   requireAccountAccess,
-  requireBudgetAccess,
   requireTransactionAccess,
 } from "@/lib/authorization";
 import {
   auditedCreate,
-  auditedDelete,
   auditedUpdate,
   diffFields,
   recordAuditEntries,
@@ -27,24 +25,27 @@ import {
 } from "@/lib/accountTypes";
 import { applyBalanceDelta, applyBalanceDeltas, findOrCreatePayee } from "./ledger";
 import {
-  createTransferPair,
-  deleteTransferPair,
   findTransferLinkCandidates,
   resolveTransferTarget,
 } from "./transfers";
-import { applyTransactionEdit } from "./applyTransactionEdit";
 import { assertNotOwnedBySplit, assertNotSplitLine, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
 import { deleteSchedulesTouchingAccount } from "./scheduledEntry";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
-import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
+import { readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
   ensurePaymentCategory,
   startingBalanceCategoryId,
   syncPaymentCategory,
 } from "@/lib/paymentCategories";
-import { parseTransferPayeeName, transferPayeeName } from "@/lib/transfers";
+import { transferPayeeName } from "@/lib/transfers";
 import { UserError } from "@/lib/userError";
 import { writeImportRows, type ImportRow } from "./importRows";
+import {
+  createTransactionAs,
+  deleteTransactionAs,
+  updateTransactionAs,
+  type TransactionEditInput,
+} from "./transactionWrites";
 
 /**
  * The revalidatePath tail every account/transaction mutation below ends
@@ -190,75 +191,15 @@ export async function createTransaction(formData: FormData) {
     throw new UserError("dateRequired");
   }
 
-  const { user, budgetId } = await requireAccountAccess(accountId);
-
-  const payeeName = String(formData.get("payeeName") ?? "").trim();
-  const categoryId = String(formData.get("categoryId") ?? "") || null;
-  const memo = String(formData.get("memo") ?? "").trim() || null;
-  const amount = numberToMilliunits(Number(formData.get("amount")) || 0);
-  const date = new Date(dateInput);
-  const linkTransactionId = String(formData.get("linkTransactionId") ?? "") || null;
-
-  const accountIds = await prisma.$transaction(async (tx) => {
-    const account = await tx.account.findUniqueOrThrow({
-      where: { id: accountId },
-      select: { onBudget: true },
-    });
-
-    // ADR 0007: a "Transfer: <account>" payee choice creates (or links) the
-    // paired row instead of writing an ordinary payee transaction.
-    const transferTarget = payeeName
-      ? await resolveTransferTarget(tx, budgetId, accountId, payeeName)
-      : null;
-    if (payeeName && parseTransferPayeeName(payeeName) && !transferTarget) {
-      throw new UserError("transferAccountNotFound");
-    }
-
-    if (transferTarget) {
-      // Category goes on the on-budget side; assertCategoryUsable when that
-      // side is this account, otherwise the helper still checks budget/system.
-      if (categoryId) {
-        const categoryAccountId = account.onBudget ? accountId : transferTarget.id;
-        await assertCategoryUsable(tx, categoryId, {
-          budgetId,
-          accountId: categoryAccountId,
-        });
-      }
-      await createTransferPair(tx, {
-        budgetId,
-        actorId: user.id,
-        fromAccountId: accountId,
-        fromOnBudget: account.onBudget,
-        other: transferTarget,
-        date,
-        amount,
-        memo,
-        categoryId,
-        linkTransactionId,
-      });
-      return [accountId, transferTarget.id];
-    }
-
-    await assertCategoryUsable(tx, categoryId, { budgetId, accountId });
-    const payeeId = payeeName
-      ? await findOrCreatePayee(tx, budgetId, payeeName, user.id)
-      : null;
-
-    await auditedCreate({
-      tx,
-      budgetId,
-      entityType: "TRANSACTION",
-      actorId: user.id,
-      apply: () =>
-        tx.transaction.create({
-          data: { accountId, payeeId, categoryId, date, amount, memo },
-        }),
-      entityId: (transaction) => transaction.id,
-      fields: () => ({ accountId, payeeId, categoryId, date, amount, memo }),
-    });
-
-    await applyBalanceDelta(tx, accountId, amount);
-    return [accountId];
+  const actor = await getCurrentUser();
+  const { accountIds } = await createTransactionAs(actor, {
+    accountId,
+    date: new Date(dateInput),
+    payeeName: String(formData.get("payeeName") ?? "").trim(),
+    categoryId: String(formData.get("categoryId") ?? "") || null,
+    memo: String(formData.get("memo") ?? "").trim() || null,
+    amount: numberToMilliunits(Number(formData.get("amount")) || 0),
+    linkTransactionId: String(formData.get("linkTransactionId") ?? "") || null,
   });
 
   revalidateAccountPaths(accountIds);
@@ -415,88 +356,34 @@ export async function updateTransaction(formData: FormData) {
     throw new Error("transactionId is required");
   }
 
-  const transaction = await prisma.transaction.findUniqueOrThrow({
-    where: { id: transactionId },
-    select: {
-      accountId: true,
-      amount: true,
-      date: true,
-      payeeId: true,
-      categoryId: true,
-      memo: true,
-      transferTransactionId: true,
-      account: { select: { budgetId: true, onBudget: true } },
-      ...splitOwnershipSelect,
-      _count: { select: { splitLines: true } },
-    },
-  });
-  const { user } = await requireBudgetAccess(transaction.account.budgetId);
-  assertNotOwnedBySplit(transaction);
-  const budgetId = transaction.account.budgetId;
-
-  const data: {
-    date?: Date;
-    payeeId?: string | null;
-    categoryId?: string | null;
-    memo?: string | null;
-    amount?: number;
-  } = {};
-
+  const edit: TransactionEditInput = {
+    transactionId,
+    confirmUnlink: formData.get("confirmUnlinkTransfer") === "true",
+    linkTransactionId: String(formData.get("linkTransactionId") ?? "") || null,
+  };
   if (formData.has("date")) {
     const dateInput = String(formData.get("date") ?? "");
     if (!dateInput) {
       throw new UserError("dateRequired");
     }
-    data.date = new Date(dateInput);
+    edit.date = new Date(dateInput);
   }
-
-  // Resolved inside the prisma.$transaction below (via findOrCreatePayee)
-  // so the find-or-create and the transaction-row write it feeds commit
-  // together as one unit - if the transaction.update fails, the payee it
-  // just created isn't left behind orphaned. This doesn't by itself
-  // prevent two concurrent requests from each creating a duplicate payee
-  // for the same brand-new name (there's no unique constraint on
-  // Payee(budgetId, name) to catch that under Postgres's default
-  // Read Committed isolation) - that race predates this helper and is
-  // unrelated to #47's balance-invariant consolidation.
-  const payeeName = formData.has("payeeName")
-    ? String(formData.get("payeeName") ?? "").trim()
-    : undefined;
-
+  if (formData.has("payeeName")) {
+    edit.payeeName = String(formData.get("payeeName") ?? "").trim();
+  }
   if (formData.has("categoryId")) {
-    data.categoryId = String(formData.get("categoryId") ?? "") || null;
+    edit.categoryId = String(formData.get("categoryId") ?? "") || null;
   }
-
   if (formData.has("memo")) {
-    data.memo = String(formData.get("memo") ?? "").trim() || null;
+    edit.memo = String(formData.get("memo") ?? "").trim() || null;
   }
-
   if (formData.has("amount")) {
-    data.amount = numberToMilliunits(Number(formData.get("amount")) || 0);
+    edit.amount = numberToMilliunits(Number(formData.get("amount")) || 0);
   }
 
-  if (payeeName === undefined && Object.keys(data).length === 0) {
-    return;
-  }
-
-  const confirmUnlink = formData.get("confirmUnlinkTransfer") === "true";
-  const linkTransactionId =
-    String(formData.get("linkTransactionId") ?? "") || null;
-
-  const accountIds = await prisma.$transaction((tx) =>
-    applyTransactionEdit(tx, {
-      transactionId,
-      transaction,
-      budgetId,
-      actorId: user.id,
-      data,
-      payeeName,
-      confirmUnlink,
-      linkTransactionId,
-    }),
-  );
-
-  revalidateAccountPaths(accountIds);
+  const actor = await getCurrentUser();
+  const accountIds = await updateTransactionAs(actor, edit);
+  if (accountIds) revalidateAccountPaths(accountIds);
 }
 
 /**
@@ -510,75 +397,8 @@ export async function deleteTransaction(formData: FormData) {
     throw new Error("transactionId is required");
   }
 
-  const transaction = await prisma.transaction.findUniqueOrThrow({
-    where: { id: transactionId },
-    select: {
-      accountId: true,
-      amount: true,
-      date: true,
-      payeeId: true,
-      categoryId: true,
-      memo: true,
-      transferTransactionId: true,
-      account: { select: { budgetId: true } },
-      ...splitOwnershipSelect,
-      _count: { select: { splitLines: true } },
-    },
-  });
-  const { user } = await requireBudgetAccess(transaction.account.budgetId);
-  assertNotOwnedBySplit(transaction);
-
-  const accountIds = await prisma.$transaction(async (tx) => {
-    // ADR 0016: a split's lines (and their Transfer counterparts) go first.
-    const splitAccountIds = transaction._count?.splitLines
-      ? await deleteSplitLines(tx, {
-          budgetId: transaction.account.budgetId,
-          actorId: user.id,
-          parentId: transactionId,
-        })
-      : [];
-    if (transaction.transferTransactionId) {
-      const twin = await tx.transaction.findUniqueOrThrow({
-        where: { id: transaction.transferTransactionId },
-        select: {
-          id: true,
-          accountId: true,
-          amount: true,
-          date: true,
-          payeeId: true,
-          categoryId: true,
-          memo: true,
-          transferTransactionId: true,
-        },
-      });
-      return deleteTransferPair(tx, {
-        budgetId: transaction.account.budgetId,
-        actorId: user.id,
-        row: { ...transaction, id: transactionId },
-        twin,
-      });
-    }
-
-    await auditedDelete({
-      tx,
-      budgetId: transaction.account.budgetId,
-      entityType: "TRANSACTION",
-      entityId: transactionId,
-      actorId: user.id,
-      before: {
-        accountId: transaction.accountId,
-        date: transaction.date,
-        payeeId: transaction.payeeId,
-        categoryId: transaction.categoryId,
-        memo: transaction.memo,
-        amount: transaction.amount,
-      },
-      apply: () => tx.transaction.delete({ where: { id: transactionId } }),
-    });
-    await applyBalanceDelta(tx, transaction.accountId, -transaction.amount);
-    return [transaction.accountId, ...splitAccountIds];
-  });
-
+  const actor = await getCurrentUser();
+  const accountIds = await deleteTransactionAs(actor, transactionId);
   revalidateAccountPaths(accountIds);
 }
 
