@@ -31,7 +31,7 @@ function ReflectTabs({ active, query }: { active: string; query: string }) {
   return (
     <nav
       aria-label={t("ariaLabel")}
-      className="-mx-200 flex gap-1 overflow-x-auto border-b border-neutral-200 px-200 sm:mx-0 sm:px-0"
+      className="-mx-200 flex gap-1 overflow-x-auto px-200 shadow-[inset_0_-1px_0_var(--color-neutral-200)] [scrollbar-width:none] sm:mx-0 sm:px-0"
     >
       {REFLECT_REPORTS.map((report) => {
         const current = report.href === active;
@@ -41,7 +41,7 @@ function ReflectTabs({ active, query }: { active: string; query: string }) {
             href={`${report.href}?${query}`}
             aria-current={current ? "page" : undefined}
             className={
-              "-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-200 py-2.5 text-body font-medium outline-none focus-visible:bg-neutral-100 " +
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-200 py-2.5 text-body font-medium outline-none focus-visible:bg-neutral-100 " +
               (current
                 ? "border-brand-700 text-brand-800"
                 : "border-transparent text-neutral-600 hover:border-neutral-300 hover:text-neutral-800")

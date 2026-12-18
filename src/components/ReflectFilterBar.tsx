@@ -59,7 +59,7 @@ function FilterChip({
 function PresetLinks({ path, filters }: { path: string; filters: ReflectFilters }) {
   const t = useTranslations("reflect.filters");
   return (
-    <div className="-mx-200 overflow-x-auto px-200 sm:mx-0 sm:px-0">
+    <div className="-mx-200 overflow-x-auto px-200 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <nav aria-label={t("dateRange")} className="flex w-max gap-1 rounded-full bg-neutral-200/60 p-1">
         {REFLECT_PRESETS.map((preset) => {
           const active = filters.preset === preset;
@@ -215,7 +215,7 @@ export function ReflectFilterBar({
     <form
       method="get"
       action={path}
-      className="flex flex-col gap-200 xl:flex-row xl:items-center"
+      className="flex flex-col gap-200"
       aria-label={t("ariaLabel")}
     >
       <CloseFilterPanels />
