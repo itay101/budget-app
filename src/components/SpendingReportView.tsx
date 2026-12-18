@@ -12,6 +12,7 @@ import {
   Card,
   MonthTableHead,
   percentOf,
+  STAT_GRID,
   StatTile,
   TABLE_CELL,
   useMonthFormat,
@@ -35,7 +36,7 @@ function Summary({ report, currency }: { report: SpendingReport; currency: strin
   const t = useTranslations("reflect");
   const format = useMonthFormat();
   return (
-    <dl className="grid grid-cols-1 gap-200 sm:grid-cols-3">
+    <dl className={`${STAT_GRID} sm:grid-cols-3`}>
       <StatTile
         label={t("spending.total")}
         value={formatMilliunitsLtr(report.total, currency)}

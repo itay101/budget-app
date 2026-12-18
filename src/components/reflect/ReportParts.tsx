@@ -85,13 +85,21 @@ export function StatTile({
   valueClassName?: string;
 }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-0 px-300 py-200">
+    <div className="min-w-0 rounded-xl border border-neutral-200 bg-neutral-0 px-200 py-3 sm:px-300 sm:py-200">
       <dt className="text-small font-medium text-neutral-500">{label}</dt>
-      <dd className={`mt-1 text-h2 tabular-nums ${valueClassName}`}>{value}</dd>
+      <dd className={`mt-1 truncate text-h3 tabular-nums sm:text-h2 ${valueClassName}`}>{value}</dd>
       {note && <dd className="mt-0.5 text-small text-neutral-500">{note}</dd>}
     </div>
   );
 }
+
+/**
+ * The stat tiles' grid on a phone: two to a row, with a lone last tile
+ * taking the whole row, so three or four tiles don't stack into a tall
+ * column (#307). Each report adds its own `sm:`/`lg:` columns.
+ */
+export const STAT_GRID =
+  "grid grid-cols-2 gap-100 sm:gap-200 [&>:last-child:nth-child(odd)]:col-span-2 sm:[&>:last-child:nth-child(odd)]:col-span-1";
 
 /** A figure cell in a report's month table. */
 export const TABLE_CELL = "px-200 py-100 text-end tabular-nums whitespace-nowrap";

@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { formatMilliunits, formatMilliunitsLtr } from "@/lib/money";
 import type { NetWorthAccount, NetWorthReport } from "@/lib/netWorthReport";
-import { Card, MonthTableHead, StatTile, TABLE_CELL, useMonthFormat, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
 import { NetWorthChart, NetWorthLegend } from "@/components/reflect/NetWorthChart";
 
 /** Green when it went up (or is above zero), red when down (or below). */
@@ -22,7 +22,7 @@ function Summary({ report, currency }: { report: NetWorthReport; currency: strin
   const asOf = last < 0 ? undefined : t("endOf", { month: format.short(report.months[last]) });
   const since = report.months.length === 0 ? undefined : t("sinceStartOf", { month: format.short(report.months[0]) });
   return (
-    <dl className="grid grid-cols-1 gap-200 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className={`${STAT_GRID} lg:grid-cols-4`}>
       <StatTile
         label={t("netWorth.netWorth")}
         value={formatMilliunitsLtr(at(report.netWorth), currency)}
