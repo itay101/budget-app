@@ -4,12 +4,12 @@
  * sees the figures the budget page shows. A server is built per request
  * for the caller that `authenticateApiRequest` let in; every budget is
  * opened through `resolvePlan`, which answers "not found" for a budget
- * the caller can't open.
+ * the caller can't open. A caller whose grant reads and writes also gets
+ * the write tools (#288, src/lib/mcp/writeTools.ts).
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { ApiError, badRequest, notFound } from "@/lib/api/errors";
+import { badRequest, notFound } from "@/lib/api/errors";
 import type { ApiCaller } from "@/lib/api/bearer";
 import {
   listPlans,
@@ -38,48 +38,32 @@ import {
   toMcpSpendingReport,
   toMcpTransaction,
 } from "@/lib/mcp/shape";
+import { answer, budgetId, budgetMonth, isoDate } from "@/lib/mcp/tooling";
+import { registerWriteTools } from "@/lib/mcp/writeTools";
+import { API_REQUESTS_PER_HOUR } from "@/lib/api/rateLimit";
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
-const budgetId = z
-  .string()
-  .optional()
-  .describe("The budget's id from list_budgets. Leave it out for the default budget.");
+const READ_INSTRUCTIONS =
+  "Read-only access to the user's budgets in the budget app. Amounts are integer milliunits " +
+  "(1000 = 1 unit of the budget's currency); each also comes formatted as *_display. " +
+  "Tools take an optional budget_id; without it they use the user's default budget.";
 
-const isoDate = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "a date like 2026-12-01");
+const WRITE_INSTRUCTIONS =
+  "Access to the user's budgets in the budget app: read them, add, change and delete transactions, " +
+  "and set what's assigned to a category. Amounts are integer milliunits (1000 = 1 unit of the " +
+  "budget's currency; outflows negative); each answer also comes formatted as *_display. " +
+  "Tools take an optional budget_id; without it they use the user's default budget. " +
+  "Find ids with the list tools first, and ask the user before deleting. " +
+  `Each connected app may make ${API_REQUESTS_PER_HOUR} requests an hour, reads included, so ` +
+  "batch changes into update_transactions where you can.";
 
-const budgetMonth = z
-  .string()
-  .regex(/^\d{4}-\d{2}$/, "a month like 2026-12");
-
-function json(value: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
-}
-
-/** Runs a tool, answering an ApiError (not found, bad input) as a tool
- * error the assistant can read, not a protocol error. */
-async function answer(run: () => Promise<unknown>): Promise<CallToolResult> {
-  try {
-    return json(await run());
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return { isError: true, content: [{ type: "text", text: err.detail }] };
-    }
-    throw err;
-  }
-}
-
-export function createBudgetMcpServer({ user }: ApiCaller): McpServer {
+export function createBudgetMcpServer(caller: ApiCaller): McpServer {
+  const { user } = caller;
+  const canWrite = caller.grant.access === "READ_WRITE";
   const server = new McpServer(
     { name: "budget-app", version: "1.0.0" },
-    {
-      instructions:
-        "Read-only access to the user's budgets in the budget app. Amounts are integer milliunits " +
-        "(1000 = 1 unit of the budget's currency); each also comes formatted as *_display. " +
-        "Tools take an optional budget_id; without it they use the user's default budget.",
-    },
+    { instructions: canWrite ? WRITE_INSTRUCTIONS : READ_INSTRUCTIONS },
   );
   const plan = (id?: string) => resolvePlan(user, id ?? "default");
 
@@ -288,5 +272,6 @@ export function createBudgetMcpServer({ user }: ApiCaller): McpServer {
       }),
   );
 
+  if (canWrite) registerWriteTools(server, caller);
   return server;
 }

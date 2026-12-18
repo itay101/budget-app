@@ -56,6 +56,18 @@ export function toMcpPayee(payee: ApiPayee) {
   return { id: payee.id, name: payee.name, hidden: payee.hidden };
 }
 
+/** One category's figures for a month, as the budget page shows them. */
+export function toMcpMonthCategory(category: LoadedMonth["categories"][number], currency: string) {
+  return {
+    id: category.id,
+    name: category.name,
+    hidden: category.hidden,
+    ...money("assigned", category.budgeted, currency),
+    ...money("activity", category.activity, currency),
+    ...money("available", category.balance, currency),
+  };
+}
+
 /** A Budget Month as the budget page shows it: Ready to Assign, then each
  * group's categories with Assigned, Activity and Available. The internal
  * Inflow: Ready to Assign category (ADR 0008) is left out; its figures are
@@ -73,14 +85,7 @@ export function toMcpBudgetMonth(month: LoadedMonth, currency: string) {
       name: group.name,
       categories: month.categories
         .filter((category) => category.category_group_id === group.id)
-        .map((category) => ({
-          id: category.id,
-          name: category.name,
-          hidden: category.hidden,
-          ...money("assigned", category.budgeted, currency),
-          ...money("activity", category.activity, currency),
-          ...money("available", category.balance, currency),
-        })),
+        .map((category) => toMcpMonthCategory(category, currency)),
     })),
   };
 }
