@@ -59,7 +59,7 @@ export async function Sidebar() {
     balance < 0 ? "text-danger" : "text-neutral-600";
 
   return (
-    <nav className="flex min-h-full w-72 max-w-[85vw] shrink-0 flex-col gap-300 overflow-y-auto border-e border-neutral-200 bg-neutral-0 px-3 py-300 md:h-auto md:w-64 md:max-w-none">
+    <nav className="flex h-full w-72 max-w-[85vw] shrink-0 flex-col gap-300 overflow-y-auto border-e border-neutral-200 bg-neutral-0 px-3 py-300 md:w-64 md:max-w-none">
       <div className="flex items-center gap-2.5 px-2">
         <span
           aria-hidden="true"
@@ -92,7 +92,9 @@ export async function Sidebar() {
 
       <SidebarNav />
 
-      <div>
+      {/* The account list scrolls on its own (#302), so a long list never
+          pushes Connected apps and Settings off the screen. */}
+      <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3">
         <div className="px-3 text-small font-semibold uppercase tracking-wider text-neutral-600">
           {t("sidebar.accounts")}
         </div>
@@ -155,7 +157,7 @@ export async function Sidebar() {
 
       {/* Everyday links stay in view; Sign out, Language and Delete account
           sit one tap away under Settings rather than beside navigation. */}
-      <div className="mt-auto space-y-0.5 border-t border-neutral-200 pt-200">
+      <div className="shrink-0 space-y-0.5 border-t border-neutral-200 pt-200">
         <Link
           href="/connected-apps"
           className="flex min-h-9 items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100"
