@@ -68,8 +68,12 @@ export async function requireBudgetOwnership(
  * (createTransaction, importTransactions, ...) needs this — otherwise
  * any signed-in user could pass any accountId, including one from a
  * Budget they have no access to.
+ *
+ * Like requireBudgetAccess, `user` defaults to the signed-in User; the
+ * shared write functions (#286) pass the acting User instead, so the REST
+ * API can run the same checks for a bearer-token caller.
  */
-export async function requireAccountAccess(accountId: string) {
+export async function requireAccountAccess(accountId: string, user?: User) {
   const account = await prisma.account.findUnique({
     where: { id: accountId },
     select: { budgetId: true },
@@ -77,12 +81,12 @@ export async function requireAccountAccess(accountId: string) {
   if (!account) {
     throw new UserError("accountNotFound");
   }
-  const { user } = await requireBudgetAccess(account.budgetId);
-  return { user, budgetId: account.budgetId };
+  const access = await requireBudgetAccess(account.budgetId, user);
+  return { user: access.user, budgetId: account.budgetId };
 }
 
 /** Authorizes access to a Transaction by id, via its Account's Budget. */
-export async function requireTransactionAccess(transactionId: string) {
+export async function requireTransactionAccess(transactionId: string, user?: User) {
   const transaction = await prisma.transaction.findUnique({
     where: { id: transactionId },
     select: { account: { select: { budgetId: true } } },
@@ -90,8 +94,8 @@ export async function requireTransactionAccess(transactionId: string) {
   if (!transaction) {
     throw new UserError("transactionNotFound");
   }
-  const { user } = await requireBudgetAccess(transaction.account.budgetId);
-  return { user, budgetId: transaction.account.budgetId };
+  const access = await requireBudgetAccess(transaction.account.budgetId, user);
+  return { user: access.user, budgetId: transaction.account.budgetId };
 }
 
 /** Authorizes access to a Scheduled Transaction by id (#243), via its
@@ -157,7 +161,7 @@ export async function requireCategoryGroupAccess(categoryGroupId: string) {
 /** Authorizes access to a Category by id, via its CategoryGroup's Budget.
  * Also returns its `systemKind`, so an action can refuse to edit
  * Inflow: Ready to Assign (assertNotSystem, src/lib/systemCategories.ts). */
-export async function requireCategoryAccess(categoryId: string) {
+export async function requireCategoryAccess(categoryId: string, user?: User) {
   const category = await prisma.category.findUnique({
     where: { id: categoryId },
     select: { systemKind: true, paymentForAccountId: true, categoryGroup: { select: { budgetId: true } } },
@@ -165,9 +169,9 @@ export async function requireCategoryAccess(categoryId: string) {
   if (!category) {
     throw new UserError("categoryNotFound");
   }
-  const { user } = await requireBudgetAccess(category.categoryGroup.budgetId);
+  const access = await requireBudgetAccess(category.categoryGroup.budgetId, user);
   return {
-    user,
+    user: access.user,
     budgetId: category.categoryGroup.budgetId,
     systemKind: category.systemKind,
     paymentForAccountId: category.paymentForAccountId,
