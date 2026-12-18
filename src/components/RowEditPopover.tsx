@@ -29,6 +29,16 @@ export function dragHandleClass(hover: string) {
   return `shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing pointer-coarse:hidden ${hover}`;
 }
 
+/** Holds a drag handle's place in a row that can't be dragged (Credit Card
+ * Payments and its categories), so its name lines up with the rows above. */
+export function HandleSpacer() {
+  return (
+    <span aria-hidden="true" className="invisible shrink-0 pointer-coarse:hidden">
+      <Icon name="drag_indicator" />
+    </span>
+  );
+}
+
 export type RowMoves = { up?: () => void; down?: () => void };
 
 /**

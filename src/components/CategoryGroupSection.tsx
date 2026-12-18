@@ -10,6 +10,7 @@ import { CategoryEditButton } from "@/components/CategoryEditButton";
 import {
   RowEditPopover,
   dragHandleClass,
+  HandleSpacer,
   showOnHeaderHover,
   showOnRowHover,
   type RowMoves,
@@ -248,7 +249,9 @@ function CategoryNameDisplay({ category, children }: { category: CategoryRow; ch
   const t = useTranslations("budget.category");
   return (
     <div className="col-span-2 flex items-center gap-1.5 text-neutral-800 sm:col-span-1">
-      {!category.payment && (
+      {category.payment ? (
+        <HandleSpacer />
+      ) : (
         <span
           draggable
           onDragStart={(e) => {
@@ -297,7 +300,9 @@ function GroupHeading({
   const t = useTranslations("budget.group");
   return (
     <>
-      {!locked && (
+      {locked ? (
+        <HandleSpacer />
+      ) : (
         <span
           draggable
           onDragStart={(e) => {
