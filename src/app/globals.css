@@ -217,3 +217,31 @@ html .material-symbols-outlined {
     transparent 3px 7px
   );
 }
+
+/* Mint's quiet register (#301): a saved row shows only its data. The date
+   picker, the category arrow, an empty amount's 0.00 and currency sign,
+   the placeholders and the row's spare actions appear when the pointer is
+   on the row or a field has focus. Only where there is a pointer that can
+   hover and the register is the desktop table; phones see everything.
+   Hidden things stay in the page (opacity, not display), so keyboard focus
+   and clicks still reach them. */
+.txn-hover {
+  transition: opacity 120ms ease-out;
+}
+@media (hover: hover) and (min-width: 48rem) {
+  .txn-quiet:not(:hover):not(:focus-within) .txn-hover {
+    opacity: 0;
+  }
+  .txn-quiet:not(:hover) input:not(:focus)::placeholder {
+    color: transparent;
+  }
+  .txn-quiet:not(:hover) input[type="date"]:not(:focus)::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+  .txn-quiet:not(:hover) .money-empty:not(:focus-within) .money-symbol {
+    opacity: 0;
+  }
+  .txn-quiet:not(:hover) select:not(:focus) {
+    appearance: none;
+  }
+}
