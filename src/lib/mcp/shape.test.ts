@@ -154,8 +154,13 @@ describe("toMcpBudgetMonth", () => {
 });
 
 describe("toMcpCategoryList", () => {
-  it("lists groups and categories without figures", () => {
+  it("lists groups and categories without figures, Inflow: Ready to Assign first so income can be filed", () => {
     expect(toMcpCategoryList(loadedMonth)).toEqual([
+      {
+        id: "g-inflow",
+        name: "Inflow",
+        categories: [{ id: "c-inflow", name: "Inflow: Ready to Assign", hidden: false }],
+      },
       {
         id: "g-1",
         name: "Bills",
