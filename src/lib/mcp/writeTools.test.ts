@@ -154,6 +154,19 @@ describe("update_transactions", () => {
     expect(updates).toEqual([{ id: "t1", fields: { approved: true, flag: "RED" } }]);
     expect(JSON.parse(body(result)).transactions).toHaveLength(1);
   });
+
+  it("hands account_id to the writer, which refuses a move, instead of dropping it and answering success", async () => {
+    jest.mocked(updateTransactions).mockResolvedValue(["t1"]);
+    const client = await connect("READ_WRITE");
+
+    await client.callTool({
+      name: "update_transactions",
+      arguments: { transactions: [{ id: "t1", account_id: "acc-2" }] },
+    });
+
+    const [, , updates] = jest.mocked(updateTransactions).mock.calls[0];
+    expect(updates).toEqual([{ id: "t1", fields: { accountId: "acc-2" } }]);
+  });
 });
 
 describe("delete_transaction", () => {

@@ -30,6 +30,7 @@ import {
 } from "./transfers";
 import { assertNotOwnedBySplit, assertNotSplitLine, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
 import { deleteSchedulesTouchingAccount } from "./scheduledEntry";
+import { deleteClosedAccount } from "./deleteAccount";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -847,4 +848,26 @@ export async function updateAccount(formData: FormData) {
   });
 
   revalidateAccountPaths(accountId);
+}
+
+/**
+ * Deletes a Closed account with all its transactions (#335 / ADR 0027). The
+ * work, and its refusals, live in deleteClosedAccount; this resolves access
+ * and refreshes every page that showed the account or the other side of
+ * one of its Transfers.
+ */
+export async function deleteAccount(formData: FormData) {
+  const accountId = String(formData.get("accountId") ?? "");
+  if (!accountId) {
+    throw new Error("accountId is required");
+  }
+  const { user, budgetId } = await requireAccountAccess(accountId);
+
+  const otherAccountIds = await prisma.$transaction(
+    (tx) => deleteClosedAccount(tx, { budgetId, actorId: user.id, accountId }),
+    // An account can hold years of rows; Prisma's 5s default is too short.
+    { timeout: 30_000 },
+  );
+
+  revalidateAccountPaths(otherAccountIds);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
@@ -23,33 +24,44 @@ type SidebarAccount = { id: string; name: string; closed: boolean };
  * The popover renames the account and closes or reopens it, through the
  * same updateAccount action as the Accounts page, which keeps the rest
  * (type, on-budget) and links there for them.
+ *
+ * A closed account can also be deleted with all its transactions (#335 /
+ * ADR 0027), behind typing its name, since that can't be undone. Closing
+ * keeps the history; deleting takes it out of the plan.
  */
 export function SidebarAccountRow({
   account,
   balance,
   balanceClassName,
   updateAccount,
+  deleteAccount,
 }: {
   account: SidebarAccount;
   /** The formatted balance, already wrapped for direction by the caller. */
   balance: string;
   balanceClassName: string;
   updateAccount: (formData: FormData) => Promise<void>;
+  deleteAccount?: (formData: FormData) => Promise<void>;
 }) {
   const t = useTranslations();
   const rtl = localeDirection(useLocale() as Locale) === "rtl";
   const { run, pending, error } = useServerAction(updateAccount);
   const [name, setName] = useState(account.name);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the panel's w-64
     // Line the panel up with the pencil's start edge: its left in English,
     // its right in Hebrew, so it never runs off the screen edge.
     align: rtl ? "right" : "left",
-    onDismiss: () => setName(account.name),
+    onDismiss: () => {
+      setName(account.name);
+      setConfirmingDelete(false);
+    },
   });
 
   function toggle() {
     setName(account.name);
+    setConfirmingDelete(false);
     setOpen((o) => !o);
   }
 
@@ -177,9 +189,109 @@ export function SidebarAccountRow({
                 {account.closed ? t("sidebar.reopenAccount") : t("sidebar.closeAccount")}
               </button>
             </div>
+            {account.closed && deleteAccount && (
+              <DeleteClosedAccount
+                account={account}
+                deleteAccount={deleteAccount}
+                confirming={confirmingDelete}
+                setConfirming={setConfirmingDelete}
+                onDeleted={() => setOpen(false)}
+              />
+            )}
           </div>,
           document.body,
         )}
     </li>
+  );
+}
+
+/**
+ * The Delete step for a closed account (#335 / ADR 0027): a button that
+ * opens a type-the-name confirmation, the same guard Delete budget uses.
+ * Leaves the account's own register if that's where you were, since the
+ * page is gone once the account is.
+ */
+function DeleteClosedAccount({
+  account,
+  deleteAccount,
+  confirming,
+  setConfirming,
+  onDeleted,
+}: {
+  account: SidebarAccount;
+  deleteAccount: (formData: FormData) => Promise<void>;
+  confirming: boolean;
+  setConfirming: (confirming: boolean) => void;
+  onDeleted: () => void;
+}) {
+  const t = useTranslations();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { run, pending, error } = useServerAction(deleteAccount);
+  const [confirmText, setConfirmText] = useState("");
+
+  async function handleDelete() {
+    if (pending) return;
+    try {
+      await run({ accountId: account.id });
+    } catch {
+      return; // shown via `error`
+    }
+    onDeleted();
+    if (pathname?.startsWith(`/accounts/${account.id}`)) router.push("/accounts");
+  }
+
+  if (!confirming) {
+    return (
+      <div className="mt-2 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="rounded-sm px-2 py-1 text-small text-danger hover:bg-danger/10"
+        >
+          {t("sidebar.deleteThisAccount")}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-1.5 rounded-sm border border-danger/40 bg-danger/5 p-2">
+      <p className="text-small text-neutral-800">
+        {t.rich("sidebar.deleteThisAccountWarning", {
+          name: account.name,
+          strong: (chunks) => <bdi className="font-semibold">{chunks}</bdi>,
+        })}
+      </p>
+      <input
+        value={confirmText}
+        onChange={(e) => setConfirmText(e.target.value)}
+        autoFocus
+        placeholder={account.name}
+        aria-label={t("sidebar.deleteThisAccountConfirmLabel", { name: account.name })}
+        className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-small focus:border-danger focus:outline-hidden focus:ring-1 focus:ring-danger"
+      />
+      {error && <p className="text-small text-danger">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setConfirming(false);
+            setConfirmText("");
+          }}
+          className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
+        >
+          {t("common.cancel")}
+        </button>
+        <button
+          type="button"
+          disabled={confirmText.trim() !== account.name || pending}
+          onClick={handleDelete}
+          className="rounded-sm bg-danger px-2 py-1 text-small font-medium text-white hover:bg-danger/90 disabled:opacity-50"
+        >
+          {pending ? t("sidebar.deletingThisAccount") : t("sidebar.deleteThisAccount")}
+        </button>
+      </div>
+    </div>
   );
 }
