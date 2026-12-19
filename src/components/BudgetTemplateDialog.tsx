@@ -78,7 +78,7 @@ export function BudgetTemplateDialog({
             onClick={onClose}
             disabled={pending}
             title={tc("close")}
-            className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
+            className="rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
           >
             <Icon name="close" label={tc("close")} className="text-h3" />
           </button>
@@ -108,7 +108,7 @@ export function BudgetTemplateDialog({
                 >
                   <span className="block text-body font-medium text-neutral-800">{templateName(template.id)}</span>
                   <span className="mt-0.5 block text-small text-neutral-600">{tt(`${template.id as TemplateId}.description`)}</span>
-                  <span className="mt-1 block text-small text-neutral-400">
+                  <span className="mt-1 block text-small text-neutral-500">
                     {t("size", {
                       groups: template.groups.length,
                       categories: categoryCount(template.groups),

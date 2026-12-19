@@ -76,7 +76,7 @@ export function MonthAxis({ months }: { months: string[] }) {
       {months.map((month, i) => (
         <li key={month} className="flex-1 text-center text-small text-neutral-600">
           {format.name(month)}
-          {(i === 0 || month.endsWith("-01")) && <span className="ms-1 text-neutral-600/70">’{month.slice(2, 4)}</span>}
+          {(i === 0 || month.endsWith("-01")) && <span className="ms-1 text-neutral-500">’{month.slice(2, 4)}</span>}
         </li>
       ))}
     </ol>

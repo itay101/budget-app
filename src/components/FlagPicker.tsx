@@ -120,7 +120,7 @@ function FlagOption({
       {color ? (
         <FlagSwatch color={color} />
       ) : (
-        <Icon name="block" className="text-base text-neutral-400" />
+        <Icon name="block" className="text-base text-neutral-500" />
       )}
       <span className="flex-1 truncate">
         {color ? flagLabel(color, names) : t("noFlag")}
@@ -273,7 +273,7 @@ export function TransactionFlagButton({
             style={flag ? { color: FLAG_HEX[flag] } : undefined}
             className={
               "rounded-sm p-1 hover:bg-neutral-100 disabled:opacity-50 " +
-              (flag ? "" : "text-neutral-400 hover:text-neutral-600")
+              (flag ? "" : "text-neutral-500 hover:text-neutral-600")
             }
           >
             <Icon name="flag" filled={flag !== null} className="text-[1.1em]" />

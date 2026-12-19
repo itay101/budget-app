@@ -146,7 +146,7 @@ export async function Sidebar() {
                   key={account.id}
                   account={account}
                   balance={formatMilliunits(account.balance, budget.currency)}
-                  balanceClassName="text-neutral-600"
+                  balanceClassName="text-neutral-500"
                   updateAccount={updateAccount}
                   deleteAccount={deleteAccount}
                 />

@@ -5,7 +5,9 @@
      money needs attention. design.md documents each token. */
   --color-brand-50: #e6f2ee;
   --color-brand-100: #cfe8df;
-  --color-brand-700: #0e7c66;
+  /* 700 sits at 4.5:1 or better on white, paper, brand-50 and borders,
+     so teal text and white-on-teal buttons pass WCAG AA. */
+  --color-brand-700: #0c735f;
   --color-brand-800: #0b6654;
   --color-brand-900: #094f42;
 
@@ -15,8 +17,11 @@
   --color-neutral-100: #f2f4f0;
   --color-neutral-200: #e1e5de;
   --color-neutral-300: #cdd3ca;
+  /* 400 is for borders, placeholders and decorative icons only: it is
+     under 3:1 as text. Muted text uses 500, which passes 4.5:1 on white,
+     neutral-50, neutral-100 and brand-50. */
   --color-neutral-400: #9aa39c;
-  --color-neutral-500: #6e7871;
+  --color-neutral-500: #646e67;
   --color-neutral-600: #56615a;
   --color-neutral-700: #3a453e;
   --color-neutral-800: #1f2a24;
@@ -30,14 +35,14 @@
 
   /* Chart series, in fixed order (teal and orange stay apart for
      colour-blind readers against white). Never status colors. */
-  --color-series-1: #0e7c66;
+  --color-series-1: #0c735f;
   --color-series-2: #d9822b;
 
   --color-target-funded: #1e7a45;
   --color-target-funded-bg: #e3f4ea;
   --color-target-funded-fg: #17623a;
 
-  --color-target-overfunded: #0e7c66;
+  --color-target-overfunded: #0c735f;
   --color-target-overfunded-bg: #e6f2ee;
   --color-target-overfunded-fg: #0b5e4e;
 

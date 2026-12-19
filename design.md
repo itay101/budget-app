@@ -10,13 +10,17 @@ Mint replaced the copied Atlassian theme in December 2026 (#292). The idea in on
 |-------|-----|-----|
 | `brand-50` | `#E6F2EE` | Active navigation, soft highlights |
 | `brand-100` | `#CFE8DF` | Badges on brand-50 |
-| `brand-700` | `#0E7C66` | Primary buttons, links, focus rings |
+| `brand-700` | `#0C735F` | Primary buttons, links, focus rings |
 | `brand-800` | `#0B6654` | Hover |
 | `brand-900` | `#094F42` | Pressed, text on brand-50 |
 
 ### Neutrals
 
 A full scale from `neutral-0` (`#FFFFFF`, surfaces) through `neutral-100` (`#F2F4F0`, the page's paper) and `neutral-200` (`#E1E5DE`, borders) to `neutral-600` (`#56615A`, secondary text) and `neutral-800` (`#1F2A24`, primary text). All of 50 to 900 are defined, so no Tailwind default grey shows through.
+
+### Contrast
+
+Text meets WCAG AA (4.5:1). `neutral-500` (`#646E67`) is the lightest text colour: use it for muted text such as zero amounts, closed accounts and hints. `neutral-400` (`#9AA39C`) is under 3:1, so keep it for borders, placeholders and disabled controls, never for text or an icon someone needs to see. `brand-700` was darkened from `#0E7C66` so teal text passes on `brand-50` and borders too.
 
 ### Money states
 
@@ -32,7 +36,7 @@ Ordinary balances are neutral text; only a negative one turns red. Each `target-
 
 ### Charts
 
-`series-1` (teal `#0E7C66`) then `series-2` (orange `#D9822B`). Never use status colours for series.
+`series-1` (teal `#0C735F`) then `series-2` (orange `#D9822B`). Never use status colours for series.
 
 ## Type
 

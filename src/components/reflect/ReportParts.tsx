@@ -28,7 +28,7 @@ export function percentOf(value: number, max: number): number {
 }
 
 /** How a zero in a report's month table reads: quietly, so the months with money stand out. */
-export const ZERO_AMOUNT = "text-neutral-400";
+export const ZERO_AMOUNT = "text-neutral-500";
 
 /**
  * An amount; a negative one shows in green (a refund, say, where positive
@@ -38,6 +38,25 @@ export const ZERO_AMOUNT = "text-neutral-400";
 export function Amount({ value, currency }: { value: number; currency: string }) {
   const tone = value < 0 ? "text-success" : value === 0 ? ZERO_AMOUNT : undefined;
   return <span className={tone}>{formatMilliunitsLtr(value, currency)}</span>;
+}
+
+/**
+ * A month table that scrolls sideways on a phone. The scroll area takes
+ * keyboard focus and is named after its card's title, so someone without a
+ * mouse can scroll it with the arrow keys and a screen reader says what it
+ * is (axe's scrollable-region-focusable).
+ */
+export function ScrollableTable({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  return (
+    <div
+      role="region"
+      aria-labelledby={labelledBy}
+      tabIndex={0}
+      className="overflow-x-auto border-t border-neutral-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700"
+    >
+      {children}
+    </div>
+  );
 }
 
 /** A report panel: a flat white card with a hairline border, like the budget screen's. */
