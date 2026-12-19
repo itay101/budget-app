@@ -9,12 +9,17 @@ import { MAX_IMPORT_FAILURE_BYTES } from "@/lib/importFailureLimits";
  *
  * The issue tracker is public, so nothing built here may carry the file's
  * contents, its original name (bank export names often hold card digits
- * or a person's name), or any user/budget identifier. The issue links the
+ * or a person's name), the error text (it comes from the browser and a
+ * parser's message can quote the file), or any user/budget identifier.
+ * The error text is kept privately beside the file instead (#309). The issue links the
  * stored file via the Supabase dashboard, which needs a project login,
  * never via a signed URL.
  */
 
 export const IMPORT_FAILURES_BUCKET = "import-failures";
+
+/** The most of an error's text that is kept. */
+const MAX_ERROR_TEXT_CHARS = 4000;
 
 /** How long a kept file stays in the bucket before the purge cron drops it. */
 const IMPORT_FAILURE_RETENTION_DAYS = 30;
@@ -42,6 +47,8 @@ export type ImportFailure = {
   commitSha?: string;
   /** Path of the kept file inside the bucket, or null if it wasn't stored. */
   storagePath: string | null;
+  /** Path of the kept error text inside the bucket, or null if it wasn't stored. */
+  errorTextPath: string | null;
   /** Supabase dashboard link to the kept file's folder, if stored. */
   storageUrl: string | null;
 };
@@ -83,6 +90,11 @@ export function storageObjectPath(
   return `${day}/${fingerprint}-${id}${ext}`;
 }
 
+/** Where a failure's error text goes in the bucket, beside its file. */
+function errorTextObjectPath(now: Date, fingerprint: string, id: string): string {
+  return storageObjectPath(now, fingerprint, "", id) + ".error.txt";
+}
+
 /**
  * Supabase dashboard link to a stored object's folder in the bucket. It
  * needs a login to the Supabase project, so it's safe in a public issue.
@@ -111,9 +123,10 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// Error text goes into a fenced block; drop backticks so it can't break out.
-function fenced(text: string): string {
-  return "```\n" + text.replace(/`/g, "'").slice(0, 2000) + "\n```";
+function privatePath(path: string | null): string {
+  return path
+    ? `\`${path}\` (private bucket \`${IMPORT_FAILURES_BUCKET}\`, kept ${IMPORT_FAILURE_RETENTION_DAYS} days)`
+    : "not stored (upload failed)";
 }
 
 function detailsTable(failure: ImportFailure): string {
@@ -130,13 +143,14 @@ function detailsTable(failure: ImportFailure): string {
     `| Account type | ${failure.accountType || "unknown"} |`,
     `| Commit | ${failure.commitSha ? `\`${failure.commitSha.slice(0, 7)}\`` : "unknown"} |`,
     `| Stored file | ${stored} |`,
+    `| Error text | ${privatePath(failure.errorTextPath)} |`,
   ].join("\n");
 }
 
-export function buildIssueTitle(failure: ImportFailure): string {
-  const message = failure.errorMessage.trim().replace(/\s+/g, " ");
-  const short = message.length > 80 ? `${message.slice(0, 77)}...` : message;
-  return `File Import: can't read .${failure.extension || "?"} file: "${short}"`;
+/** The issue title: the file type and the failure's fingerprint, never
+ * the error text, which stays in the private bucket. */
+export function buildIssueTitle(failure: ImportFailure, fingerprint: string): string {
+  return `File Import: can't read .${failure.extension || "?"} file (error ${fingerprint})`;
 }
 
 export function buildIssueBody(failure: ImportFailure, fingerprint: string): string {
@@ -144,9 +158,7 @@ export function buildIssueBody(failure: ImportFailure, fingerprint: string): str
     fingerprintMarker(fingerprint),
     "Filed automatically when File Import couldn't read a file (#194).",
     "",
-    "**Error**",
-    "",
-    fenced(failure.errorMessage),
+    "The error text is kept privately beside the file (see the table), out of this public issue: it comes from the user's browser and can quote the file.",
     "",
     detailsTable(failure),
     "",
@@ -192,6 +204,8 @@ export type FailureIssueTracker = {
 export type FileImportFailureDeps = {
   /** Stores the file at `path`; resolves the stored path, or null on failure. */
   keepFile(path: string): Promise<string | null>;
+  /** Stores the error text at `path`; resolves the stored path, or null on failure. */
+  keepErrorText(path: string, text: string): Promise<string | null>;
   issues: FailureIssueTracker;
   now: Date;
   supabaseUrl?: string;
@@ -212,10 +226,15 @@ export async function fileImportFailure(
 ): Promise<"created" | "commented"> {
   const extension = fileExtension(file.name);
   const fingerprint = failureFingerprint(errorMessage, extension);
+  const id = randomUUID();
   const storagePath =
     file.size <= MAX_IMPORT_FAILURE_BYTES
-      ? await deps.keepFile(storageObjectPath(deps.now, fingerprint, extension))
+      ? await deps.keepFile(storageObjectPath(deps.now, fingerprint, extension, id))
       : null;
+  const errorTextPath = await deps.keepErrorText(
+    errorTextObjectPath(deps.now, fingerprint, id),
+    errorMessage.slice(0, MAX_ERROR_TEXT_CHARS),
+  );
 
   const failure: ImportFailure = {
     errorMessage,
@@ -225,6 +244,7 @@ export async function fileImportFailure(
     accountType,
     commitSha: deps.commitSha,
     storagePath,
+    errorTextPath,
     storageUrl: storagePath ? supabaseDashboardStorageUrl(deps.supabaseUrl, storagePath) : null,
   };
 
@@ -234,7 +254,7 @@ export async function fileImportFailure(
     return "commented";
   }
   await deps.issues.createIssue({
-    title: buildIssueTitle(failure),
+    title: buildIssueTitle(failure, fingerprint),
     body: buildIssueBody(failure, fingerprint),
     labels: ["bug", "needs-triage"],
   });
