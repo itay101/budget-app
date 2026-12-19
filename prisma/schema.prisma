@@ -637,7 +637,7 @@ model ApiRequestWindow {
   @@id([grantId, windowStart])
 }
 
-/// An App Invite (ADR 0025): lets someone into the app to start a Budget of
+/// An App Invite (ADR 0026): lets someone into the app to start a Budget of
 /// their own. Only the App Admin sends one (src/lib/appAdmin.ts). Unlike a
 /// Collaborator Invite (`Invite`) it names no Budget. Sending it calls
 /// `auth.admin.inviteUserByEmail`, which emails the person and marks their

@@ -1,5 +1,5 @@
 /**
- * The App Admin (ADR 0025, CONTEXT.md): the one app-level role, whose only
+ * The App Admin (ADR 0026, CONTEXT.md): the one app-level role, whose only
  * power is sending App Invites. It is not a role inside any Budget and
  * gives no view of anyone's Budget. The app recognises the App Admin by
  * email, listed in the APP_ADMIN_EMAILS environment setting (comma

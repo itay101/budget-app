@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /**
- * App Invites (ADR 0025): the App Admin's invite for someone to start a
+ * App Invites (ADR 0026): the App Admin's invite for someone to start a
  * Budget of their own. Sending one does two things: Supabase emails the
  * person (`auth.admin.inviteUserByEmail`, which also sets `invited_at`, the
  * mark the sign-in gate lets in), and the App Admin gets a one-time link to

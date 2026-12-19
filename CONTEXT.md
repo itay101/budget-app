@@ -59,7 +59,7 @@ used in code/schema).
 **App Admin**:
 The one app-level role, held by the app's owner: the only person who can
 send App Invites. Not a role inside any Budget and no view of, or rights
-in, anyone else's Budget. See [ADR 0025](docs/adr/0025-app-invites-are-sent-only-by-the-app-admin.md).
+in, anyone else's Budget. See [ADR 0026](docs/adr/0026-app-invites-are-sent-only-by-the-app-admin.md).
 _Avoid_: Admin of a Budget (that's the Owner), superuser.
 
 **App Invite**:
@@ -68,7 +68,7 @@ their own. Names no Budget, so accepting it makes no BudgetMembership. It
 arrives as an email and as a one-time link the App Admin sends
 themselves; the link works once, for a week. An email that already has
 an account can't get one. Cancel and resend work as for a Collaborator
-Invite. See [ADR 0025](docs/adr/0025-app-invites-are-sent-only-by-the-app-admin.md).
+Invite. See [ADR 0026](docs/adr/0026-app-invites-are-sent-only-by-the-app-admin.md).
 _Avoid_: calling it an Invite unqualified (that's the Collaborator Invite).
 
 **AuditEntry**:

@@ -5,7 +5,7 @@
  *
  * Someone may enter when any of these holds:
  * - Supabase invited them (`invited_at` is set): every ordinary invite,
- *   the first-owner bootstrap, and every App Invite (ADR 0025, including
+ *   the first-owner bootstrap, and every App Invite (ADR 0026, including
  *   its one-time link, which only works for an email Supabase invited) go
  *   through `auth.admin.inviteUserByEmail`, which sets it;
  * - an Invite to a Budget is waiting for their email;

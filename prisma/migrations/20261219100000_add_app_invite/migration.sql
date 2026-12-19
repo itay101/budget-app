@@ -1,4 +1,4 @@
--- App Invites (ADR 0025): the App Admin's invite for someone to start a
+-- App Invites (ADR 0026): the App Admin's invite for someone to start a
 -- Budget of their own. Only the one-time link token's hash is stored.
 CREATE TABLE "AppInvite" (
     "id" TEXT NOT NULL,
