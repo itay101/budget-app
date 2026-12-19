@@ -820,6 +820,8 @@
     "scheduleTooFarAhead": "A scheduled transaction can start at most {years} years ahead",
     "emailRequired": "Email is required",
     "cantInviteYourself": "You can't invite yourself.",
+    "appInviteAccountExists": "{email} already has an account. They can start a budget of their own from the budget menu.",
+    "appInvitePending": "{email} already has a pending App Invite. Cancel it, or use Resend, instead.",
     "alreadyCollaborator": "{email} is already a collaborator on this budget.",
     "invitePending": "{email} already has a pending invite — cancel it, or use Resend, instead.",
     "invitePendingForBudget": "{email} already has a pending invite for this budget.",

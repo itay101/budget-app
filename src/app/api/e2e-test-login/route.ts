@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { E2E_TEST_USER_COOKIE, isE2ETestAuthEnabled } from "@/lib/e2eTestAuth";
 import { prisma } from "@/lib/prisma";
 import { acceptPendingInvites } from "@/lib/invites";
+import { markAppInviteUsed } from "@/lib/appInvites";
 
 // Always run this on request — never prerender/cache it.
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export async function GET(request: Request) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (user) {
     await acceptPendingInvites(user);
+    await markAppInviteUsed(user);
   }
 
   const response = NextResponse.redirect(new URL("/", request.url));

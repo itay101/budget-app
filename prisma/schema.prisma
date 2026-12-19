@@ -479,6 +479,7 @@ model User {
   updatedAt       DateTime  @updatedAt
 
   ownedBudgets                 Budget[]               @relation("BudgetOwner")
+  appInvitesSent               AppInvite[]            @relation("AppInvitesSent")
   memberships                  BudgetMembership[]
   invitesSent                  Invite[]
   auditEntries                 AuditEntry[]
@@ -634,4 +635,26 @@ model ApiRequestWindow {
   count       Int      @default(0)
 
   @@id([grantId, windowStart])
+}
+
+/// An App Invite (ADR 0026): lets someone into the app to start a Budget of
+/// their own. Only the App Admin sends one (src/lib/appAdmin.ts). Unlike a
+/// Collaborator Invite (`Invite`) it names no Budget. Sending it calls
+/// `auth.admin.inviteUserByEmail`, which emails the person and marks their
+/// auth user as invited (`invited_at`), which is what the sign-in gate
+/// (src/lib/signInGate.ts) lets in. It also carries a one-time link for the
+/// App Admin to send themselves: only the token's hash is stored.
+model AppInvite {
+  id        String    @id @default(cuid())
+  // Lower-cased on write. One App Invite per email at a time.
+  email     String    @unique
+  // SHA-256 of the one-time link's token; the token itself is never stored.
+  tokenHash String    @unique
+  // When the one-time link stops working (7 days after sending).
+  expiresAt DateTime
+  invitedBy String    @db.Uuid
+  inviter   User      @relation("AppInvitesSent", fields: [invitedBy], references: [id], onDelete: NoAction)
+  // Set when the invited person first signs in; the link then stops working.
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 }
