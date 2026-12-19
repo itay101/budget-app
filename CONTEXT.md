@@ -26,7 +26,9 @@ The single User a Budget belongs to (`Budget.ownerId`), with exclusive
 rights to invite/remove Collaborators, transfer ownership, and delete the
 Budget. Every Budget has exactly one Owner at a time; ownership can be
 transferred to an existing Collaborator ([ADR 0004](docs/adr/0004-ownership-transfer-preserves-access-account-deletion-blocks-on-owned-budgets.md)).
-_Avoid_: Admin (not used — there's no role above Owner).
+_Avoid_: Admin for a Budget role (there's no role above Owner inside a
+Budget; the only admin is the app-level App Admin, who has no rights in
+any Budget).
 
 **Collaborator**:
 A User, other than the Owner, granted access to read and edit a Budget's
@@ -43,7 +45,7 @@ in this table means "collaborator," full stop. Removal/leave mechanics:
 [ADR 0004](docs/adr/0004-ownership-transfer-preserves-access-account-deletion-blocks-on-owned-budgets.md).
 Exact fields/indexes: [ADR 0005](docs/adr/0005-user-invite-budgetmembership-schema-is-locked-users-deactivate-not-delete.md).
 
-**Invite**:
+**Invite** (Collaborator Invite):
 A pending, email-addressed request for someone to become a Collaborator
 on a Budget, created by an Owner, converted into a BudgetMembership by a
 sign-in with that email. Single-use. Resend / revoke / existing-account /
@@ -53,6 +55,21 @@ acceptance and cancellation delete the row outright. Exact fields/indexes:
 [ADR 0005](docs/adr/0005-user-invite-budgetmembership-schema-is-locked-users-deactivate-not-delete.md).
 _Avoid_: Invitation (either is fine informally, but "Invite" is the noun
 used in code/schema).
+
+**App Admin**:
+The one app-level role, held by the app's owner: the only person who can
+send App Invites. Not a role inside any Budget and no view of, or rights
+in, anyone else's Budget. See [ADR 0025](docs/adr/0025-app-invites-are-sent-only-by-the-app-admin.md).
+_Avoid_: Admin of a Budget (that's the Owner), superuser.
+
+**App Invite**:
+An App Admin's invite for someone to join the app and start a Budget of
+their own. Names no Budget, so accepting it makes no BudgetMembership. It
+arrives as an email and as a one-time link the App Admin sends
+themselves; the link works once, for a week. An email that already has
+an account can't get one. Cancel and resend work as for a Collaborator
+Invite. See [ADR 0025](docs/adr/0025-app-invites-are-sent-only-by-the-app-admin.md).
+_Avoid_: calling it an Invite unqualified (that's the Collaborator Invite).
 
 **AuditEntry**:
 A record that a User made a specific change to a Budget's data — scoped
