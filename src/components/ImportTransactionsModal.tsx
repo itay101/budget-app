@@ -411,11 +411,11 @@ export function ImportTransactionsModal({
     required = false,
   ) {
     return (
-      <div>
-        <label className="mb-1 block text-small font-medium text-neutral-700">
+      <label className="block">
+        <span className="mb-1 block text-small font-medium text-neutral-700">
           {label}
           {required && <span className="text-danger"> *</span>}
-        </label>
+        </span>
         <select
           value={value === null ? NONE : String(value)}
           onChange={(e) =>
@@ -430,15 +430,20 @@ export function ImportTransactionsModal({
             </option>
           ))}
         </select>
-      </div>
+      </label>
     );
   }
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-800/40 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-neutral-0 shadow-xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-transactions-title"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-neutral-0 shadow-xl"
+      >
         <div className="flex items-center justify-between border-b border-neutral-200 px-300 py-200">
-          <h2 className="text-h3 font-semibold text-neutral-800">
+          <h2 id="import-transactions-title" className="text-h3 font-semibold text-neutral-800">
             {t("title")}
           </h2>
           <button
@@ -457,6 +462,7 @@ export function ImportTransactionsModal({
               <p className="text-body text-neutral-600">{t("select.intro")}</p>
               <input
                 type="file"
+                aria-label={t("select.fileLabel")}
                 accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -516,6 +522,7 @@ export function ImportTransactionsModal({
                               <input
                                 type="radio"
                                 name="header-row"
+                                aria-label={t("mapping.useRowAsHeader", { row: i + 1 })}
                                 checked={i === headerRowIndex}
                                 onChange={() => applyHeaderRow(rawTable, i)}
                               />
@@ -688,7 +695,9 @@ export function ImportTransactionsModal({
                 <table className="w-full text-small">
                   <thead className="bg-neutral-100 text-neutral-600">
                     <tr>
-                      <th className="w-8 px-2 py-1" />
+                      <th className="w-8 px-2 py-1">
+                        <span className="sr-only">{t("preview.columns.include")}</span>
+                      </th>
                       <th className="px-2 py-1 text-start font-medium">{t("preview.columns.date")}</th>
                       <th className="px-2 py-1 text-start font-medium">{t("preview.columns.payee")}</th>
                       <th className="px-2 py-1 text-start font-medium">{t("preview.columns.memo")}</th>
@@ -718,6 +727,7 @@ export function ImportTransactionsModal({
                         <td className="px-2 py-1">
                           <input
                             type="checkbox"
+                            aria-label={t("preview.includeRow", { row: r.rowIndex })}
                             checked={r.included}
                             disabled={!!r.error}
                             onChange={() => toggleRow(r.rowIndex)}
