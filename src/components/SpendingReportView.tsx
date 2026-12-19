@@ -16,6 +16,7 @@ import {
   StatTile,
   TABLE_CELL,
   useMonthFormat,
+  ScrollableTable,
 } from "@/components/reflect/ReportParts";
 import { MonthColumnChart } from "@/components/reflect/MonthColumnChart";
 
@@ -182,7 +183,7 @@ function MonthTable({ report, currency }: { report: SpendingReport; currency: st
   const lineName = useLineName();
   return (
     <Card id="spending-table" title={t("tableTitle")}>
-      <div className="overflow-x-auto border-t border-neutral-200">
+      <ScrollableTable labelledBy="spending-table">
         <table className="min-w-full text-small text-neutral-800">
           <MonthTableHead months={report.months} label={t("category")} />
           {report.groups.map((group) => (
@@ -224,7 +225,7 @@ function MonthTable({ report, currency }: { report: SpendingReport; currency: st
             </tbody>
           ))}
         </table>
-      </div>
+      </ScrollableTable>
     </Card>
   );
 }

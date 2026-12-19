@@ -40,6 +40,25 @@ export function Amount({ value, currency }: { value: number; currency: string })
   return <span className={tone}>{formatMilliunitsLtr(value, currency)}</span>;
 }
 
+/**
+ * A month table that scrolls sideways on a phone. The scroll area takes
+ * keyboard focus and is named after its card's title, so someone without a
+ * mouse can scroll it with the arrow keys and a screen reader says what it
+ * is (axe's scrollable-region-focusable).
+ */
+export function ScrollableTable({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  return (
+    <div
+      role="region"
+      aria-labelledby={labelledBy}
+      tabIndex={0}
+      className="overflow-x-auto border-t border-neutral-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-700"
+    >
+      {children}
+    </div>
+  );
+}
+
 /** A report panel: a flat white card with a hairline border, like the budget screen's. */
 export function Card({
   id,

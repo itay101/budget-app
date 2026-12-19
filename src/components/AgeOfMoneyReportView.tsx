@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { AGE_OF_MONEY_OUTFLOWS, type AgeOfMoneyReport } from "@/lib/ageOfMoney";
-import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat, ScrollableTable } from "@/components/reflect/ReportParts";
 import { AgeOfMoneyChart, useDaysLabel } from "@/components/reflect/AgeOfMoneyChart";
 
 /** Green when money got older (more of a buffer), red when younger. */
@@ -46,7 +46,7 @@ function MonthTable({ report }: { report: AgeOfMoneyReport }) {
   const daysLabel = useDaysLabel();
   return (
     <Card id="age-of-money-table" title={t("table.byMonth")} subtitle={t("ageOfMoney.tableSubtitle")}>
-      <div className="overflow-x-auto border-t border-neutral-200">
+      <ScrollableTable labelledBy="age-of-money-table">
         <table className="min-w-full text-small text-neutral-800">
           <MonthTableHead months={report.months} label={t("ageOfMoney.measure")} summaries={[]} />
           <tbody className="border-t border-neutral-200">
@@ -75,7 +75,7 @@ function MonthTable({ report }: { report: AgeOfMoneyReport }) {
             </tr>
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </Card>
   );
 }
