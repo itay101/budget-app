@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget, listBudgets } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
+import { isAppAdminEmail } from "@/lib/appAdmin";
 import { formatMilliunits, getCurrencySymbol } from "@/lib/money";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { createAccount, deleteAccount, updateAccount } from "@/app/(app)/accounts/actions";
@@ -166,6 +167,16 @@ export async function Sidebar() {
           <Icon name="hub" className="text-neutral-500" />
           {t("sidebar.connectedApps")}
         </Link>
+        {/* Only the App Admin sends App Invites (ADR 0026). */}
+        {isAppAdminEmail(user.email) && (
+          <Link
+            href="/invites"
+            className="flex min-h-9 items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100"
+          >
+            <Icon name="person_add" className="text-neutral-500" />
+            {t("sidebar.appInvites")}
+          </Link>
+        )}
         <details className="group">
           <summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
             <Icon name="settings" className="text-neutral-500" />

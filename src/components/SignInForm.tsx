@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { sendSignInLink, signInWithGoogle } from "@/app/sign-in/actions";
 import { inlineErrorText, useFormatError } from "@/components/useServerAction";
 
-export function SignInForm({ next }: { next?: string }) {
+export function SignInForm({ next, defaultEmail }: { next?: string; defaultEmail?: string }) {
   const t = useTranslations("signIn");
   const [isPending, startTransition] = useTransition();
   const [isGooglePending, startGoogleTransition] = useTransition();
@@ -58,6 +58,7 @@ export function SignInForm({ next }: { next?: string }) {
             name="email"
             required
             autoFocus
+            defaultValue={defaultEmail}
             className="rounded-sm border border-neutral-300 px-3 py-2 text-body"
           />
         </label>
