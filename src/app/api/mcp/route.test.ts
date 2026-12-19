@@ -1,6 +1,6 @@
 import { authenticateApiRequest } from "@/lib/api/bearer";
 import { tooManyRequests, unauthorized } from "@/lib/api/errors";
-import { POST } from "@/app/api/mcp/route";
+import { DELETE, GET, POST } from "@/app/api/mcp/route";
 
 jest.mock("@/lib/api/bearer", () => ({ authenticateApiRequest: jest.fn() }));
 jest.mock("@/lib/mcp/server", () => ({ createBudgetMcpServer: jest.fn() }));
@@ -38,5 +38,19 @@ describe("MCP endpoint when the bearer check refuses", () => {
     const response = await POST(request());
     expect(response.status).toBe(500);
     consoleError.mockRestore();
+  });
+});
+
+describe("MCP endpoint methods it doesn't serve", () => {
+  beforeEach(() => authenticate.mockReset());
+
+  it.each([
+    ["GET", GET],
+    ["DELETE", DELETE],
+  ])("answers %s with 405 and Allow: POST, before the bearer check counts a request", async (_method, handler) => {
+    const response = await handler();
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
+    expect(authenticate).not.toHaveBeenCalled();
   });
 });
