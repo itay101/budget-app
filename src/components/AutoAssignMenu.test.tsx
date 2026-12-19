@@ -26,7 +26,7 @@ const categories: AutoAssignCategory[] = [
   { id: "old", name: "Old", groupId: "g", hidden: true, order: 1, assigned: 0, available: -2_000, needed: 0, due: null, overfunded: 0, history: noHistory },
 ];
 
-function render(limit: number) {
+function render(limit: number, compact = false) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -39,6 +39,7 @@ function render(limit: number) {
         currency="USD"
         autoAssign={autoAssign}
         onDone={onDone}
+        compact={compact}
       />,
     ),
   );
@@ -69,6 +70,30 @@ describe("AutoAssignMenu", () => {
     // that reason; here lifting Old's −$2 would need money, so it has
     // nothing it can change.
     expect(option("Reset Available").title).toBe("Nothing to change");
+  });
+
+  it("in compact mode shows only the options that can run, the rest behind +N more", () => {
+    render(100_000, true);
+    const shown = () => [...container.querySelectorAll("button")].map((b) => b.textContent);
+    const before = shown();
+    expect(before).toContain("Underfunded$32.00");
+    const more = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("+"))!;
+    const hidden = Number(more.textContent!.match(/\d+/)![0]);
+    expect(before).toHaveLength(9 - hidden);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => more.click());
+    expect(shown()).toHaveLength(9);
+    const off = [...container.querySelectorAll("button")].filter((b) => b.disabled);
+    expect(off).toHaveLength(hidden);
+    for (const b of off) expect(["No money to assign", "Nothing to change"]).toContain(b.title);
+    expect(shown()).toContain("Show fewer");
+  });
+
+  it("in compact mode says so when nothing can run", () => {
+    render(0, true);
+    expect(container.textContent).toContain("Nothing to auto-assign right now");
+    expect(option("Underfunded")).toBeUndefined();
   });
 
   it("previews every change, then confirms the previewed rows", async () => {

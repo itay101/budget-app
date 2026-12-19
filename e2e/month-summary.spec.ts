@@ -59,12 +59,15 @@ async function bannerUnderfunded(page: Page): Promise<number> {
 }
 
 test.describe("Month summary", () => {
-  test("sits below the Breakdown, expanded on desktop, with its lines in order", async ({ page }) => {
+  test("sits below the Breakdown, folded at first, with its lines in order", async ({ page }) => {
     const { drawer, section } = await openSummary(page, 0);
 
+    // Both explaining sections start folded so the drawer opens short.
+    await expect(section).not.toHaveAttribute("open", "");
+    await section.locator("summary").click();
     await expect(section).toHaveAttribute("open", "");
     await expect(line(section, "Carried Over")).toBeVisible();
-    const breakdownBox = await drawer.locator("dl").boundingBox();
+    const breakdownBox = await drawer.locator('details[aria-label="Breakdown"]').boundingBox();
     const summaryBox = await section.boundingBox();
     expect(summaryBox!.y).toBeGreaterThan(breakdownBox!.y);
 
@@ -94,6 +97,7 @@ test.describe("Month summary", () => {
   ] as const) {
     test(`adds up and matches the budget page's Underfunded in ${when}`, async ({ page }) => {
       const { section } = await openSummary(page, offset);
+      await section.locator("summary").click();
 
       const carriedOver = await lineCents(section, "Carried Over");
       const assigned = await lineCents(section, "Assigned");

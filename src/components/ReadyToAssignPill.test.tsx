@@ -272,10 +272,6 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
 
   const lines = (section: HTMLElement) => [...section.querySelectorAll("tr")].map((row) => row.textContent);
 
-  afterEach(() => {
-    delete (window as { matchMedia?: unknown }).matchMedia;
-  });
-
   it("lists the lines in order below the Breakdown, outside its description list", () => {
     const section = summarySection(summary);
     expect(lines(section)).toEqual([
@@ -300,13 +296,11 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
     expect(labels).toEqual(["Carried Over", "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]);
   });
 
-  it.each([
-    ["desktop", true, true],
-    ["phone", false, false],
-  ])("starts expanded only on desktop (%s)", (_size, matches, open) => {
-    window.matchMedia = jest.fn().mockReturnValue({ matches }) as never;
-    expect(summarySection(summary).open).toBe(open);
-    expect(window.matchMedia).toHaveBeenCalledWith("(min-width: 768px)");
+  it("starts folded, like the Breakdown, so the drawer opens short", () => {
+    const section = summarySection(summary);
+    expect(section.open).toBe(false);
+    const breakdownFold = section.closest('[role="dialog"]')!.querySelector('details[aria-label="Breakdown"]') as HTMLDetailsElement;
+    expect(breakdownFold.open).toBe(false);
   });
 });
 
