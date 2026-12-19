@@ -34,6 +34,7 @@
     "deleteAccountWarning": "This permanently deletes your sign-in credentials — you won't be able to sign in again. Type <strong>{email}</strong> to confirm.",
     "deleteAccountConfirmLabel": "Type \"{email}\" to confirm account deletion",
     "connectedApps": "Connected apps",
+    "appInvites": "Invites",
     "settings": "Settings"
   },
   "accountTypes": {
@@ -828,6 +829,7 @@
     "cantInviteYourself": "You can't invite yourself.",
     "appInviteAccountExists": "{email} already has an account. They can start a budget of their own from the budget menu.",
     "appInvitePending": "{email} already has a pending App Invite. Cancel it, or use Resend, instead.",
+    "appInviteGone": "That invite was already cancelled or used.",
     "alreadyCollaborator": "{email} is already a collaborator on this budget.",
     "invitePending": "{email} already has a pending invite — cancel it, or use Resend, instead.",
     "invitePendingForBudget": "{email} already has a pending invite for this budget.",
@@ -1124,5 +1126,43 @@
     "currency": "Currency",
     "changeLater": "You can rename the categories and change these later.",
     "submit": "Create my budget"
+  },
+  "appInvites": {
+    "title": "Invites",
+    "subtitle": "Invite someone to start a budget of their own. They get an email, and you get a one-time link to send them yourself. The link works once, for {days} days.",
+    "emailLabel": "Their email",
+    "send": "Send invite",
+    "sending": "Sending…",
+    "sent": "Invite sent to {email}. You can also send them this one-time link yourself:",
+    "linkLabel": "One-time invite link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "linkHint": "This is the only time the link is shown. Use Resend for a new one.",
+    "waiting": "Waiting to join",
+    "empty": "No invites are waiting.",
+    "worksUntil": "Link works until {date}",
+    "expired": "Link expired",
+    "resend": "Resend",
+    "cancel": "Cancel invite",
+    "keep": "Keep it",
+    "cancelConfirm": "Cancel invite to {email}"
+  },
+  "welcome": {
+    "title": "Welcome",
+    "invitedBy": "<strong>{inviter}</strong> invited you to start your own budget.",
+    "signInAs": "Sign in with <strong>{email}</strong>, by Google or with a link we email you.",
+    "goToSignIn": "Go to sign in",
+    "used": {
+      "title": "This link was already used",
+      "body": "Each invite link works once. If this was you, sign in with the same email."
+    },
+    "expired": {
+      "title": "This link has expired",
+      "body": "Invite links work for 7 days. Ask the person who invited you to send a new one."
+    },
+    "missing": {
+      "title": "This link doesn't work",
+      "body": "It may have been cancelled. Ask the person who invited you to send a new one."
+    }
   }
 }
