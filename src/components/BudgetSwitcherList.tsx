@@ -178,7 +178,7 @@ function RenameBudgetButton({ shown, onClick }: { shown: boolean; onClick: () =>
       type="button"
       onClick={onClick}
       title={t("sidebar.renameBudget")}
-      className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+      className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
     >
       <Icon name="edit" label={t("sidebar.renameBudget")} />
     </button>
@@ -342,7 +342,7 @@ export function BudgetSwitcherList({
         aria-pressed={budget.isDefault}
         className={
           "shrink-0 rounded-sm p-1 hover:bg-neutral-100 " +
-          (budget.isDefault ? "text-warning" : "text-neutral-400 hover:text-neutral-600")
+          (budget.isDefault ? "text-warning" : "text-neutral-500 hover:text-neutral-600")
         }
       >
         <Icon name="star" filled={budget.isDefault} label={label} />
@@ -552,7 +552,7 @@ export function BudgetSwitcherList({
                           type="button"
                           onClick={() => toggleExpanded(b.id)}
                           title={t("budgetSwitcher.manageCollaborators")}
-                          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+                          className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
                         >
                           <Icon
                             name={expandedId === b.id ? "expand_less" : "person_add"}
@@ -566,7 +566,7 @@ export function BudgetSwitcherList({
                             setConfirmText("");
                           }}
                           title={t("budgetSwitcher.deleteBudget")}
-                          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-danger/10 hover:text-danger"
+                          className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-danger/10 hover:text-danger"
                         >
                           <Icon name="delete" label={t("budgetSwitcher.deleteBudget")} />
                         </button>

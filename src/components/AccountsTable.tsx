@@ -157,7 +157,7 @@ function AccountRow({
 
   return (
     <div
-      className={`grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body last:border-b-0 md:items-center md:gap-2 md:py-1 ${GRID_COLS} ${account.closed ? "opacity-60" : ""}`}
+      className={`grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body last:border-b-0 md:items-center md:gap-2 md:py-1 ${GRID_COLS} ${account.closed ? "text-neutral-500" : ""}`}
     >
       {error && (
         <p className="col-span-2 rounded-sm bg-danger/10 px-2 py-1 text-small text-danger md:col-span-full">

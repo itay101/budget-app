@@ -268,7 +268,7 @@ function CategoryNameDisplay({ category, children }: { category: CategoryRow; ch
         <bdi>{category.name}</bdi>
       </span>
       {category.hidden && (
-        <span title={t("hidden")} className="shrink-0 text-neutral-400">
+        <span title={t("hidden")} className="shrink-0 text-neutral-500">
           <Icon name="visibility_off" label={t("hidden")} />
         </span>
       )}
@@ -319,7 +319,7 @@ function GroupHeading({
         <bdi>{groupName}</bdi>
       </span>
       {locked ? (
-        <span title={t("locked")} className="text-small font-normal text-neutral-400">
+        <span title={t("locked")} className="text-small font-normal text-neutral-500">
           <Icon name="lock" label={t("locked")} />
         </span>
       ) : (

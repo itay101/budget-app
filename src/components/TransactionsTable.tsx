@@ -1262,7 +1262,7 @@ function TransactionRow({
             type="button"
             onClick={() => setExpanded(false)}
             title={t("transactions.collapse")}
-            className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+            className="rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
           >
             <Icon
               name="expand_less"
@@ -1396,7 +1396,7 @@ function TransactionRow({
               onClick={handleReconcile}
               disabled={pending}
               title={t("transactions.reconcile")}
-              className="txn-hover rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
+              className="txn-hover rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
             >
               <Icon
                 name="lock_open"
@@ -1411,7 +1411,7 @@ function TransactionRow({
             onClick={() => setMenuOpen((o) => !o)}
             disabled={pending}
             title={t("transactions.moreActions")}
-            className="txn-hover rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
+            className="txn-hover rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50"
           >
             <Icon
               name="more_vert"

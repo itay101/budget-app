@@ -68,10 +68,10 @@ function BreakdownLine({
   const zero = amount === 0;
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className={`text-body ${zero ? "text-neutral-400" : "text-neutral-600"}`}>{label}</dt>
+      <dt className={`text-body ${zero ? "text-neutral-500" : "text-neutral-600"}`}>{label}</dt>
       <dd
         dir="ltr"
-        className={`whitespace-nowrap text-body tabular-nums ${zero ? "text-neutral-400" : "text-neutral-800"}`}
+        className={`whitespace-nowrap text-body tabular-nums ${zero ? "text-neutral-500" : "text-neutral-800"}`}
       >
         {shownSign}
         <Amount milliunits={Math.abs(amount)} currency={currency} />

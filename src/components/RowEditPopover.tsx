@@ -26,7 +26,7 @@ export const showOnHeaderHover =
  * the keyboard, the edit box's Move up and Move down do the same.
  */
 export function dragHandleClass(hover: string) {
-  return `shrink-0 cursor-grab select-none text-neutral-400 hover:text-neutral-600 active:cursor-grabbing pointer-coarse:hidden ${hover}`;
+  return `shrink-0 cursor-grab select-none text-neutral-500 hover:text-neutral-600 active:cursor-grabbing pointer-coarse:hidden ${hover}`;
 }
 
 /** Holds a drag handle's place in a row that can't be dragged (Credit Card
@@ -99,7 +99,7 @@ export function RowEditPopover({
         aria-haspopup="dialog"
         title={triggerLabel}
         className={
-          "shrink-0 rounded-sm p-1 font-normal normal-case tracking-normal text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700 " +
+          "shrink-0 rounded-sm p-1 font-normal normal-case tracking-normal text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700 " +
           (open ? "opacity-100" : triggerClassName)
         }
       >

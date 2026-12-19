@@ -445,7 +445,7 @@ export function ImportTransactionsModal({
             type="button"
             onClick={onClose}
             title={tCommon("close")}
-            className="rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+            className="rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
           >
             <Icon name="close" label={tCommon("close")} className="text-[1.2em]" />
           </button>
@@ -526,7 +526,7 @@ export function ImportTransactionsModal({
                                 className="max-w-32 truncate px-2 py-1"
                               >
                                 {cell || (
-                                  <span className="text-neutral-400">—</span>
+                                  <span className="text-neutral-500">—</span>
                                 )}
                               </td>
                             ))}
@@ -709,7 +709,7 @@ export function ImportTransactionsModal({
                         className={
                           "border-t border-neutral-100 " +
                           (r.error
-                            ? "text-neutral-400"
+                            ? "text-neutral-500"
                             : r.duplicate
                               ? "bg-warning/10"
                               : "")

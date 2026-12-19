@@ -20,7 +20,7 @@ A full scale from `neutral-0` (`#FFFFFF`, surfaces) through `neutral-100` (`#F2F
 
 ### Contrast
 
-Text meets WCAG AA (4.5:1). `neutral-500` (`#646E67`) is the lightest text colour: use it for muted text such as zero amounts, closed accounts and hints. `neutral-400` (`#9AA39C`) is under 3:1, so keep it for borders, placeholders and icons inside a named button, never for text someone needs to read. `brand-700` was darkened from `#0E7C66` so teal text passes on `brand-50` and borders too.
+Text meets WCAG AA (4.5:1). `neutral-500` (`#646E67`) is the lightest text colour: use it for muted text such as zero amounts, closed accounts and hints. `neutral-400` (`#9AA39C`) is under 3:1, so keep it for borders, placeholders and disabled controls, never for text or an icon someone needs to see. `brand-700` was darkened from `#0E7C66` so teal text passes on `brand-50` and borders too.
 
 ### Money states
 

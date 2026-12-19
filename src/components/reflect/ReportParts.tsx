@@ -28,7 +28,7 @@ export function percentOf(value: number, max: number): number {
 }
 
 /** How a zero in a report's month table reads: quietly, so the months with money stand out. */
-export const ZERO_AMOUNT = "text-neutral-400";
+export const ZERO_AMOUNT = "text-neutral-500";
 
 /**
  * An amount; a negative one shows in green (a refund, say, where positive
