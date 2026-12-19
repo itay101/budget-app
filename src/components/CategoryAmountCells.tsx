@@ -67,6 +67,7 @@ export function CategoryAmountCells({
         <div className="flex items-center gap-1">
           <MoneyInput
             name="amount"
+            aria-label={t("budgetedFor", { category: category.name })}
             currency={currency}
             defaultValue={milliunitsToNumber(category.budgeted)}
             className={QUIET_INPUT}

@@ -1275,6 +1275,7 @@ function TransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="date" />
           <input
+            aria-label={t("transactions.columns.date")}
             type="date"
             value={draft.date}
             onChange={(e) => patch({ date: e.target.value })}
@@ -1293,6 +1294,7 @@ function TransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="payee" />
           <input
+            aria-label={t("transactions.columns.payee")}
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
@@ -1308,6 +1310,7 @@ function TransactionRow({
           <FieldLabel field="category" />
           <div className="flex items-center gap-1">
             <CategoryOptions
+              ariaLabel={t("transactions.columns.category")}
               groups={categoryGroups}
               value={draft.categoryId}
               onChange={handleCategoryChange}
@@ -1335,6 +1338,7 @@ function TransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="memo" />
           <input
+            aria-label={t("transactions.columns.memo")}
             type="text"
             value={draft.memo}
             dir="auto"
@@ -1348,6 +1352,7 @@ function TransactionRow({
         <div>
           <FieldLabel field="inflow" />
           <MoneyInput
+            aria-label={t("transactions.columns.inflow")}
             currency={currency}
             value={draft.inflow}
             placeholder="0.00"
@@ -1360,6 +1365,7 @@ function TransactionRow({
         <div>
           <FieldLabel field="outflow" />
           <MoneyInput
+            aria-label={t("transactions.columns.outflow")}
             currency={currency}
             value={draft.outflow}
             placeholder="0.00"
@@ -1707,6 +1713,7 @@ function NewTransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="date" />
           <input
+            aria-label={t("transactions.columns.date")}
             type="date"
             value={draft.date}
             onChange={(e) => patch({ date: e.target.value })}
@@ -1717,6 +1724,7 @@ function NewTransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="payee" />
           <input
+            aria-label={t("transactions.columns.payee")}
             type="text"
             value={draft.payeeName}
             list="payee-suggestions"
@@ -1730,6 +1738,7 @@ function NewTransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="category" />
           <CategoryOptions
+            ariaLabel={t("transactions.columns.category")}
             groups={categoryGroups}
             value={draft.categoryId}
             onChange={handleCategoryChange}
@@ -1753,6 +1762,7 @@ function NewTransactionRow({
         <div className="col-span-2 md:col-span-1">
           <FieldLabel field="memo" />
           <input
+            aria-label={t("transactions.columns.memo")}
             type="text"
             value={draft.memo}
             dir="auto"
@@ -1765,6 +1775,7 @@ function NewTransactionRow({
         <div>
           <FieldLabel field="inflow" />
           <MoneyInput
+            aria-label={t("transactions.columns.inflow")}
             currency={currency}
             value={draft.inflow}
             placeholder="0.00"
@@ -1776,6 +1787,7 @@ function NewTransactionRow({
         <div>
           <FieldLabel field="outflow" />
           <MoneyInput
+            aria-label={t("transactions.columns.outflow")}
             currency={currency}
             value={draft.outflow}
             placeholder="0.00"
