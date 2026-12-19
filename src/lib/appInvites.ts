@@ -83,7 +83,10 @@ export async function sendAppInvite({
     return { ok: false, error: { key: "cantInviteYourself" } };
   }
 
-  const existingUser = await prisma.user.findFirst({ where: { email }, select: { id: true } });
+  const existingUser = await prisma.user.findFirst({
+    where: { email, deactivatedAt: null },
+    select: { id: true },
+  });
   if (existingUser) {
     return { ok: false, error: { key: "appInviteAccountExists", values: { email } } };
   }
@@ -135,7 +138,8 @@ export async function sendAppInvite({
  * Cancels an App Invite: stops both the email and the one-time link. A
  * still-unused invite also deletes the unconfirmed Supabase user it made
  * (before the row, as revokeInvite does: if that fails, the row stays and
- * the cancel can be retried). A used one only loses its row; the person
+ * the cancel can be retried), and deactivates its mirrored User row so
+ * the email is free again. A used one only loses its row; the person
  * keeps their account.
  */
 export async function cancelAppInvite(invite: AppInvite): Promise<void> {
@@ -147,6 +151,11 @@ export async function cancelAppInvite(invite: AppInvite): Promise<void> {
     if (invited) {
       const { error } = await createAdminClient().auth.admin.deleteUser(invited.id);
       if (error) throw new Error(`Failed to cancel App Invite: ${error.message}`);
+      // Nothing deletes the mirrored User row with the auth user, and an
+      // active row keeps the email taken: Resend, or a later invite, would
+      // read it as an existing account. Deactivate it, as deleting an
+      // account does (ADR 0005); it never signed in, so it owns nothing.
+      await prisma.user.update({ where: { id: invited.id }, data: { deactivatedAt: new Date() } });
     }
   }
   await prisma.appInvite.delete({ where: { id: invite.id } });
