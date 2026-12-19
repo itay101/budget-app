@@ -188,3 +188,51 @@ export async function markAppInviteUsed(user: Pick<User, "email">, now: Date = n
     data: { usedAt: now },
   });
 }
+
+/** An App Invite not yet used, as the App Admin's Invites page lists it. */
+export type OpenAppInvite = {
+  id: string;
+  email: string;
+  createdAt: Date;
+  expiresAt: Date;
+  state: Exclude<AppInviteState, "used">;
+};
+
+/**
+ * The App Invites still waiting on the person, newest first: pending ones
+ * and ones whose link expired (Resend gives those a new link). A used
+ * invite has done its job, so the page leaves it out.
+ */
+export async function listOpenAppInvites(now: Date = new Date()): Promise<OpenAppInvite[]> {
+  const invites = await prisma.appInvite.findMany({
+    where: { usedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, email: true, createdAt: true, expiresAt: true, usedAt: true },
+  });
+  return invites.map(({ usedAt, ...invite }) => ({
+    ...invite,
+    state: appInviteState({ usedAt, expiresAt: invite.expiresAt }, now) === "pending" ? "pending" : "expired",
+  }));
+}
+
+/** What the welcome page shows for a one-time link (#323). */
+export type WelcomeInvite =
+  | { state: "pending"; email: string; inviterEmail: string }
+  | { state: "used" | "expired" | "missing" };
+
+/**
+ * Reads a one-time link: who it's for and who sent it while it still
+ * works; otherwise only why it doesn't. A cancelled invite has no row, so
+ * it reads as missing, the same as a token that was never issued.
+ */
+export async function welcomeInviteFor(token: string, now: Date = new Date()): Promise<WelcomeInvite> {
+  if (!token) return { state: "missing" };
+  const invite = await prisma.appInvite.findUnique({
+    where: { tokenHash: hashAppInviteToken(token) },
+    include: { inviter: { select: { email: true } } },
+  });
+  if (!invite) return { state: "missing" };
+  const state = appInviteState(invite, now);
+  if (state !== "pending") return { state };
+  return { state, email: invite.email, inviterEmail: invite.inviter.email };
+}
