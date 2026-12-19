@@ -5,15 +5,23 @@ import {
   appInviteState,
   cancelAppInvite,
   hashAppInviteToken,
+  listOpenAppInvites,
   markAppInviteUsed,
   newAppInviteToken,
   sendAppInvite,
+  welcomeInviteFor,
 } from "./appInvites";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
-    user: { findFirst: jest.fn() },
-    appInvite: { findUnique: jest.fn(), create: jest.fn(), delete: jest.fn(), updateMany: jest.fn() },
+    user: { findFirst: jest.fn(), update: jest.fn() },
+    appInvite: {
+      findUnique: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+      delete: jest.fn(),
+      updateMany: jest.fn(),
+    },
   },
 }));
 
@@ -24,6 +32,8 @@ jest.mock("@/lib/supabase/admin", () => ({
 }));
 
 const mockUserFind = jest.mocked(prisma.user.findFirst);
+const mockUserUpdate = jest.mocked(prisma.user.update);
+const mockInviteFindMany = jest.mocked(prisma.appInvite.findMany);
 const mockInviteFind = jest.mocked(prisma.appInvite.findUnique);
 const mockInviteCreate = jest.mocked(prisma.appInvite.create);
 const mockInviteDelete = jest.mocked(prisma.appInvite.delete);
@@ -96,6 +106,14 @@ describe("sendAppInvite", () => {
     expect(inviteUserByEmail).not.toHaveBeenCalled();
   });
 
+  it("looks only at active accounts, so a deactivated one doesn't block an invite", async () => {
+    await sendAppInvite({ email: "taken@example.com", inviter, origin: "https://app.example.com" });
+    expect(mockUserFind).toHaveBeenCalledWith({
+      where: { email: "taken@example.com", deactivatedAt: null },
+      select: { id: true },
+    });
+  });
+
   it("treats Supabase's already-registered answer as an existing account", async () => {
     inviteUserByEmail.mockResolvedValue({ data: { user: null }, error: { code: "email_exists", message: "exists" } });
     const result = await sendAppInvite({ email: "taken@example.com", inviter, origin: "https://app.example.com" });
@@ -139,6 +157,15 @@ describe("cancelAppInvite", () => {
     expect(mockInviteDelete).toHaveBeenCalledWith({ where: { id: "inv-1" } });
   });
 
+  it("deactivates the invited User row, so the email is free for Resend or a new invite", async () => {
+    mockUserFind.mockResolvedValue({ id: "new-auth-id" } as never);
+    await cancelAppInvite({ ...base, usedAt: null });
+    expect(mockUserUpdate).toHaveBeenCalledWith({
+      where: { id: "new-auth-id" },
+      data: { deactivatedAt: expect.any(Date) },
+    });
+  });
+
   it("keeps the row when Supabase refuses, so the cancel can be retried", async () => {
     mockUserFind.mockResolvedValue({ id: "new-auth-id" } as never);
     deleteUser.mockResolvedValue({ error: { message: "nope" } });
@@ -149,7 +176,63 @@ describe("cancelAppInvite", () => {
   it("never deletes the account of someone who already used the invite", async () => {
     await cancelAppInvite({ ...base, usedAt: now });
     expect(deleteUser).not.toHaveBeenCalled();
+    expect(mockUserUpdate).not.toHaveBeenCalled();
     expect(mockInviteDelete).toHaveBeenCalled();
+  });
+});
+
+describe("listOpenAppInvites", () => {
+  it("lists unused invites newest first, marking the expired ones", async () => {
+    mockInviteFindMany.mockResolvedValue([
+      { id: "a", email: "a@example.com", createdAt: now, expiresAt: new Date("2026-12-26T10:00:00Z"), usedAt: null },
+      { id: "b", email: "b@example.com", createdAt: now, expiresAt: new Date("2026-12-18T10:00:00Z"), usedAt: null },
+    ] as never);
+
+    const invites = await listOpenAppInvites(now);
+
+    expect(mockInviteFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { usedAt: null }, orderBy: { createdAt: "desc" } }),
+    );
+    expect(invites.map((invite) => [invite.id, invite.state])).toEqual([
+      ["a", "pending"],
+      ["b", "expired"],
+    ]);
+    expect(invites[0]).not.toHaveProperty("usedAt");
+  });
+});
+
+describe("welcomeInviteFor", () => {
+  const row = {
+    id: "inv-1",
+    email: "new@example.com",
+    tokenHash: hashAppInviteToken("tok"),
+    expiresAt: new Date("2026-12-26T10:00:00Z"),
+    usedAt: null,
+    inviter: { email: "admin@example.com" },
+  };
+
+  it("finds the invite by the token's hash and says who sent it", async () => {
+    mockInviteFind.mockResolvedValue(row as never);
+    expect(await welcomeInviteFor("tok", now)).toEqual({
+      state: "pending",
+      email: "new@example.com",
+      inviterEmail: "admin@example.com",
+    });
+    expect(mockInviteFind).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tokenHash: hashAppInviteToken("tok") } }),
+    );
+  });
+
+  it("says only why a used or expired link doesn't work", async () => {
+    mockInviteFind.mockResolvedValue({ ...row, usedAt: now } as never);
+    expect(await welcomeInviteFor("tok", now)).toEqual({ state: "used" });
+    mockInviteFind.mockResolvedValue(row as never);
+    expect(await welcomeInviteFor("tok", new Date("2026-12-27T00:00:00Z"))).toEqual({ state: "expired" });
+  });
+
+  it("reads a cancelled or unknown token as missing", async () => {
+    expect(await welcomeInviteFor("nope", now)).toEqual({ state: "missing" });
+    expect(await welcomeInviteFor("", now)).toEqual({ state: "missing" });
   });
 });
 
