@@ -5,7 +5,7 @@ import { getCurrentBudget, listBudgets } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { formatMilliunits, getCurrencySymbol } from "@/lib/money";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
-import { createAccount, updateAccount } from "@/app/(app)/accounts/actions";
+import { createAccount, deleteAccount, updateAccount } from "@/app/(app)/accounts/actions";
 import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEntry";
 import {
   createBudget,
@@ -148,6 +148,7 @@ export async function Sidebar() {
                   balance={formatMilliunits(account.balance, budget.currency)}
                   balanceClassName="text-neutral-600"
                   updateAccount={updateAccount}
+                  deleteAccount={deleteAccount}
                 />
               ))}
             </ul>
