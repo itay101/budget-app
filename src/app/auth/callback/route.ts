@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import type { User } from "@prisma/client";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { acceptPendingInvites } from "@/lib/invites";
 import { safeRedirectPath } from "@/lib/safeRedirect";
+import { isAllowedToSignIn } from "@/lib/signInGate";
 import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from "@/lib/locale";
 
 // Always run this on request — it exchanges a one-time code for a
@@ -33,6 +35,44 @@ function withSavedLocale(response: NextResponse, user: User | null): NextRespons
   return response;
 }
 
+/** Whether this sign-in just made the account: its first sign-in ever. */
+function isJustCreated(user: SupabaseUser): boolean {
+  const createdAt = new Date(user.created_at).getTime();
+  const lastSignInAt = user.last_sign_in_at ? new Date(user.last_sign_in_at).getTime() : createdAt;
+  return Math.abs(lastSignInAt - createdAt) < JUST_CREATED_SLACK_MS;
+}
+
+/**
+ * The invite-only gate (ADR 0025): null when this user may enter, else the
+ * redirect back to /sign-in, after signing them out (and deleting the
+ * account when this sign-in just made it).
+ */
+async function refuseUninvited(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  user: SupabaseUser,
+  origin: string,
+): Promise<NextResponse | null> {
+  const email = user.email?.toLowerCase();
+  const [invite, membership] = await Promise.all([
+    email ? prisma.invite.findFirst({ where: { email }, select: { id: true } }) : null,
+    prisma.budgetMembership.findFirst({ where: { userId: user.id }, select: { id: true } }),
+  ]);
+  const allowed = isAllowedToSignIn({
+    invitedAt: user.invited_at,
+    hasPendingInvite: invite !== null,
+    hasMembership: membership !== null,
+  });
+  if (allowed) return null;
+
+  if (isJustCreated(user)) {
+    await createAdminClient().auth.admin.deleteUser(user.id);
+  }
+  await supabase.auth.signOut().catch(() => {});
+  const signInUrl = new URL("/sign-in", origin);
+  signInUrl.searchParams.set("error", "This app is invite-only — ask an existing member to invite you.");
+  return NextResponse.redirect(signInUrl);
+}
+
 /**
  * Where Supabase's magic-link email *and* the "Continue with Google"
  * button (src/app/sign-in/actions.ts's signInWithGoogle) both point.
@@ -47,21 +87,15 @@ function withSavedLocale(response: NextResponse, user: User | null): NextRespons
  * BudgetMembership (see acceptPendingInvites's doc comment for why this
  * lives here rather than in getCurrentUser).
  *
- * Invite-only gate (#86): magic-link sign-in never creates a fresh
- * auth.users row for an uninvited email (ADR 0003 — inviteUserByEmail is
- * the only thing that does, and only an Owner's invite calls it). OAuth
- * doesn't have that property — signInWithOAuth happily creates a
- * brand-new, already-confirmed auth.users row for *any* Google account
- * on its first callback. So: if this code exchange just now created a
- * brand-new account (`created_at` ~= `last_sign_in_at`, i.e. this is
- * that account's very first sign-in ever) and there's no pending Invite
- * for the email, nobody invited this person — undo the account Supabase
- * just created rather than let them in. A previously-invited email
- * signing in via Google for the first time is unaffected: either a
- * pending Invite still exists for it (ordinary invite flow, #73), or the
- * account itself predates this request (bootstrap/an already-consumed
- * invite, matched by email and linked to the same auth.users row rather
- * than creating a new one), so `created_at` won't match `last_sign_in_at`.
+ * Invite-only gate (#86, ADR 0025): Supabase makes an account for any
+ * Google account, and for any email whose sign-in link was asked for
+ * before sendSignInLink stopped that, so the callback decides who may
+ * enter, by isAllowedToSignIn (src/lib/signInGate.ts): invited by
+ * Supabase, a waiting Invite, or an existing collaboration. Anyone else
+ * is signed out and sent back to /sign-in. An account this very sign-in
+ * just made (`created_at` ~= `last_sign_in_at`) is deleted too, so a
+ * stranger's Google sign-in leaves nothing behind; an older account is
+ * never deleted here, only refused.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -72,27 +106,8 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error && data.user) {
-      const email = data.user.email?.toLowerCase();
-      const invite = email
-        ? await prisma.invite.findFirst({ where: { email } })
-        : null;
-      const createdAt = new Date(data.user.created_at).getTime();
-      const lastSignInAt = data.user.last_sign_in_at
-        ? new Date(data.user.last_sign_in_at).getTime()
-        : createdAt;
-      const justCreatedAccount =
-        Math.abs(lastSignInAt - createdAt) < JUST_CREATED_SLACK_MS;
-
-      if (!invite && justCreatedAccount) {
-        await createAdminClient().auth.admin.deleteUser(data.user.id);
-        await supabase.auth.signOut().catch(() => {});
-        const signInUrl = new URL("/sign-in", origin);
-        signInUrl.searchParams.set(
-          "error",
-          "This app is invite-only — ask an existing member to invite you.",
-        );
-        return NextResponse.redirect(signInUrl);
-      }
+      const refused = await refuseUninvited(supabase, data.user, origin);
+      if (refused) return refused;
 
       const user = await prisma.user.findUnique({
         where: { id: data.user.id },

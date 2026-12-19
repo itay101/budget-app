@@ -5,6 +5,18 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import type { InlineActionError } from "@/lib/userErrorInfo";
+import { isUnknownEmailRefusal } from "@/lib/signInGate";
+
+/** Where Supabase sends the browser back to after sign-in: the app's auth
+ * callback, carrying `next` once it's checked to stay on this site. */
+async function callbackUrlFor(next: string): Promise<URL> {
+  const origin = (await headers()).get("origin");
+  const callbackUrl = new URL("/auth/callback", origin ?? undefined);
+  if (next) {
+    callbackUrl.searchParams.set("next", safeRedirectPath(next));
+  }
+  return callbackUrl;
+}
 
 /**
  * Sends a magic-link sign-in email. There's no signup form anywhere in
@@ -13,6 +25,8 @@ import type { InlineActionError } from "@/lib/userErrorInfo";
  * ordinary one; `signInWithOtp` doesn't distinguish the two; Supabase
  * simply emails a link either way. Converting a pending Invite into a
  * BudgetMembership on that first sign-in is #73's job, not this one.
+ * It never makes an account (`shouldCreateUser: false`, ADR 0025): an
+ * email without one gets no link, and the same "check your email" answer.
  */
 export async function sendSignInLink(
   formData: FormData,
@@ -27,20 +41,21 @@ export async function sendSignInLink(
   }
 
   const supabase = await createClient();
-  const origin = (await headers()).get("origin");
-  const callbackUrl = new URL("/auth/callback", origin ?? undefined);
-  if (next) {
-    callbackUrl.searchParams.set("next", safeRedirectPath(next));
-  }
+  const callbackUrl = await callbackUrlFor(next);
 
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
       emailRedirectTo: callbackUrl.toString(),
+      // Invite-only (ADR 0025): never make an account here. Invited
+      // people already have one (auth.admin.inviteUserByEmail made it).
+      shouldCreateUser: false,
     },
   });
 
-  if (error) {
+  // An email with no account gets the same answer as one that has an
+  // account, so the form never tells anyone which emails are registered.
+  if (error && !isUnknownEmailRefusal(error)) {
     return { error: error.message };
   }
 
@@ -68,11 +83,7 @@ export async function signInWithGoogle(
   const next = String(formData.get("next") ?? "");
 
   const supabase = await createClient();
-  const origin = (await headers()).get("origin");
-  const callbackUrl = new URL("/auth/callback", origin ?? undefined);
-  if (next) {
-    callbackUrl.searchParams.set("next", safeRedirectPath(next));
-  }
+  const callbackUrl = await callbackUrlFor(next);
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
