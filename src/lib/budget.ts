@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import type { AutoAssignCategory, AutoAssignHistory } from "@/lib/autoAssign";
 import {
@@ -21,7 +22,7 @@ import { accessibleBudgetWhere } from "@/lib/authorization";
 import { auditedUpdate, diffFields, recordAuditEntry } from "@/lib/audit";
 import { seedCategoryGroups } from "@/lib/defaultCategories";
 import { deleteSummary, type CategoryDeleteInfo } from "@/lib/categoryMerge";
-import { FALLBACK_TEMPLATE_ID, getBudgetTemplate } from "@/lib/budgetTemplates";
+import { getBudgetTemplate } from "@/lib/budgetTemplates";
 import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import { seedSystemCategories } from "@/lib/systemCategories";
@@ -67,6 +68,9 @@ import { UserError } from "@/lib/userError";
  */
 export const CURRENT_BUDGET_COOKIE = "budgetId";
 
+/** Where a User with no accessible Budget is sent to make their first one (#331). */
+export const FIRST_BUDGET_PATH = "/start";
+
 /**
  * The budget every page renders against, scoped to the signed-in user
  * (owner or collaborator — see src/lib/authorization.ts). Tries, in order:
@@ -75,9 +79,10 @@ export const CURRENT_BUDGET_COOKIE = "budgetId";
  * 2. the user's default Budget (`User.defaultBudgetId`, #189), which is
  *    what someone lands on after signing out or on a new device,
  * 3. their oldest accessible budget,
- * 4. a new USD one, owned by them and seeded with the default
- *    categories, if they can't access any budget yet (a brand-new user's
- *    very first visit), so the app still works.
+ * 4. none: a User with no accessible Budget (brand new, or one who left
+ *    or lost every Budget they had) is sent to /start, which asks their
+ *    language and currency and makes their first Budget (#331,
+ *    src/lib/firstBudget.ts). Nothing is made silently any more.
  *
  * Steps 1 and 2 only count while that budget is still accessible and not
  * deleted. Otherwise they fall through silently. A lost default is left
@@ -102,28 +107,7 @@ export async function getCurrentBudget() {
   });
   if (first) return first;
 
-  try {
-    return await prisma.$transaction((tx) =>
-      createBudgetFromTemplate(tx, {
-        name: "My Budget",
-        currency: "USD",
-        ownerId: user.id,
-        templateId: FALLBACK_TEMPLATE_ID,
-      }),
-    );
-  } catch (err) {
-    // The layout and the page both resolve the current budget, so a new
-    // user's first visit can race two creates; the loser hits the
-    // (ownerId, currency) unique constraint and uses the winner's budget.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      const created = await prisma.budget.findFirst({
-        where: { deleted: false, ...where },
-        orderBy: { createdAt: "asc" },
-      });
-      if (created) return created;
-    }
-    throw err;
-  }
+  redirect(FIRST_BUDGET_PATH);
 }
 
 /**
@@ -132,7 +116,7 @@ export async function getCurrentBudget() {
  * chosen BudgetTemplate's category groups (#212), all on the
  * caller's `tx` so they commit or roll back together. Every path that
  * opens a new budget goes through here: createBudget and
- * getCurrentBudget's first-visit fallback. Category names are seeded
+ * createFirstBudget (src/lib/firstBudget.ts). Category names are seeded
  * in `locale` (#199), English unless given. Throws on an unknown
  * `templateId` before writing anything.
  */

@@ -1117,5 +1117,12 @@
     "disconnect": "Disconnect",
     "disconnectConfirm": "Disconnect {name}",
     "cancel": "Cancel"
+  },
+  "start": {
+    "title": "Let’s set up your budget",
+    "intro": "Pick your language and currency. We’ll make a budget with a few simple categories to start from.",
+    "currency": "Currency",
+    "changeLater": "You can rename the categories and change these later.",
+    "submit": "Create my budget"
   }
 }
