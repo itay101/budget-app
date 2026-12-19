@@ -881,7 +881,7 @@ function ReadyToAssignTrigger({
         <span className="block text-h1 font-bold leading-tight tabular-nums sm:text-display">
           <Amount milliunits={total} currency={currency} />
         </span>
-        <span className="block text-small opacity-80">{t(`states.${state}.hint`)}</span>
+        <span className="block text-small">{t(`states.${state}.hint`)}</span>
       </span>
       <span className="hidden shrink-0 items-center gap-1 rounded-full bg-neutral-0/70 px-3 py-1.5 text-body font-medium sm:flex">
         {t("openDetails")}
