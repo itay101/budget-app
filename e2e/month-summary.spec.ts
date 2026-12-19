@@ -97,6 +97,7 @@ test.describe("Month summary", () => {
   ] as const) {
     test(`adds up and matches the budget page's Underfunded in ${when}`, async ({ page }) => {
       const { section } = await openSummary(page, offset);
+      await section.locator("summary").click();
 
       const carriedOver = await lineCents(section, "Carried Over");
       const assigned = await lineCents(section, "Assigned");
