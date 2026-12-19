@@ -63,10 +63,15 @@ function BreakdownLine({
 }) {
   // A negative left-over is already "minus" money: show it as − |x|.
   const shownSign = amount < 0 ? (sign === "+" ? "−" : "+") : sign;
+  // A line with nothing on it fades, so the lines that moved stand out.
+  const zero = amount === 0;
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className="text-body text-neutral-600">{label}</dt>
-      <dd dir="ltr" className="whitespace-nowrap text-body tabular-nums text-neutral-800">
+      <dt className={`text-body ${zero ? "text-neutral-400" : "text-neutral-600"}`}>{label}</dt>
+      <dd
+        dir="ltr"
+        className={`whitespace-nowrap text-body tabular-nums ${zero ? "text-neutral-400" : "text-neutral-800"}`}
+      >
         {shownSign}
         <Amount milliunits={Math.abs(amount)} currency={currency} />
       </dd>
@@ -202,8 +207,10 @@ export function ReadyToAssignPill({
   );
 }
 
-/** Drawer shell: figure, Breakdown, Month summary, optional Next-Month
- * Warning, Assign money. */
+/** Drawer shell, actions first (Mint redesign, #292): figure, optional
+ * Next-Month Warning, Assign money, Auto-Assign, then the Breakdown and
+ * Month summary, which fold away (open in the desktop panel, folded in the
+ * phone sheet). */
 function ReadyToAssignDrawer({
   closeRef,
   onClose,
@@ -251,21 +258,6 @@ function ReadyToAssignDrawer({
       >
         <DrawerHeader monthName={monthName} closeRef={closeRef} onClose={onClose} />
         <StateCard state={breakdown.state} style={style} total={breakdown.total} currency={currency} />
-        <BreakdownList
-          breakdown={breakdown}
-          style={style}
-          currency={currency}
-          monthName={monthName}
-          previousMonthName={previousMonthName}
-          isPast={isPast}
-        />
-
-        <MonthSummarySection
-          summary={summary}
-          currency={currency}
-          month={month}
-          setExpectedIncome={setExpectedIncome}
-        />
 
         {warning && (
           <NextMonthWarningCallout
@@ -279,6 +271,15 @@ function ReadyToAssignDrawer({
           />
         )}
 
+        <AssignMoneyForm
+          total={breakdown.total}
+          currency={currency}
+          month={month}
+          groups={categoryOptions}
+          transferAvailable={transferAvailable}
+          onDone={onClose}
+        />
+
         {autoAssign && (
           <div className="mt-300">
             <AutoAssignMenu
@@ -288,22 +289,36 @@ function ReadyToAssignDrawer({
               currency={currency}
               autoAssign={autoAssign.run}
               onDone={onAutoAssignDone}
+              compact
             />
           </div>
         )}
 
-        <AssignMoneyForm
-          total={breakdown.total}
-          currency={currency}
-          month={month}
-          groups={categoryOptions}
-          transferAvailable={transferAvailable}
-          onDone={onClose}
-        />
+        <div className="mt-300 border-t border-neutral-200">
+          <BreakdownList
+            breakdown={breakdown}
+            style={style}
+            currency={currency}
+            monthName={monthName}
+            previousMonthName={previousMonthName}
+            isPast={isPast}
+          />
+          <MonthSummarySection
+            summary={summary}
+            currency={currency}
+            month={month}
+            setExpectedIncome={setExpectedIncome}
+          />
+        </div>
       </div>
     </div>
   );
 }
+
+/** The summary row of the drawer's folding sections (Breakdown, Month
+ * summary). */
+const FOLD_SUMMARY =
+  "flex cursor-pointer list-none items-center justify-between rounded-sm text-small font-medium uppercase tracking-wide text-neutral-600 [&::-webkit-details-marker]:hidden";
 
 /** The drawer's desktop layout starts at Tailwind's `md`. */
 const DESKTOP_QUERY = "(min-width: 768px)";
@@ -369,9 +384,9 @@ function MonthSummarySection({
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
       aria-label={t("title")}
-      className="mt-300"
+      className="border-t border-neutral-200 py-200"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between text-small font-medium uppercase tracking-wide text-neutral-600 [&::-webkit-details-marker]:hidden">
+      <summary className={FOLD_SUMMARY}>
         {t("title")}
         <Icon name={open ? "expand_less" : "expand_more"} />
       </summary>
@@ -598,7 +613,7 @@ function AssignMoneyForm({
             required
             value={amountInput}
             onChange={(e) => setAmountInput(e.target.value)}
-            className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+            className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
           />
         </div>
         <div>
@@ -611,7 +626,7 @@ function AssignMoneyForm({
             required
             value={category.id}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+            className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
           >
             <AvailableOptions groups={groups} currency={currency} />
           </select>
@@ -647,7 +662,7 @@ function AssignPreview({
   const readyClass = overAssigned ? "font-semibold text-target-overspent-fg" : "text-neutral-800";
   return (
     <>
-      <div aria-label={t("afterAssigning")} className="rounded-sm bg-neutral-100 px-2 py-1 text-small">
+      <div aria-label={t("afterAssigning")} className="rounded-lg bg-neutral-100 px-3 py-2 text-small">
         <p className="flex justify-between gap-2">
           <span className="text-neutral-600">{t("readyAfter")}</span>
           <span className={`tabular-nums ${readyClass}`}>
@@ -684,7 +699,7 @@ function AssignButton({ pending, disabled, label }: { pending: boolean; disabled
       <button
         type="submit"
         disabled={pending || disabled}
-        className="rounded-sm bg-brand-700 px-3 py-1 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
+        className="rounded-lg bg-brand-700 px-4 py-2 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
       >
         {label}
       </button>
@@ -774,13 +789,22 @@ function BreakdownList({
   previousMonthName: string;
   isPast: boolean;
 }) {
+  const [open, setOpen] = useState(startsExpanded);
   const t = useTranslations("budget.readyToAssign");
   return (
-    <>
-      <h3 className="mb-1 mt-300 text-small font-medium uppercase tracking-wide text-neutral-600">
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} aria-label={t("breakdown")} className="py-200">
+      <summary className={FOLD_SUMMARY}>
         {t("breakdown")}
-      </h3>
-      <dl>
+        <span className="flex items-center gap-1 normal-case tracking-normal">
+          {!open && (
+            <span dir="ltr" className="tabular-nums text-neutral-800">
+              =<Amount milliunits={breakdown.total} currency={currency} />
+            </span>
+          )}
+          <Icon name={open ? "expand_less" : "expand_more"} />
+        </span>
+      </summary>
+      <dl className="mt-1">
         <BreakdownLine
           label={t("leftOver", { month: previousMonthName })}
           sign="+"
@@ -823,7 +847,7 @@ function BreakdownList({
           </dd>
         </div>
       </dl>
-    </>
+    </details>
   );
 }
 
