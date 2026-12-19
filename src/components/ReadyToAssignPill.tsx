@@ -9,6 +9,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
 import { AutoAssignMenu, AutoAssignToasts, type AutoAssignDone } from "@/components/AutoAssignMenu";
 import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
+import { DrawerFold } from "@/components/DrawerFold";
 import { activityTransactionsHref } from "@/components/ActivityLink";
 import { useAutoAssign } from "@/components/ReadyToAssignContext";
 import { formatMilliunits, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
@@ -209,8 +210,8 @@ export function ReadyToAssignPill({
 
 /** Drawer shell, actions first (Mint redesign, #292): figure, optional
  * Next-Month Warning, Assign money, Auto-Assign, then the Breakdown and
- * Month summary, which fold away (open in the desktop panel, folded in the
- * phone sheet). */
+ * Month summary. Every section folds; the two actions start open and the
+ * two explaining sections start folded, so the drawer stays short. */
 function ReadyToAssignDrawer({
   closeRef,
   onClose,
@@ -315,22 +316,6 @@ function ReadyToAssignDrawer({
   );
 }
 
-/** The summary row of the drawer's folding sections (Breakdown, Month
- * summary). */
-const FOLD_SUMMARY =
-  "flex cursor-pointer list-none items-center justify-between rounded-sm text-small font-medium uppercase tracking-wide text-neutral-600 [&::-webkit-details-marker]:hidden";
-
-/** The drawer's desktop layout starts at Tailwind's `md`. */
-const DESKTOP_QUERY = "(min-width: 768px)";
-
-/** Expanded in the desktop panel, collapsed in the phone bottom sheet
- * (#227). The drawer only renders on the client, after a click. */
-function startsExpanded(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia(DESKTOP_QUERY).matches
-    : true;
-}
-
 /** One Month summary line. A table row, not a <dl> entry: the drawer's
  * only description list is the Breakdown. */
 function SummaryLine({
@@ -377,19 +362,9 @@ function MonthSummarySection({
   month: string;
   setExpectedIncome: (formData: FormData) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(startsExpanded);
   const t = useTranslations("budget.monthSummary");
   return (
-    <details
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      aria-label={t("title")}
-      className="border-t border-neutral-200 py-200"
-    >
-      <summary className={FOLD_SUMMARY}>
-        {t("title")}
-        <Icon name={open ? "expand_less" : "expand_more"} />
-      </summary>
+    <DrawerFold title={t("title")} startsOpen={false} className="border-t border-neutral-200 py-200">
       <table className="mt-1 w-full">
         <tbody>
           <SummaryLine label={t("carriedOver")} amount={summary.carriedOver} currency={currency} />
@@ -429,7 +404,7 @@ function MonthSummarySection({
         month={month}
         setExpectedIncome={setExpectedIncome}
       />
-    </details>
+    </DrawerFold>
   );
 }
 
@@ -594,53 +569,52 @@ function AssignMoneyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-300 space-y-2" aria-label={t("title")}>
-      <h3 className="text-small font-medium uppercase tracking-wide text-neutral-600">
-        {t("title")}
-      </h3>
-      <input type="hidden" name="fromCategoryId" value={READY_TO_ASSIGN} />
-      <input type="hidden" name="month" value={month} />
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="block text-small text-neutral-600" htmlFor="assign-amount">
-            {t("amount")}
-          </label>
-          <MoneyInput
-            id="assign-amount"
-            name="amount"
-            currency={currency}
-            min="0.01"
-            required
-            value={amountInput}
-            onChange={(e) => setAmountInput(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-          />
+    <DrawerFold title={t("title")} startsOpen className="mt-300">
+      <form onSubmit={handleSubmit} className="mt-2 space-y-2" aria-label={t("title")}>
+        <input type="hidden" name="fromCategoryId" value={READY_TO_ASSIGN} />
+        <input type="hidden" name="month" value={month} />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-small text-neutral-600" htmlFor="assign-amount">
+              {t("amount")}
+            </label>
+            <MoneyInput
+              id="assign-amount"
+              name="amount"
+              currency={currency}
+              min="0.01"
+              required
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+            />
+          </div>
+          <div>
+            <label className="block text-small text-neutral-600" htmlFor="assign-to">
+              {t("to")}
+            </label>
+            <select
+              id="assign-to"
+              name="toCategoryId"
+              required
+              value={category.id}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
+            >
+              <AvailableOptions groups={groups} currency={currency} />
+            </select>
+          </div>
         </div>
-        <div>
-          <label className="block text-small text-neutral-600" htmlFor="assign-to">
-            {t("to")}
-          </label>
-          <select
-            id="assign-to"
-            name="toCategoryId"
-            required
-            value={category.id}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-200 bg-neutral-0 px-3 py-2 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-          >
-            <AvailableOptions groups={groups} currency={currency} />
-          </select>
-        </div>
-      </div>
 
-      <AssignPreview
-        readyAfter={readyAfter}
-        categoryName={category.name}
-        categoryAfter={category.available + amount}
-        currency={currency}
-      />
-      <AssignButton pending={pending} disabled={amount <= 0} label={pending ? t("assigning") : t("assign")} />
-    </form>
+        <AssignPreview
+          readyAfter={readyAfter}
+          categoryName={category.name}
+          categoryAfter={category.available + amount}
+          currency={currency}
+        />
+        <AssignButton pending={pending} disabled={amount <= 0} label={pending ? t("assigning") : t("assign")} />
+      </form>
+    </DrawerFold>
   );
 }
 
@@ -789,21 +763,18 @@ function BreakdownList({
   previousMonthName: string;
   isPast: boolean;
 }) {
-  const [open, setOpen] = useState(startsExpanded);
   const t = useTranslations("budget.readyToAssign");
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} aria-label={t("breakdown")} className="py-200">
-      <summary className={FOLD_SUMMARY}>
-        {t("breakdown")}
-        <span className="flex items-center gap-1 normal-case tracking-normal">
-          {!open && (
-            <span dir="ltr" className="tabular-nums text-neutral-800">
-              =<Amount milliunits={breakdown.total} currency={currency} />
-            </span>
-          )}
-          <Icon name={open ? "expand_less" : "expand_more"} />
+    <DrawerFold
+      title={t("breakdown")}
+      startsOpen={false}
+      className="py-200"
+      aside={
+        <span dir="ltr" className="tabular-nums text-neutral-800">
+          =<Amount milliunits={breakdown.total} currency={currency} />
         </span>
-      </summary>
+      }
+    >
       <dl className="mt-1">
         <BreakdownLine
           label={t("leftOver", { month: previousMonthName })}
@@ -847,7 +818,7 @@ function BreakdownList({
           </dd>
         </div>
       </dl>
-    </details>
+    </DrawerFold>
   );
 }
 

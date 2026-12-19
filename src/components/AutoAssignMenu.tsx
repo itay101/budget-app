@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Toast } from "@/components/Toast";
+import { DrawerFold } from "@/components/DrawerFold";
 import type { AutoAssignAction } from "@/components/ReadyToAssignContext";
 import { formatMilliunits } from "@/lib/money";
 import {
@@ -207,36 +208,37 @@ function AutoAssignChips({
   const unavailable = options.filter((o) => o.reason !== null).length;
   const shown = showAll ? options : options.filter((o) => o.reason === null);
   return (
-    <section aria-label={t("title")} className="space-y-2">
-      <h3 className="text-small font-medium uppercase tracking-wide text-neutral-600">{t("title")}</h3>
-      {shown.length === 0 && <p className="text-small text-neutral-600">{t("noneAvailable")}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {shown.map(({ option, total, reason }) => (
-          <button
-            key={option}
-            type="button"
-            disabled={reason !== null}
-            title={reason ?? undefined}
-            onClick={() => onPick(option)}
-            className="inline-flex items-baseline gap-1.5 rounded-full border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-small text-neutral-800 hover:border-brand-700 hover:bg-neutral-50 disabled:cursor-default disabled:border-neutral-100 disabled:text-neutral-400 disabled:hover:bg-neutral-0"
-          >
-            <span>{t(`options.${option}`)}</span>
-            <span className={`tabular-nums ${reason === null ? "font-medium text-brand-700" : ""}`}>
-              {reason === null && <Amount milliunits={total} currency={currency} />}
-            </span>
-          </button>
-        ))}
-        {unavailable > 0 && (
-          <button
-            type="button"
-            aria-expanded={showAll}
-            onClick={() => setShowAll((v) => !v)}
-            className="rounded-full px-2 py-1.5 text-small font-medium text-brand-700 hover:bg-neutral-100"
-          >
-            {showAll ? t("fewerOptions") : t("moreOptions", { count: unavailable })}
-          </button>
-        )}
-      </div>
+    <section aria-label={t("title")}>
+      <DrawerFold title={t("title")} startsOpen>
+        {shown.length === 0 && <p className="mt-2 text-small text-neutral-600">{t("noneAvailable")}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {shown.map(({ option, total, reason }) => (
+            <button
+              key={option}
+              type="button"
+              disabled={reason !== null}
+              title={reason ?? undefined}
+              onClick={() => onPick(option)}
+              className="inline-flex items-baseline gap-1.5 rounded-full border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-small text-neutral-800 hover:border-brand-700 hover:bg-neutral-50 disabled:cursor-default disabled:border-neutral-100 disabled:text-neutral-400 disabled:hover:bg-neutral-0"
+            >
+              <span>{t(`options.${option}`)}</span>
+              <span className={`tabular-nums ${reason === null ? "font-medium text-brand-700" : ""}`}>
+                {reason === null && <Amount milliunits={total} currency={currency} />}
+              </span>
+            </button>
+          ))}
+          {unavailable > 0 && (
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              className="rounded-full px-2 py-1.5 text-small font-medium text-brand-700 hover:bg-neutral-100"
+            >
+              {showAll ? t("fewerOptions") : t("moreOptions", { count: unavailable })}
+            </button>
+          )}
+        </div>
+      </DrawerFold>
     </section>
   );
 }
