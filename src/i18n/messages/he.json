@@ -820,6 +820,8 @@
     "scheduleTooFarAhead": "עסקה מתוזמנת יכולה להתחיל לכל היותר בעוד {years} שנים",
     "emailRequired": "צריך להזין כתובת מייל",
     "cantInviteYourself": "אי אפשר להזמין את עצמך.",
+    "appInviteAccountExists": "ל-{email} כבר יש חשבון. אפשר לפתוח תקציב משלהם מתפריט התקציבים.",
+    "appInvitePending": "ל-{email} כבר יש הזמנה לאפליקציה שממתינה. אפשר לבטל אותה או לשלוח שוב.",
     "alreadyCollaborator": "{email} כבר שותף בתקציב הזה.",
     "invitePending": "ל־{email} כבר יש הזמנה ממתינה. אפשר לבטל אותה או לשלוח אותה שוב.",
     "invitePendingForBudget": "ל־{email} כבר יש הזמנה ממתינה לתקציב הזה.",
