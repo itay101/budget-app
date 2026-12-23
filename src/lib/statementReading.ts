@@ -1,5 +1,6 @@
 import { guessColumn, HEADER_HINTS, type DateOrder } from "./importParsing";
 import { buildImportPreview, type ColumnMapping } from "./importPreview";
+import { numberToMilliunits } from "./money";
 import { isAccountNameTaken, suggestedCardName, type FoundCard, type StatementRow } from "./statementCards";
 
 /**
@@ -39,7 +40,9 @@ export function readStatementRows(table: string[][], settings: ReadingSettings):
     flipSign: false,
   })
     .filter((r) => !r.error)
-    .map((r) => ({ date: r.date, payeeName: r.payeeName, memo: r.memo, amount: r.amount }));
+    // The preview's amounts are in currency units (File Import converts on
+    // the server); the Statement Tool works in milliunits like the rest.
+    .map((r) => ({ date: r.date, payeeName: r.payeeName, memo: r.memo, amount: numberToMilliunits(r.amount) }));
 }
 
 /** The first and last dates the rows cover (yyyy-mm-dd), or null with no rows. */
