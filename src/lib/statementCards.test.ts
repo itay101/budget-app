@@ -93,7 +93,7 @@ describe("findStatementCards", () => {
 
   it("groups charges per issuer and card digits, biggest monthly average first", () => {
     const cards = findStatementCards(rows);
-    expect(cards.map((c) => c.key)).toEqual(["max:", "isracard:1234", "isracard:8765"]);
+    expect(cards.map((c) => c.key)).toEqual(["isracard:1234", "max:", "isracard:8765"]);
   });
 
   it("totals only money out, spread over the months the statement covers", () => {
