@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
@@ -633,6 +634,17 @@ export function BudgetSwitcherList({
                 </ul>
               </div>
             )}
+
+            {/* The statement tool (#342) works on the current budget. */}
+            <div className="mt-2 border-t border-neutral-200 pt-2">
+              <Link
+                href="/statements"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10"
+              >
+                <Icon name="receipt_long" /> {t("budgetSwitcher.suggestFromStatements")}
+              </Link>
+            </div>
           </div>,
           document.body,
         )}

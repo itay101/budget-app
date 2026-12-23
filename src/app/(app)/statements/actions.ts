@@ -1,0 +1,71 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireBudgetAccess } from "@/lib/authorization";
+import { parseDetectionSample, type RawColumnDetection } from "@/lib/importColumnDetection";
+import { callColumnDetection } from "@/lib/importColumnDetectionCall";
+import { parseCardsToOpen, splitNewCards } from "@/lib/statementCards";
+import { UserError } from "@/lib/userError";
+import { createAccountRecord } from "../accounts/createAccountRecord";
+
+/**
+ * The statement tool's column detection (#342): the same masked sample and
+ * AI call as File Import (docs/adr/0014), checked against the Budget the
+ * tool is open on instead of an account. Resolves null when detection is
+ * off or fails, and the tool falls back to the header heuristics.
+ */
+export async function detectStatementColumns(input: {
+  budgetId: string;
+  sample: string[][];
+}): Promise<RawColumnDetection | null> {
+  const sample = parseDetectionSample(input.sample, process.env);
+  if (!sample) return null;
+  await requireBudgetAccess(String(input.budgetId));
+  return callColumnDetection(sample);
+}
+
+/**
+ * Opens the cards the user confirmed on the statement tool's cards step
+ * (#342, plan #336) as Credit Card accounts, each with the amount owed
+ * today as its Starting Balance (parseCardsToOpen). Add only: a card whose
+ * name the Budget already has is skipped, never merged or replaced. All or
+ * nothing, in one transaction.
+ */
+export async function openStatementCards(
+  formData: FormData,
+): Promise<{ opened: { id: string; name: string }[]; skipped: string[] }> {
+  const { user, budget } = await requireBudgetAccess(String(formData.get("budgetId") ?? ""));
+  const cards = parseCardsToOpen(String(formData.get("cards") ?? ""));
+  if (!cards) throw new UserError("statementCardsInvalid");
+
+  const existing = await prisma.account.findMany({
+    where: { budgetId: budget.id },
+    select: { name: true },
+  });
+  const { toOpen, skipped } = splitNewCards(
+    cards,
+    existing.map((a) => a.name),
+  );
+
+  const opened = await prisma.$transaction(async (tx) => {
+    const ids: { id: string; name: string }[] = [];
+    for (const card of toOpen) {
+      const id = await createAccountRecord(tx, {
+        budgetId: budget.id,
+        actorId: user.id,
+        name: card.name,
+        type: "CREDIT_CARD",
+        balance: card.balance,
+      });
+      ids.push({ id, name: card.name });
+    }
+    return ids;
+  });
+
+  revalidatePath("/accounts/all");
+  revalidatePath("/accounts");
+  revalidatePath("/budget");
+  revalidatePath("/statements");
+  return { opened, skipped };
+}
