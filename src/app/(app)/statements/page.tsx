@@ -1,0 +1,40 @@
+import { getLocale, getTranslations } from "next-intl/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentBudget } from "@/lib/budget";
+import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
+import { StatementTool } from "@/components/statements/StatementTool";
+import { detectStatementColumns, openStatementCards } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Suggest from statements (#342, plan #336): reads 6 months of a bank
+ * account's statement in the browser, finds the credit cards it paid and
+ * offers to open them. Reached from the sidebar's budget menu. Analysis
+ * only: the file is never saved, and no transaction is written.
+ */
+export default async function StatementsPage() {
+  const [budget, t, locale] = await Promise.all([getCurrentBudget(), getTranslations(), getLocale()]);
+  const accounts = await prisma.account.findMany({
+    where: { budgetId: budget.id },
+    select: { name: true },
+  });
+
+  return (
+    <div className="space-y-300">
+      <div>
+        <h1 className="text-h2 text-neutral-800 sm:text-h1">{t("statements.title")}</h1>
+        <p className="text-body text-neutral-600">{t("statements.subtitle")}</p>
+      </div>
+      <StatementTool
+        budgetId={budget.id}
+        currency={budget.currency}
+        locale={locale}
+        accountNames={accounts.map((a) => a.name)}
+        columnDetection={isColumnDetectionEnabled(process.env)}
+        detectStatementColumns={detectStatementColumns}
+        openStatementCards={openStatementCards}
+      />
+    </div>
+  );
+}

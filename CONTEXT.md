@@ -117,6 +117,16 @@ and becomes Cleared, instead of adding a copy. **Unmatch** splits it back
 into two transactions. Introduced in #272. Rules: [ADR 0019](docs/adr/0019-imported-transactions-match-existing-rows-and-wait-unapproved.md).
 _Avoid_: Duplicate (an exact re-import that's skipped, not a match).
 
+**Statement Tool**:
+A guided flow, Suggest from statements in the budget menu, that reads the
+last 6 months of a bank account's statement in the browser and suggests what
+to add to the Budget: first the credit cards the account paid (**Found
+Card**s, each confirmed by the user before it is opened as a Credit Card
+account). It reads the statement only: no transaction is written and the
+file isn't kept. Introduced in #342, planned in #336. Rules:
+[ADR 0028](docs/adr/0028-the-statement-tool-reads-statements-in-the-browser-and-keeps-nothing.md).
+_Avoid_: File Import (which writes the rows into an account), statement import
+
 **Unapproved**:
 An imported transaction, matched or new, that the user hasn't reviewed yet.
 The register marks it until it's approved. It counts in balances, Available

@@ -12,6 +12,7 @@ import {
   maskCell,
   normalizeDetection,
   parseDetectionRequest,
+  parseDetectionSample,
   type ColumnDetection,
 } from "./importColumnDetection";
 
@@ -144,6 +145,17 @@ describe("parseDetectionRequest", () => {
     expect(parseDetectionRequest({ accountId: "a1", sample: tooMany }, env)).toBeNull();
     const tooLong = [["a"], ["x".repeat(MAX_SAMPLE_CELL_LENGTH + 1)]];
     expect(parseDetectionRequest({ accountId: "a1", sample: tooLong }, env)).toBeNull();
+  });
+});
+
+describe("parseDetectionSample", () => {
+  const sample = buildDetectionSample(table);
+  const env = { AI_GATEWAY_API_KEY: "key" };
+
+  it("checks the sample alone, for callers that check access another way (#342)", () => {
+    expect(parseDetectionSample(sample, env)).toEqual(sample);
+    expect(parseDetectionSample(sample, {})).toBeNull();
+    expect(parseDetectionSample([["a"]], env)).toBeNull();
   });
 });
 

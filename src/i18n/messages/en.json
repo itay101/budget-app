@@ -534,7 +534,8 @@
     "collaboratorCount": "{count, plural, one {# collaborator} other {# collaborators}}",
     "pendingCount": "{count} pending",
     "manageCollaborators": "Manage collaborators",
-    "leave": "Leave"
+    "leave": "Leave",
+    "suggestFromStatements": "Suggest from statements"
   },
   "collaborators": {
     "pending": "pending",
@@ -848,7 +849,8 @@
     "renameRuleNotFound": "That rename rule no longer exists",
     "renameRuleTextRequired": "Enter the text the imported payee name should match",
     "renameRuleTextTooLong": "A rule's text can be at most {max} characters",
-    "renameRuleDuplicate": "{payee} already has a rule like this one"
+    "renameRuleDuplicate": "{payee} already has a rule like this one",
+    "statementCardsInvalid": "Check the card names and amounts and try again"
   },
   "reflect": {
     "tabs": {
@@ -1130,5 +1132,53 @@
     "currency": "Currency",
     "changeLater": "You can rename the categories and change these later.",
     "submit": "Create my budget"
+  },
+  "statements": {
+    "title": "Suggest from statements",
+    "subtitle": "Upload your bank account's statement. The app finds the credit cards it paid and offers to open them.",
+    "stepsLabel": "Steps",
+    "steps": {
+      "upload": "Bank statement",
+      "cards": "Cards",
+      "done": "Done"
+    },
+    "upload": {
+      "intro": "Choose a CSV or Excel file of your bank account's last {months} months.",
+      "privacy": "The file is read here in your browser to find your cards, and it isn't saved.",
+      "fileLabel": "Bank statement file",
+      "unreadable": "That file couldn't be read. Try a CSV or .xlsx export from your bank."
+    },
+    "detecting": "Reading the columns of {name}…",
+    "detectingMasked": "Only a masked sample of the first rows is sent to find the columns: every number and letter in it is hidden.",
+    "skipDetection": "Choose the columns myself",
+    "mapping": {
+      "intro": "Match {name}'s columns. Only Date and an amount are required.",
+      "detectionFailed": "The columns couldn't be detected automatically, so choose them below.",
+      "noRows": "No row could be read with these columns. Check the header row, Date and amount.",
+      "continue": "Find my cards"
+    },
+    "chooseAnother": "Choose another file",
+    "cards": {
+      "read": "Read {rows} transactions from {from} to {to}.",
+      "fewMonths": "{months, plural, one {That's # month} other {That's # months}}; {asked} give better suggestions.",
+      "intro": "These cards were paid from this account. Tick the ones to open and enter what each owes today.",
+      "noneFound": "No card payments were found in this statement. You can still add a card yourself.",
+      "include": "Open {name}",
+      "newCard": "new card",
+      "name": "Card name",
+      "namePlaceholder": "Card name",
+      "seen": "{charges, plural, one {# charge} other {# charges}}, about {average} a month",
+      "alreadyOpen": "Already open in this budget.",
+      "owed": "Owed today",
+      "owedHelp": "Owed today is the card's current balance from its app or website, including charges not billed yet.",
+      "add": "Add a card",
+      "open": "{count, plural, =0 {Open cards} one {Open # card} other {Open # cards}}"
+    },
+    "done": {
+      "opened": "{count, plural, =0 {No cards were opened.} one {# card is open.} other {# cards are open.}}",
+      "skipped": "Skipped because an account of that name already exists: {names}",
+      "next": "Each card has its own payment category on the budget page.",
+      "toBudget": "Go to the budget"
+    }
   }
 }

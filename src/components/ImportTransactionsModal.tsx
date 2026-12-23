@@ -12,9 +12,11 @@ import {
 } from "@/lib/importParsing";
 import {
   buildImportPreview,
+  isMappingComplete,
   type ColumnMapping,
   type PreviewRow,
 } from "@/lib/importPreview";
+import { ImportColumnSelect } from "@/components/ImportColumnSelect";
 import { formatMilliunits, numberToMilliunits } from "@/lib/money";
 import { Icon } from "@/components/Icon";
 import { ImportFileError, useImportFileError } from "@/components/ImportFailureReport";
@@ -46,9 +48,6 @@ type Mapping = ColumnMapping;
 // The date format choices, in button order (fileImport.mapping.dateOrders).
 const DATE_ORDER_CHOICES = ["auto", "DMY", "MDY"] as const;
 
-// <select> sentinel for "no column chosen" - "" is already the header-index
-// string for column 0, so it can't double as "none".
-const NONE = "__none__";
 
 // The server action gives up after DETECTION_TIMEOUT_MS; this covers the
 // round trip on top of that, so a stuck request can't hold the modal.
@@ -398,11 +397,7 @@ export function ImportTransactionsModal({
   const duplicateCount = rows.filter((r) => r.duplicate).length;
   const includedCount = rows.filter((r) => r.included && !r.error).length;
 
-  const mappingValid =
-    mapping.date !== null &&
-    (mapping.amountMode === "single"
-      ? mapping.amount !== null
-      : mapping.inflow !== null || mapping.outflow !== null);
+  const mappingValid = isMappingComplete(mapping);
 
   function columnSelect(
     label: string,
@@ -411,26 +406,13 @@ export function ImportTransactionsModal({
     required = false,
   ) {
     return (
-      <label className="block">
-        <span className="mb-1 block text-small font-medium text-neutral-700">
-          {label}
-          {required && <span className="text-danger"> *</span>}
-        </span>
-        <select
-          value={value === null ? NONE : String(value)}
-          onChange={(e) =>
-            onChange(e.target.value === NONE ? null : Number(e.target.value))
-          }
-          className="w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
-        >
-          <option value={NONE}>{required ? t("mapping.chooseColumn") : t("mapping.none")}</option>
-          {headers.map((h, i) => (
-            <option key={i} value={i}>
-              {h || t("mapping.column", { number: i + 1 })}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ImportColumnSelect
+        label={label}
+        headers={headers}
+        value={value}
+        onChange={onChange}
+        required={required}
+      />
     );
   }
 
