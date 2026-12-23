@@ -25,6 +25,17 @@ export type ColumnMapping = {
   outflow: number | null;
 };
 
+/**
+ * Whether a mapping can read rows: a Date column and, for the amount mode,
+ * the Amount column or at least one of Inflow and Outflow.
+ */
+export function isMappingComplete(mapping: ColumnMapping): boolean {
+  if (mapping.date === null) return false;
+  return mapping.amountMode === "single"
+    ? mapping.amount !== null
+    : mapping.inflow !== null || mapping.outflow !== null;
+}
+
 /** Why a row can't be imported, as a key of fileImport.preview.rowErrors (#199). */
 export type ImportRowError = "date" | "amount";
 
