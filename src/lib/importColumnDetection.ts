@@ -109,9 +109,22 @@ export function parseDetectionRequest(
   input: { accountId: unknown; sample: unknown },
   env: Record<string, string | undefined>,
 ): { accountId: string; sample: string[][] } | null {
-  if (!isColumnDetectionEnabled(env)) return null;
-  const { accountId, sample } = input;
+  const { accountId } = input;
   if (typeof accountId !== "string" || !accountId) return null;
+  const sample = parseDetectionSample(input.sample, env);
+  return sample ? { accountId, sample } : null;
+}
+
+/**
+ * The sample half of parseDetectionRequest, for callers that check access
+ * another way (the statement tool, #342, checks the current Budget): null
+ * when detection is off or the sample breaks the ADR 0014 limits.
+ */
+export function parseDetectionSample(
+  sample: unknown,
+  env: Record<string, string | undefined>,
+): string[][] | null {
+  if (!isColumnDetectionEnabled(env)) return null;
   if (!Array.isArray(sample) || sample.length < 2 || sample.length > MAX_SAMPLE_ROWS) return null;
   const rows: string[][] = [];
   for (const row of sample) {
@@ -119,7 +132,7 @@ export function parseDetectionRequest(
     if (!row.every((c) => typeof c === "string" && c.length <= MAX_SAMPLE_CELL_LENGTH)) return null;
     rows.push(row as string[]);
   }
-  return { accountId, sample: rows };
+  return rows;
 }
 
 export const DETECTION_INSTRUCTIONS = `You map the columns of a bank statement export to transaction fields.
