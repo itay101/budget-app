@@ -18,6 +18,10 @@ import { requireBudgetAccess, requireBudgetOwnership } from "@/lib/authorization
 import { revokeInvite } from "@/lib/invites";
 import { auditedUpdate } from "@/lib/audit";
 import { UserError } from "@/lib/userError";
+import { makeFreshStart } from "@/lib/freshStart";
+import { currentBudgetMonth } from "@/lib/budgetMonth";
+import { todayUTC } from "@/lib/scheduleOccurrences";
+import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEntry";
 
 /**
  * Opens a new budget, owned by the signed-in user, in the given currency,
@@ -52,7 +56,7 @@ export async function createBudget(formData: FormData) {
   const user = await getCurrentUser();
 
   const existing = await prisma.budget.findFirst({
-    where: { currency, deleted: false, ownerId: user.id },
+    where: { currency, deleted: false, archivedAt: null, ownerId: user.id },
   });
   if (existing) {
     throw new UserError("currencyInUse", { name: existing.name, currency });
@@ -209,5 +213,54 @@ export async function deleteBudget(formData: FormData) {
     cookieStore.delete(CURRENT_BUDGET_COOKIE);
   }
 
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Makes a Fresh Start of a budget (ADR 0029), YNAB's way: a new budget,
+ * named `name`, with the old one's setup and none of its history, and the
+ * old one kept as a dated archive. Switches to the new budget.
+ *
+ * Owner-only, like rename and delete, and refused on a budget that's
+ * already an archive. Due Scheduled Transactions are entered in the old
+ * budget first (ADR 0015), so the schedules move across with nothing due.
+ * Nothing is lost, so there's no type-the-name step: the archive keeps
+ * every transaction and can still be opened or deleted.
+ */
+export async function freshStartBudget(formData: FormData) {
+  const budgetId = String(formData.get("budgetId") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const requestedLocale = formData.get("locale");
+  const locale = isLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
+
+  if (!budgetId) {
+    throw new Error("budgetId is required");
+  }
+  if (!name) {
+    throw new UserError("budgetNameRequired");
+  }
+
+  const { user, budget } = await requireBudgetOwnership(budgetId);
+  if (budget.archivedAt) {
+    throw new UserError("budgetArchived");
+  }
+
+  await enterDueScheduledTransactions(budget.id);
+
+  const created = await prisma.$transaction(
+    (tx) =>
+      makeFreshStart(tx, {
+        budget,
+        name,
+        actorId: user.id,
+        locale,
+        month: currentBudgetMonth(),
+        today: todayUTC(),
+      }),
+    // Copying a whole setup takes more than Prisma's default 5 seconds.
+    { maxWait: 10_000, timeout: 60_000 },
+  );
+
+  (await cookies()).set(CURRENT_BUDGET_COOKIE, created.id, { path: "/" });
   revalidatePath("/", "layout");
 }
