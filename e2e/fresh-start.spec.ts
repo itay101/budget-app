@@ -82,7 +82,10 @@ test.describe("Fresh Start", () => {
   test("keeps the setup, starts accounts at zero, and archives the old budget", async ({
     page,
     baseURL,
-  }) => {
+  }, testInfo) => {
+    // Kept in the report as review pictures of the flow.
+    const snap = async (name: string) =>
+      testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
     const old = await seedBudget();
     await page.context().addCookies([{ name: "budgetId", value: old.id, url: baseURL! }]);
 
@@ -92,10 +95,12 @@ test.describe("Fresh Start", () => {
 
     const dialog = page.getByRole("dialog", { name: "Make a Fresh Start" });
     await expect(dialog.getByLabel("Name of the new budget")).toHaveValue(OLD_NAME);
+    await snap("1-fresh-start-dialog");
     await dialog.getByLabel("Name of the new budget").fill(NEW_NAME);
     await dialog.getByRole("button", { name: "Make a Fresh Start" }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: new RegExp(`^${NEW_NAME} \\(`) })).toBeVisible();
+    await snap("2-new-budget");
 
     const archived = await prisma.budget.findUniqueOrThrow({ where: { id: old.id } });
     expect(archived.archivedAt).not.toBeNull();
@@ -123,9 +128,11 @@ test.describe("Fresh Start", () => {
 
     // The archive stays in the switcher, tagged, and has no Fresh Start of its own.
     await page.getByRole("button", { name: new RegExp(`^${NEW_NAME} \\(`) }).click();
+    await snap("3-switcher-with-archive");
     await page.getByRole("button", { name: archived.name }).click();
     await expect(page.getByRole("button", { name: new RegExp(`^${OLD_NAME} \\(Archived`) })).toBeVisible();
     await page.getByRole("button", { name: new RegExp(`^${OLD_NAME} \\(Archived`) }).click();
     await expect(page.getByRole("button", { name: "Make a Fresh Start" })).toHaveCount(0);
+    await snap("4-archive-menu-without-fresh-start");
   });
 });
