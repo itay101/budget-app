@@ -7,7 +7,7 @@
 import type { Budget, FlagColor, Prisma, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { accessibleBudgetWhere, requireBudgetAccess } from "@/lib/authorization";
-import { getBudgetMonthRange, getBudgetMonthRows } from "@/lib/budget";
+import { OLDEST_ACTIVE_FIRST, getBudgetMonthRange, getBudgetMonthRows } from "@/lib/budget";
 import { addMonths, isInRange } from "@/lib/budgetMonth";
 import { UserError } from "@/lib/userError";
 import { notFound } from "@/lib/api/errors";
@@ -38,7 +38,7 @@ async function defaultPlanFor(user: User): Promise<Budget | null> {
     const preferred = await prisma.budget.findFirst({ where: { id: user.defaultBudgetId, ...where } });
     if (preferred) return preferred;
   }
-  return prisma.budget.findFirst({ where, orderBy: { createdAt: "asc" } });
+  return prisma.budget.findFirst({ where, orderBy: OLDEST_ACTIVE_FIRST });
 }
 
 /** The Budget a `{plan_id}` names, if the caller can open it; 404 if not,

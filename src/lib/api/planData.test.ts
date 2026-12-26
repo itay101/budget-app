@@ -28,6 +28,7 @@ jest.mock("@/lib/authorization", () => ({
 }));
 
 jest.mock("@/lib/budget", () => ({
+  OLDEST_ACTIVE_FIRST: [{ archivedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
   getBudgetMonthRange: jest.fn(),
   getBudgetMonthRows: jest.fn(),
 }));
@@ -72,11 +73,13 @@ describe("resolvePlan", () => {
     expect(mockRequireAccess).not.toHaveBeenCalled();
   });
 
-  it("falls back to the oldest budget without a default", async () => {
+  it("falls back to the oldest budget without a default, Fresh Start archives last", async () => {
     mockFindFirst.mockResolvedValue(budget as never);
     await expect(resolvePlan(user, "default")).resolves.toBe(budget);
     expect(mockFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { createdAt: "asc" } }),
+      expect.objectContaining({
+        orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
+      }),
     );
   });
 
