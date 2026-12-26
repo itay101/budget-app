@@ -129,7 +129,7 @@ test.describe("Fresh Start", () => {
     // The archive stays in the switcher, tagged, and has no Fresh Start of its own.
     await page.getByRole("button", { name: new RegExp(`^${NEW_NAME} \\(`) }).click();
     await snap("3-switcher-with-archive");
-    await page.getByRole("button", { name: archived.name }).click();
+    await page.getByRole("button", { name: archived.name, exact: true }).click();
     await expect(page.getByRole("button", { name: new RegExp(`^${OLD_NAME} \\(Archived`) })).toBeVisible();
     await page.getByRole("button", { name: new RegExp(`^${OLD_NAME} \\(Archived`) }).click();
     await expect(page.getByRole("button", { name: "Make a Fresh Start" })).toHaveCount(0);
