@@ -135,11 +135,14 @@ account), then, with each card's own statement where the user adds it, the
 spending sorted into **Spending Group**s, then the user's goals, and last a
 suggested plan of categories and targets from the closest template, added
 only after review. It reads the statements only: no transaction is written
-and no file is kept. Introduced in #342, #343 and #344, planned in #336.
+and no file is kept, though the analysis worked out from them (payee names,
+groups, totals and goals) is saved to the Budget to pick up later.
+Introduced in #342, #343 and #344, planned in #336.
 Rules:
 [ADR 0028](docs/adr/0028-the-statement-tool-reads-statements-in-the-browser-and-keeps-nothing.md),
 [ADR 0029](docs/adr/0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md),
-[ADR 0031](docs/adr/0031-statement-tool-suggestions-are-added-only-after-review.md).
+[ADR 0031](docs/adr/0031-statement-tool-suggestions-are-added-only-after-review.md),
+[ADR 0032](docs/adr/0032-the-statement-tool-saves-its-analysis-to-the-budget.md).
 _Avoid_: File Import (which writes the rows into an account), statement import
 
 **Spending Group**:
