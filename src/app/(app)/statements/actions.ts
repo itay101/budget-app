@@ -9,7 +9,10 @@ import { parseCardsToOpen, splitNewCards } from "@/lib/statementCards";
 import { parseSortNames } from "@/lib/payeeSorting";
 import { callPayeeSorting } from "@/lib/payeeSortingCall";
 import { UserError } from "@/lib/userError";
+import { parseApplyPlan } from "@/lib/statementApply";
+import { currentBudgetMonth } from "@/lib/budgetMonth";
 import { createAccountRecord } from "../accounts/createAccountRecord";
+import { applyPlanRecords, type AppliedPlan } from "./applyStatementPlan";
 
 /**
  * The statement tool's column detection (#342): the same masked sample and
@@ -83,4 +86,23 @@ export async function openStatementCards(
   revalidatePath("/budget");
   revalidatePath("/statements");
   return { opened, skipped };
+}
+
+/**
+ * Applies the categories and targets the user kept on the statement tool's
+ * review step (#344, docs/adr/0031). Add only: nothing is deleted or
+ * renamed, a category name the Budget has is used rather than duplicated,
+ * and its target is replaced only when the user ticked to. Targets start
+ * this month. All or nothing, in one transaction.
+ */
+export async function applyStatementPlan(formData: FormData): Promise<AppliedPlan> {
+  const { user, budget } = await requireBudgetAccess(String(formData.get("budgetId") ?? ""));
+  const plan = parseApplyPlan(String(formData.get("plan") ?? ""));
+  const result = await prisma.$transaction(
+    (tx) => applyPlanRecords(tx, { budgetId: budget.id, actorId: user.id, month: currentBudgetMonth(), plan }),
+    { timeout: 30_000 },
+  );
+  revalidatePath("/budget");
+  revalidatePath("/statements");
+  return result;
 }

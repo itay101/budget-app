@@ -2,9 +2,9 @@
 
 import { useTranslations } from "next-intl";
 
-export type StepName = "upload" | "cards" | "spending";
+export type StepName = "upload" | "cards" | "spending" | "goals" | "review";
 
-const STEPS: readonly StepName[] = ["upload", "cards", "spending"];
+const STEPS: readonly StepName[] = ["upload", "cards", "spending", "goals", "review"];
 
 /** The Statement Tool's step strip; `current` is marked for assistive tech too. */
 export function StatementSteps({ current }: { current: StepName }) {

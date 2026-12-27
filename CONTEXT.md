@@ -132,19 +132,23 @@ last 6 months of a bank account's statement in the browser and suggests what
 to add to the Budget: first the credit cards the account paid (**Found
 Card**s, each confirmed by the user before it is opened as a Credit Card
 account), then, with each card's own statement where the user adds it, the
-spending sorted into **Spending Group**s. It reads the statements only: no
-transaction is written and no file is kept. Introduced in #342 and #343,
-planned in #336. Rules:
+spending sorted into **Spending Group**s, then the user's goals, and last a
+suggested plan of categories and targets from the closest template, added
+only after review. It reads the statements only: no transaction is written
+and no file is kept. Introduced in #342, #343 and #344, planned in #336.
+Rules:
 [ADR 0028](docs/adr/0028-the-statement-tool-reads-statements-in-the-browser-and-keeps-nothing.md),
-[ADR 0029](docs/adr/0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md).
+[ADR 0029](docs/adr/0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md),
+[ADR 0031](docs/adr/0031-statement-tool-suggestions-are-added-only-after-review.md).
 _Avoid_: File Import (which writes the rows into an account), statement import
 
 **Spending Group**:
 One of a fixed list of kinds of spending (Housing, Groceries, Eating out,
 Bills & utilities, … Other, and Not spending) that the Statement Tool sorts
 each payee into, the app's AI suggesting and the user deciding. A Spending
-Group isn't a Category: the next step maps groups onto the Budget's
-categories. Introduced in #343.
+Group isn't a Category: the suggested plan maps each group with spending
+onto one category, named from the closest template where it has a general
+name for the group. Introduced in #343.
 _Avoid_: category (a Budget's own), tag
 
 **Unapproved**:
