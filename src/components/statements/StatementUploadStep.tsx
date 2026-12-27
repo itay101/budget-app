@@ -2,20 +2,29 @@
 
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
-import { ASKED_MONTHS } from "./styles";
 
-/** Step 1: choose the bank statement file. */
-export function StatementUploadStep({ error, onFile }: { error: string | null; onFile: (file: File) => void }) {
+/** Choosing a statement file: the bank account's, or a card's. */
+export function StatementUploadStep({
+  intro,
+  fileLabel,
+  error,
+  onFile,
+}: {
+  intro: string;
+  fileLabel: string;
+  error: string | null;
+  onFile: (file: File) => void;
+}) {
   const t = useTranslations("statements.upload");
   return (
     <div className="space-y-200">
-      <p className="text-body text-neutral-800">{t("intro", { months: ASKED_MONTHS })}</p>
+      <p className="text-body text-neutral-800">{intro}</p>
       <p className="flex items-start gap-1.5 text-small text-neutral-600">
         <Icon name="lock" className="mt-0.5 shrink-0 text-[1.1em]" />
         {t("privacy")}
       </p>
       <label className="block">
-        <span className="mb-1 block text-small font-medium text-neutral-700">{t("fileLabel")}</span>
+        <span className="mb-1 block text-small font-medium text-neutral-700">{fileLabel}</span>
         <input
           type="file"
           accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

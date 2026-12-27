@@ -99,6 +99,7 @@ export function StatementCardsStep({
   accountNames,
   openStatementCards,
   onOpened,
+  onSkip,
   onBack,
 }: {
   budgetId: string;
@@ -107,7 +108,8 @@ export function StatementCardsStep({
   currency: string;
   accountNames: string[];
   openStatementCards: (formData: FormData) => Promise<OpenedCards>;
-  onOpened: (result: OpenedCards) => void;
+  onOpened: (result: OpenedCards, cards: CardDraft[]) => void;
+  onSkip: (cards: CardDraft[]) => void;
   onBack: () => void;
 }) {
   const t = useTranslations("statements");
@@ -130,7 +132,7 @@ export function StatementCardsStep({
     const result = await openAction
       .run({ budgetId, cards: JSON.stringify(toOpen) })
       .catch(() => undefined); // shown via openAction.error
-    if (result) onOpened(result);
+    if (result) onOpened(result, cards);
   }
 
   return (
@@ -158,6 +160,9 @@ export function StatementCardsStep({
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onBack} className={quietButtonClass}>
           {t("chooseAnother")}
+        </button>
+        <button type="button" onClick={() => onSkip(cards)} className={quietButtonClass}>
+          {t("cards.skip")}
         </button>
         <button
           type="button"

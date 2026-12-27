@@ -1,51 +1,41 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { guessHeaderRowIndex } from "@/lib/importParsing";
-import { canSkipMapping, detectionToMapping, type ColumnDetection, type RawColumnDetection } from "@/lib/importColumnDetection";
 import type { StatementRow } from "@/lib/statementCards";
-import { heuristicMapping, readStatementRows, type ReadingSettings } from "@/lib/statementReading";
+import { cardsForSpending, type CardDraft } from "@/lib/statementReading";
+import type { CardForSpending } from "@/lib/statementSpending";
 import { StatementSteps, type StepName } from "./StatementSteps";
-import { StatementDetectingStep, StatementUploadStep } from "./StatementUploadStep";
-import { StatementMappingStep, type MappingNote } from "./StatementMappingStep";
+import { StatementFileReader, type DetectColumns } from "./StatementFileReader";
 import { StatementCardsStep, type OpenedCards } from "./StatementCardsStep";
 import { StatementDoneStep } from "./StatementDoneStep";
-import { detectWithTimeout, loadStatementFile } from "./statementFile";
+import { StatementCardFilesStep } from "./StatementCardFilesStep";
+import { StatementSpendingStep, type SortPayees } from "./StatementSpendingStep";
+import { ASKED_MONTHS } from "./styles";
+
+type Card = { key: string; name: string };
 
 type Stage =
-  | { step: "upload"; error: string | null }
-  | { step: "detecting"; fileName: string; table: string[][] }
-  | { step: "mapping"; fileName: string; table: string[][]; settings: ReadingSettings; note: MappingNote }
-  | { step: "cards"; rows: StatementRow[] }
-  | { step: "done"; result: OpenedCards };
+  | { step: "bank" }
+  | { step: "cards"; bankRows: StatementRow[] }
+  | { step: "opened"; bankRows: StatementRow[]; result: OpenedCards; cards: Card[] }
+  | { step: "cardFiles"; bankRows: StatementRow[]; cards: Card[] }
+  | { step: "spending"; bankRows: StatementRow[]; cards: CardForSpending[]; cardRows: StatementRow[] };
 
 const STEP_STRIP: Record<Stage["step"], StepName> = {
-  upload: "upload",
-  detecting: "upload",
-  mapping: "upload",
+  bank: "upload",
   cards: "cards",
-  done: "done",
+  opened: "cards",
+  cardFiles: "spending",
+  spending: "spending",
 };
 
-function guessedSettings(table: string[][]): ReadingSettings {
-  const headerRowIndex = guessHeaderRowIndex(table);
-  return { headerRowIndex, mapping: heuristicMapping(table[headerRowIndex] ?? []), dateOrder: "auto" };
-}
-
-function detectedSettings(detection: ColumnDetection): ReadingSettings {
-  return {
-    headerRowIndex: detection.headerRowIndex,
-    mapping: detectionToMapping(detection),
-    dateOrder: detection.dateOrder ?? "auto",
-  };
-}
-
 /**
- * The Statement Tool (#342, plan #336): upload the bank account's
- * statement, confirm the cards it paid, open them. The file is parsed here
- * in the browser and never sent; only column detection's masked sample
- * leaves it, when detection is on (docs/adr/0028).
+ * The Statement Tool (#342, #343, plan #336): the bank account's statement,
+ * the cards it paid (opened add only), each card's own statement if the
+ * user has it, then spending sorted into groups. Every file is read here in
+ * the browser and never kept (docs/adr/0028); only column detection's masked
+ * sample and the payee names for sorting leave it (docs/adr/0029).
  */
 export function StatementTool({
   budgetId,
@@ -55,94 +45,80 @@ export function StatementTool({
   columnDetection,
   detectStatementColumns,
   openStatementCards,
+  sortStatementPayees,
 }: {
   budgetId: string;
   currency: string;
   locale: string;
   accountNames: string[];
   columnDetection: boolean;
-  detectStatementColumns: (input: { budgetId: string; sample: string[][] }) => Promise<RawColumnDetection | null>;
+  detectStatementColumns: DetectColumns;
   openStatementCards: (formData: FormData) => Promise<OpenedCards>;
+  sortStatementPayees: SortPayees;
 }) {
   const t = useTranslations("statements");
-  const tFile = useTranslations("fileImport.fileErrors");
-  const [stage, setStage] = useState<Stage>({ step: "upload", error: null });
-  // Bumped whenever a pending detection should be ignored (a new file, a skip).
-  const detectionRequest = useRef(0);
+  const [stage, setStage] = useState<Stage>({ step: "bank" });
 
-  const showMapping = (fileName: string, table: string[][], settings: ReadingSettings, note: MappingNote) =>
-    setStage({ step: "mapping", fileName, table, settings, note });
-
-  function finishReading(fileName: string, table: string[][], settings: ReadingSettings) {
-    const rows = readStatementRows(table, settings);
-    if (rows.length === 0) showMapping(fileName, table, settings, "noRows");
-    else setStage({ step: "cards", rows });
+  // With no cards to ask about, the card statements step is skipped.
+  function toCardFiles(bankRows: StatementRow[], cards: Card[]) {
+    if (cards.length > 0) setStage({ step: "cardFiles", bankRows, cards });
+    else setStage({ step: "spending", bankRows, cards: [], cardRows: [] });
   }
 
-  async function handleFile(file: File) {
-    const loaded = await loadStatementFile(file);
-    if ("error" in loaded) {
-      setStage({ step: "upload", error: loaded.error === "unreadable" ? t("upload.unreadable") : tFile(loaded.error) });
-      return;
-    }
-    const requestId = ++detectionRequest.current;
-    if (!columnDetection) {
-      showMapping(file.name, loaded.table, guessedSettings(loaded.table), null);
-      return;
-    }
-    setStage({ step: "detecting", fileName: file.name, table: loaded.table });
-    const detection = await detectWithTimeout(loaded.table, (sample) => detectStatementColumns({ budgetId, sample }));
-    if (requestId === detectionRequest.current) applyDetection(file.name, loaded.table, detection);
-  }
-
-  function applyDetection(fileName: string, table: string[][], detection: ColumnDetection | null) {
-    if (!detection) showMapping(fileName, table, guessedSettings(table), "detectionFailed");
-    else if (canSkipMapping(detection, table)) finishReading(fileName, table, detectedSettings(detection));
-    else showMapping(fileName, table, detectedSettings(detection), null);
-  }
-
-  function startOver() {
-    detectionRequest.current++;
-    setStage({ step: "upload", error: null });
-  }
+  const withCards = (drafts: CardDraft[]) => cardsForSpending(drafts, accountNames);
 
   return (
     <div className="max-w-2xl space-y-300 rounded-lg border border-neutral-200 bg-neutral-0 p-300">
       <StatementSteps current={STEP_STRIP[stage.step]} />
-      {stage.step === "upload" && <StatementUploadStep error={stage.error} onFile={(file) => void handleFile(file)} />}
-      {stage.step === "detecting" && (
-        <StatementDetectingStep
-          fileName={stage.fileName}
-          onSkip={() => {
-            detectionRequest.current++;
-            showMapping(stage.fileName, stage.table, guessedSettings(stage.table), null);
-          }}
-        />
-      )}
-      {stage.step === "mapping" && (
-        <StatementMappingStep
-          key={`${stage.note}:${stage.settings.headerRowIndex}`}
-          fileName={stage.fileName}
-          table={stage.table}
-          initial={stage.settings}
-          note={stage.note}
-          onContinue={(settings) => finishReading(stage.fileName, stage.table, settings)}
-          onBack={startOver}
+      {stage.step === "bank" && (
+        <StatementFileReader
+          budgetId={budgetId}
+          intro={t("upload.intro", { months: ASKED_MONTHS })}
+          fileLabel={t("upload.fileLabel")}
+          continueLabel={t("mapping.continue")}
+          columnDetection={columnDetection}
+          detectStatementColumns={detectStatementColumns}
+          onRows={(bankRows) => setStage({ step: "cards", bankRows })}
         />
       )}
       {stage.step === "cards" && (
         <StatementCardsStep
           budgetId={budgetId}
-          rows={stage.rows}
+          rows={stage.bankRows}
           locale={locale}
           currency={currency}
           accountNames={accountNames}
           openStatementCards={openStatementCards}
-          onOpened={(result) => setStage({ step: "done", result })}
-          onBack={startOver}
+          onOpened={(result, drafts) =>
+            setStage({ step: "opened", bankRows: stage.bankRows, result, cards: withCards(drafts) })
+          }
+          onSkip={(drafts) => toCardFiles(stage.bankRows, withCards(drafts))}
+          onBack={() => setStage({ step: "bank" })}
         />
       )}
-      {stage.step === "done" && <StatementDoneStep result={stage.result} />}
+      {stage.step === "opened" && (
+        <StatementDoneStep result={stage.result} onContinue={() => toCardFiles(stage.bankRows, stage.cards)} />
+      )}
+      {stage.step === "cardFiles" && (
+        <StatementCardFilesStep
+          budgetId={budgetId}
+          cards={stage.cards}
+          columnDetection={columnDetection}
+          detectStatementColumns={detectStatementColumns}
+          onContinue={(cards, cardRows) => setStage({ step: "spending", bankRows: stage.bankRows, cards, cardRows })}
+        />
+      )}
+      {stage.step === "spending" && (
+        <StatementSpendingStep
+          budgetId={budgetId}
+          bankRows={stage.bankRows}
+          cards={stage.cards}
+          cardRows={stage.cardRows}
+          currency={currency}
+          aiSorting={columnDetection}
+          sortStatementPayees={sortStatementPayees}
+        />
+      )}
     </div>
   );
 }
