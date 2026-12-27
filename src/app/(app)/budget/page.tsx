@@ -60,6 +60,8 @@ import {
   gettingStartedState,
   recordGettingStartedProgress,
   savedGettingStarted,
+  savedStatementAnalysisAt,
+  statementStep,
 } from "@/lib/gettingStarted";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { LOCALES, LOCALE_NAMES } from "@/lib/locale";
@@ -140,14 +142,16 @@ export default async function BudgetPage({
     });
     await recordGettingStartedProgress(budget.id, state);
     if (!state.allDone) {
-      const [tStart, totalAccounts] = await Promise.all([
+      const [tStart, totalAccounts, analysisAt] = await Promise.all([
         getTranslations("gettingStarted"),
         openAccounts > 0 ? Promise.resolve(openAccounts) : countAllAccounts(budget.id),
+        savedStatementAnalysisAt(budget.id),
       ]);
       const currencyNames = new Intl.DisplayNames([formatLocale], { type: "currency" });
       const languageNames = new Intl.DisplayNames([formatLocale], { type: "language" });
       gettingStarted = {
         steps: state.steps,
+        statement: statementStep(analysisAt),
         canChangeCurrency: totalAccounts === 0,
         setup: {
           name: budget.name,

@@ -1370,6 +1370,12 @@
     "balance": "Today's balance",
     "balanceHint": "Use the balance your bank shows today. For a credit card, enter what you owe as a negative number.",
     "addAccount": "Add account",
+    "optional": "Optional",
+    "statementTitle": "Get suggestions from your bank statement",
+    "statementHint": "Upload 6 months of your bank account's statement. The app finds the cards it paid and suggests categories and targets for your spending and goals.",
+    "statementResumeHint": "You have an analysis saved. Pick it up where you left off.",
+    "statementOpen": "Open the statement tool",
+    "statementResume": "Pick up the analysis",
     "assignTitle": {
       "shekel": "Assign every shekel",
       "dollar": "Assign every dollar",
