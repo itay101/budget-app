@@ -55,7 +55,11 @@
     "or": "or",
     "continueWithGoogle": "Continue with Google",
     "redirecting": "Redirecting…",
-    "checkEmail": "Check your email for a sign-in link."
+    "checkEmail": "Check your email for a sign-in link.",
+    "errors": {
+      "inviteOnly": "This app is invite-only. Ask an existing member to invite you.",
+      "linkExpired": "This sign-in link is invalid or has expired."
+    }
   },
   "monthHeader": {
     "previousMonth": "Previous month",

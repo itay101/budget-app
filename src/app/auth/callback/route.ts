@@ -9,6 +9,7 @@ import { markAppInviteUsed } from "@/lib/appInvites";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { isAllowedToSignIn } from "@/lib/signInGate";
 import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from "@/lib/locale";
+import type { SignInErrorCode } from "@/lib/signInErrors";
 
 // Always run this on request — it exchanges a one-time code for a
 // session, never something to prerender or cache.
@@ -70,7 +71,7 @@ async function refuseUninvited(
   }
   await supabase.auth.signOut().catch(() => {});
   const signInUrl = new URL("/sign-in", origin);
-  signInUrl.searchParams.set("error", "This app is invite-only — ask an existing member to invite you.");
+  signInUrl.searchParams.set("error", "invite-only" satisfies SignInErrorCode);
   return NextResponse.redirect(signInUrl);
 }
 
@@ -122,6 +123,6 @@ export async function GET(request: Request) {
   }
 
   const signInUrl = new URL("/sign-in", origin);
-  signInUrl.searchParams.set("error", "Sign-in link is invalid or expired");
+  signInUrl.searchParams.set("error", "link-expired" satisfies SignInErrorCode);
   return NextResponse.redirect(signInUrl);
 }
