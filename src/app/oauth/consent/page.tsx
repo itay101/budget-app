@@ -27,6 +27,7 @@ export default async function OAuthConsentPage({
 
   if (request.kind === "redirect") redirect(request.url);
   if (request.kind === "invalid") return <InvalidRequest t={t} />;
+  if (request.kind === "notAllowed") return <ClientNotAllowed client={request.clientName} t={t} />;
   return (
     <ConsentForm
       request={request}
@@ -42,6 +43,17 @@ function InvalidRequest({ t }: { t: Translate }) {
     <main className="flex min-h-screen w-full flex-col items-center justify-center gap-200 p-400 text-center">
       <h1 className="text-h2 text-neutral-800">{t("invalidTitle")}</h1>
       <p className="max-w-sm text-body text-neutral-600">{t("invalidBody")}</p>
+    </main>
+  );
+}
+
+/** A client whose redirect URL isn't on the app's list (ADR 0033): no
+ * Allow, so it can't get a grant. */
+function ClientNotAllowed({ client, t }: { client: string; t: Translate }) {
+  return (
+    <main className="flex min-h-screen w-full flex-col items-center justify-center gap-200 p-400 text-center">
+      <h1 className="text-h2 text-neutral-800">{t("notAllowedTitle", { client })}</h1>
+      <p className="max-w-sm text-body text-neutral-600">{t("notAllowedBody")}</p>
     </main>
   );
 }

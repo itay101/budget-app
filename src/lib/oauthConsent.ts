@@ -8,14 +8,20 @@
 import type { ApiAccess } from "@prisma/client";
 import { createClient } from "@/lib/supabase/server";
 import { saveApiGrant } from "@/lib/apiGrants";
+import { isAllowedRedirectUri } from "@/lib/oauthClients";
 
 export type AuthorizationRequest =
   | {
       kind: "consent";
       authorizationId: string;
       client: { id: string; name: string; uri: string };
+      /** Where the client's sign-in code goes back to. */
+      redirectUri: string;
       userId: string;
     }
+  /** A client whose redirect URL isn't one the app lets connect
+   * (src/lib/oauthClients.ts): the page says so and offers no Allow. */
+  | { kind: "notAllowed"; clientName: string }
   /** The User already consented to this client: Supabase skips the page. */
   | { kind: "redirect"; url: string }
   /** Unknown, expired or already used. */
@@ -31,6 +37,7 @@ export async function loadAuthorizationRequest(authorizationId: string): Promise
       kind: "consent",
       authorizationId: data.authorization_id,
       client: { id: data.client.id, name: data.client.name, uri: data.client.uri },
+      redirectUri: data.redirect_uri,
       userId: data.user.id,
     };
   }
@@ -44,13 +51,17 @@ export function firstSearchParam(value: string | string[] | undefined): string {
 
 /** What the consent page shows: the request when it's this User's to
  * answer, a redirect when Supabase already has their consent, or the
- * invalid message. A request for another User is invalid here too. */
+ * invalid message. A request for another User is invalid here too, and a
+ * client the app doesn't let connect gets the not-allowed message, since
+ * dynamic registration lets any app ask (ADR 0033). */
 export async function consentPageRequest(
   userId: string,
   authorizationId: string,
 ): Promise<AuthorizationRequest> {
   const request = await loadAuthorizationRequest(authorizationId);
-  if (request.kind === "consent" && request.userId !== userId) return { kind: "invalid" };
+  if (request.kind !== "consent") return request;
+  if (request.userId !== userId) return { kind: "invalid" };
+  if (!isAllowedRedirectUri(request.redirectUri)) return { kind: "notAllowed", clientName: request.client.name };
   return request;
 }
 
@@ -66,7 +77,8 @@ export function consentRetryUrl(authorizationId: string): string {
  * with the access level the User picked. The grant is written only once
  * Supabase has taken the approval, so a refused approval can't change the
  * access an existing grant gives. The request is read again rather than
- * trusted from the form, so the client and user can't be swapped. Returns
+ * trusted from the form, so the client and user can't be swapped, and a
+ * client the app doesn't let connect is never approved. Returns
  * the API Client's redirect URL (with its code), or null when nothing was
  * approved.
  */

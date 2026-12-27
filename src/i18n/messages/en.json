@@ -1134,6 +1134,8 @@
     "revokeHint": "You can disconnect it any time from Connected apps.",
     "invalidTitle": "This request can't be used",
     "invalidBody": "It may have expired or been answered already. Go back to the app that sent you here and connect again.",
+    "notAllowedTitle": "{client} can't connect to the budget app",
+    "notAllowedBody": "Only the apps this budget app works with can connect, such as Claude and Grok. If you expected this app, ask the app's owner to add it.",
     "failed": "That didn't go through. Try again."
   },
   "connectedApps": {
