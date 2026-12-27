@@ -11,6 +11,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StatementTool } from "@/components/statements/StatementTool";
+import type { SavedAnalysis } from "@/lib/statementAnalysis";
 
 const readImportFile = jest.fn();
 jest.mock("@/lib/spreadsheet", () => ({
@@ -43,6 +44,8 @@ const detect = jest.fn();
 const open = jest.fn();
 const sortPayees = jest.fn();
 const applyPlan = jest.fn();
+const saveAnalysis = jest.fn();
+const clearAnalysis = jest.fn();
 
 beforeEach(() => {
   readImportFile.mockReset().mockResolvedValue(TABLE);
@@ -50,6 +53,8 @@ beforeEach(() => {
   open.mockReset().mockResolvedValue({ opened: [{ id: "acc-1", name: "Isracard 1234" }], skipped: [] });
   sortPayees.mockReset().mockResolvedValue(null);
   applyPlan.mockReset().mockResolvedValue({ categoriesAdded: 2, targetsSet: 2, targetsKept: 0 });
+  saveAnalysis.mockReset().mockResolvedValue(undefined);
+  clearAnalysis.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -61,6 +66,7 @@ function render({
   columnDetection = false,
   accountNames = [] as string[],
   existingCategories = [] as { name: string; hasTarget: boolean }[],
+  savedAnalysis = null as SavedAnalysis | null,
 } = {}) {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -78,6 +84,10 @@ function render({
         sortStatementPayees={sortPayees}
         existingCategories={existingCategories}
         applyStatementPlan={applyPlan}
+        savedAnalysis={savedAnalysis}
+        savedAt={savedAnalysis ? "2026-12-27T15:00:00.000Z" : null}
+        saveStatementAnalysis={saveAnalysis}
+        clearStatementAnalysis={clearAnalysis}
       />,
     );
   });
@@ -192,6 +202,61 @@ describe("StatementTool", () => {
     expect(plan).not.toContain("Shufersal");
     expect(plan).not.toContain("Netflix");
     expect(container.textContent).toContain("2 categories were added and 2 targets were set.");
+  });
+
+  it("saves the analysis to the budget from the spending step on, without the statement rows", async () => {
+    render();
+    await chooseFile();
+    act(() => button("Find my cards").click());
+    act(() => button("Skip cards").click());
+    act(() => button("Sort my spending").click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900)); // the save waits for changes to settle
+    });
+
+    expect(saveAnalysis).toHaveBeenCalledTimes(1);
+    const { budgetId, analysis } = saveAnalysis.mock.calls[0][0];
+    expect(budgetId).toBe("b-1");
+    expect(analysis).toMatchObject({ version: 1, step: "spending", months: 3, sorted: false, goals: [] });
+    expect(analysis.payees.map((p: { name: string }) => p.name)).toEqual(["Isracard 1234"]);
+    expect(JSON.stringify(analysis)).not.toContain("Salary");
+    expect(container.textContent).toContain("Saved to this budget");
+  });
+
+  it("picks up a saved analysis at its goals, without sorting again, and starts over on request", async () => {
+    const savedAnalysis: SavedAnalysis = {
+      version: 1,
+      step: "goals",
+      months: 3,
+      payees: [
+        {
+          key: "shufersal",
+          name: "Shufersal",
+          total: 900_000,
+          count: 3,
+          cardLump: false,
+          byMonth: { "2026-06": 300_000, "2026-07": 300_000, "2026-08": 300_000 },
+          largest: { date: "2026-06-05", amount: 300_000 },
+        },
+      ],
+      groups: { shufersal: "groceries" },
+      sorted: true,
+      goals: [{ id: 0, kind: "emergencyFund", name: "", amount: "5000", month: "2099-12" }],
+    };
+    render({ columnDetection: true, savedAnalysis });
+
+    expect(container.textContent).toContain("You have an analysis saved on");
+    expect(container.querySelector('input[type="file"]')).not.toBeNull();
+    act(() => button("Pick it up").click());
+    expect(container.textContent).toContain("Picked up where you left off.");
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Amount: Emergency fund"]')!.value).toBe("5000");
+    act(() => button("Suggest my plan").click());
+    expect(container.textContent).toContain("$300.00 a month");
+    expect(sortPayees).not.toHaveBeenCalled();
+
+    await act(async () => button("Start over").click());
+    expect(clearAnalysis).toHaveBeenCalledWith({ budgetId: "b-1" });
+    expect(container.querySelector('input[type="file"]')).not.toBeNull();
   });
 
   it("skips the cards and lets the user sort when AI sorting is off", async () => {
