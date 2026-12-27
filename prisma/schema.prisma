@@ -64,6 +64,7 @@ model Budget {
   flagNames             BudgetFlagName[]
   scheduledTransactions ScheduledTransaction[]
   expectedIncomes       ExpectedIncome[]
+  statementAnalysis     StatementAnalysis?
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
   defaultForUsers       User[]                 @relation("UserDefaultBudget")
@@ -651,6 +652,21 @@ model ApiRequestWindow {
 /// auth user as invited (`invited_at`), which is what the sign-in gate
 /// (src/lib/signInGate.ts) lets in. It also carries a one-time link for the
 /// App Admin to send themselves: only the token's hash is stored.
+// The Statement Tool's saved analysis (ADR 0032): one per Budget, so its
+// users can pick up where they left off on any device. Derived figures only
+// (payee names and their groups, what each came to by month, the goals),
+// never a statement file or row; checked by parseSavedAnalysis
+// (src/lib/statementAnalysis.ts). Replaced on every save, removed by Start
+// over, and gone with its Budget.
+model StatementAnalysis {
+  id        String   @id @default(cuid())
+  budgetId  String   @unique
+  budget    Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model AppInvite {
   id        String    @id @default(cuid())
   // Lower-cased on write. One App Invite per email at a time.
