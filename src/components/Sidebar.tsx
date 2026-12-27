@@ -11,6 +11,7 @@ import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEnt
 import {
   createBudget,
   deleteBudget,
+  freshStartBudget,
   renameBudget,
   setDefaultBudget,
   switchBudget,
@@ -50,7 +51,10 @@ export async function Sidebar() {
   const closedAccounts = allAccounts.filter((a) => a.closed);
 
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
-  const takenCurrencies = new Set(budgets.map((b) => b.currency));
+  // A Fresh Start's archive no longer holds its currency (ADR 0030).
+  const takenCurrencies = new Set(
+    budgets.filter((b) => !b.archived).map((b) => b.currency),
+  );
   const availableCurrencies = CURRENCY_OPTIONS.filter(
     (c) => !takenCurrencies.has(c.code),
   );
@@ -82,6 +86,7 @@ export async function Sidebar() {
           createBudget={createBudget}
           renameBudget={renameBudget}
           deleteBudget={deleteBudget}
+          freshStartBudget={freshStartBudget}
           sendInvite={sendInvite}
           cancelInvite={cancelInvite}
           resendInvite={resendInvite}
@@ -147,7 +152,7 @@ export async function Sidebar() {
                   key={account.id}
                   account={account}
                   balance={formatMilliunits(account.balance, budget.currency)}
-                  balanceClassName="text-neutral-600"
+                  balanceClassName="text-neutral-500"
                   updateAccount={updateAccount}
                   deleteAccount={deleteAccount}
                 />

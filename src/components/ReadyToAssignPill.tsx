@@ -68,10 +68,10 @@ function BreakdownLine({
   const zero = amount === 0;
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className={`text-body ${zero ? "text-neutral-400" : "text-neutral-600"}`}>{label}</dt>
+      <dt className={`text-body ${zero ? "text-neutral-500" : "text-neutral-600"}`}>{label}</dt>
       <dd
         dir="ltr"
-        className={`whitespace-nowrap text-body tabular-nums ${zero ? "text-neutral-400" : "text-neutral-800"}`}
+        className={`whitespace-nowrap text-body tabular-nums ${zero ? "text-neutral-500" : "text-neutral-800"}`}
       >
         {shownSign}
         <Amount milliunits={Math.abs(amount)} currency={currency} />
@@ -881,7 +881,7 @@ function ReadyToAssignTrigger({
         <span className="block text-h1 font-bold leading-tight tabular-nums sm:text-display">
           <Amount milliunits={total} currency={currency} />
         </span>
-        <span className="block text-small opacity-80">{t(`states.${state}.hint`)}</span>
+        <span className="block text-small">{t(`states.${state}.hint`)}</span>
       </span>
       <span className="hidden shrink-0 items-center gap-1 rounded-full bg-neutral-0/70 px-3 py-1.5 text-body font-medium sm:flex">
         {t("openDetails")}

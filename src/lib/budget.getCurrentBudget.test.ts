@@ -97,7 +97,7 @@ describe("getCurrentBudget", () => {
     await expect(getCurrentBudget()).resolves.toMatchObject({ id: "oldest-budget" });
     expect(mockFindFirst).toHaveBeenLastCalledWith({
       where: { deleted: false, ...where },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
     });
   });
 

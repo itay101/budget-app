@@ -31,6 +31,7 @@ import {
 import { assertNotOwnedBySplit, assertNotSplitLine, deleteSplitLines, splitOwnershipSelect } from "./splitTransactions";
 import { deleteSchedulesTouchingAccount } from "./scheduledEntry";
 import { deleteClosedAccount } from "./deleteAccount";
+import { createAccountRecord } from "./createAccountRecord";
 import { RECONCILIATION_ADJUSTMENT_PAYEE, STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { readyToAssignCategoryId } from "@/lib/systemCategories";
 import {
@@ -94,80 +95,10 @@ export async function createAccount(
   const balance = numberToMilliunits(Number(balanceInput) || 0);
   const budget = await getCurrentBudget();
   const user = await getCurrentUser();
-  // Cards and lines of credit default to on-budget (ADR 0010). Every other
-  // type already did.
-  const onBudget = true;
 
-  const accountId = await prisma.$transaction(async (tx) => {
-    const account = await auditedCreate({
-      tx,
-      budgetId: budget.id,
-      entityType: "ACCOUNT",
-      actorId: user.id,
-      apply: () =>
-        tx.account.create({
-          data: { budgetId: budget.id, name, type, balance, onBudget },
-        }),
-      entityId: (a) => a.id,
-      fields: () => ({ name, type, balance, onBudget }),
-    });
-
-    // The starting balance (even 0) is recorded as a real transaction (the
-    // same "Starting Balance" convention YNAB itself uses) so the
-    // account's transaction list always sums to its balance, and a new
-    // account always has a row whose amount and date can be edited.
-    const payeeId = await findOrCreatePayee(
-      tx,
-      budget.id,
-      STARTING_BALANCE_PAYEE,
-      user.id,
-    );
-    // An on-budget Starting Balance is Ready to Assign income (ADR 0008),
-    // except a negative card balance, which stays uncategorized and outside
-    // the budget (ADR 0010).
-    const categoryId =
-      isDebtAccountType(type) && balance < 0
-        ? null
-        : startingBalanceCategoryId(type, balance, await readyToAssignCategoryId(tx, budget.id));
-
-    await auditedCreate({
-      tx,
-      budgetId: budget.id,
-      entityType: "TRANSACTION",
-      actorId: user.id,
-      apply: () =>
-        tx.transaction.create({
-          data: {
-            accountId: account.id,
-            payeeId,
-            categoryId,
-            date: new Date(),
-            amount: balance,
-            memo: "Starting balance",
-            cleared: "RECONCILED",
-          },
-        }),
-      entityId: (t) => t.id,
-      fields: (t) => ({
-        accountId: account.id,
-        payeeId,
-        categoryId,
-        date: t.date,
-        amount: balance,
-        memo: "Starting balance",
-      }),
-    });
-
-    if (isDebtAccountType(type)) {
-      await ensurePaymentCategory(tx, {
-        budgetId: budget.id,
-        actorId: user.id,
-        account: { id: account.id, name, closed: false },
-      });
-    }
-
-    return account.id;
-  });
+  const accountId = await prisma.$transaction((tx) =>
+    createAccountRecord(tx, { budgetId: budget.id, actorId: user.id, name, type, balance }),
+  );
 
   revalidateAccountPaths();
   return { id: accountId };

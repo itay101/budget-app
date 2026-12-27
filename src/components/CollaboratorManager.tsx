@@ -108,7 +108,7 @@ function PendingInviteRow({
         disabled={disabled}
         onClick={() => onResend(invite.id)}
         title={t("resendInvite")}
-        className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-brand-700/10 hover:text-brand-700"
+        className="shrink-0 rounded-sm p-0.5 text-neutral-500 hover:bg-brand-700/10 hover:text-brand-700"
       >
         <Icon name="send" className="text-[16px]" label={t("resendInvite")} />
       </button>
@@ -117,7 +117,7 @@ function PendingInviteRow({
         disabled={disabled}
         onClick={() => onCancel(invite.id)}
         title={t("cancelInvite")}
-        className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-danger/10 hover:text-danger"
+        className="shrink-0 rounded-sm p-0.5 text-neutral-500 hover:bg-danger/10 hover:text-danger"
       >
         <Icon name="close" className="text-[16px]" label={t("cancelInvite")} />
       </button>
@@ -187,7 +187,7 @@ function CollaboratorRow({
         disabled={disabled}
         onClick={() => setConfirming(true)}
         title={t("transferOwnership")}
-        className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-brand-700/10 hover:text-brand-700"
+        className="shrink-0 rounded-sm p-0.5 text-neutral-500 hover:bg-brand-700/10 hover:text-brand-700"
       >
         <Icon name="swap_horiz" className="text-[16px]" label={t("transferOwnership")} />
       </button>
@@ -196,7 +196,7 @@ function CollaboratorRow({
         disabled={disabled}
         onClick={() => onRemove(collaborator.userId)}
         title={t("removeCollaborator")}
-        className="shrink-0 rounded-sm p-0.5 text-neutral-400 hover:bg-danger/10 hover:text-danger"
+        className="shrink-0 rounded-sm p-0.5 text-neutral-500 hover:bg-danger/10 hover:text-danger"
       >
         <Icon name="close" className="text-[16px]" label={t("removeCollaborator")} />
       </button>

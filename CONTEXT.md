@@ -77,6 +77,15 @@ to a Budget, covering every Budget-scoped mutation (not just
 transactions). Data model, actor, and retention rules: [ADR 0002](docs/adr/0002-audit-entry-is-a-single-polymorphic-table-with-field-diffs.md).
 _Avoid_: Audit log (that's the collection; AuditEntry is one row in it).
 
+**Fresh Start**:
+YNAB's way to start a Budget over: a new Budget with the old one's setup
+(categories, targets, Expected Income, payees, schedules, open accounts,
+Collaborators) and none of its history, each account starting at a zero
+Starting Balance dated today. The old Budget becomes an **Archive**: kept,
+renamed with "Archived" and the date, and no longer holding its currency.
+Owner only. See [ADR 0030](docs/adr/0030-a-fresh-start-copies-the-setup-into-a-new-budget-and-archives-the-old-one.md).
+_Avoid_: reset (nothing is deleted), copy budget.
+
 **Budget Month**:
 The calendar month (in UTC) that the budget view shows assignments and
 activity for. Every assignment belongs to exactly one Budget Month, and
@@ -116,6 +125,27 @@ the existing transaction, which keeps its own date, payee, category and memo
 and becomes Cleared, instead of adding a copy. **Unmatch** splits it back
 into two transactions. Introduced in #272. Rules: [ADR 0019](docs/adr/0019-imported-transactions-match-existing-rows-and-wait-unapproved.md).
 _Avoid_: Duplicate (an exact re-import that's skipped, not a match).
+
+**Statement Tool**:
+A guided flow, Suggest from statements in the budget menu, that reads the
+last 6 months of a bank account's statement in the browser and suggests what
+to add to the Budget: first the credit cards the account paid (**Found
+Card**s, each confirmed by the user before it is opened as a Credit Card
+account), then, with each card's own statement where the user adds it, the
+spending sorted into **Spending Group**s. It reads the statements only: no
+transaction is written and no file is kept. Introduced in #342 and #343,
+planned in #336. Rules:
+[ADR 0028](docs/adr/0028-the-statement-tool-reads-statements-in-the-browser-and-keeps-nothing.md),
+[ADR 0029](docs/adr/0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md).
+_Avoid_: File Import (which writes the rows into an account), statement import
+
+**Spending Group**:
+One of a fixed list of kinds of spending (Housing, Groceries, Eating out,
+Bills & utilities, … Other, and Not spending) that the Statement Tool sorts
+each payee into, the app's AI suggesting and the user deciding. A Spending
+Group isn't a Category: the next step maps groups onto the Budget's
+categories. Introduced in #343.
+_Avoid_: category (a Budget's own), tag
 
 **Unapproved**:
 An imported transaction, matched or new, that the user hasn't reviewed yet.

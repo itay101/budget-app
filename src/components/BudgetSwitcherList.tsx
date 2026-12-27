@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
@@ -9,6 +10,7 @@ import { useServerAction } from "@/components/useServerAction";
 import type { CurrencyCode } from "@/lib/currencies";
 import { CollaboratorManager, type CollaboratorActions } from "@/components/CollaboratorManager";
 import { BudgetTemplateDialog } from "@/components/BudgetTemplateDialog";
+import { FreshStartDialog } from "@/components/FreshStartDialog";
 
 type Collaborator = { userId: string; email: string };
 type PendingInvite = { id: string; email: string };
@@ -19,6 +21,7 @@ type BudgetOption = {
   isOwner: boolean;
   ownerEmail: string;
   isDefault: boolean;
+  archived: boolean;
   collaborators: Collaborator[];
   pendingInvites: PendingInvite[];
 };
@@ -167,6 +170,71 @@ function BudgetInitial({ name }: { name: string }) {
 }
 
 /**
+ * The switcher menu's footer: the statement tool (#342), which works on the
+ * current budget, and "Make a Fresh Start" (ADR 0030) for a current budget
+ * the user owns that isn't already an archive.
+ */
+function BudgetMenuFooter({
+  budgets,
+  currentBudgetId,
+  setMenuOpen,
+  setFreshStarting,
+}: {
+  budgets: BudgetOption[];
+  currentBudgetId: string;
+  setMenuOpen: (open: boolean) => void;
+  setFreshStarting: (open: boolean) => void;
+}) {
+  const t = useTranslations();
+  const current = budgets.find((b) => b.id === currentBudgetId);
+  const canFreshStart = Boolean(current?.isOwner && !current.archived);
+  const onClose = () => setMenuOpen(false);
+  const onFreshStart = () => {
+    setMenuOpen(false);
+    setFreshStarting(true);
+  };
+  return (
+    <div className="mt-2 border-t border-neutral-200 pt-2">
+      <Link
+        href="/statements"
+        onClick={onClose}
+        className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-small font-medium text-brand-700 hover:bg-brand-700/10"
+      >
+        <Icon name="receipt_long" /> {t("budgetSwitcher.suggestFromStatements")}
+      </Link>
+      {canFreshStart && (
+        <button
+          type="button"
+          onClick={onFreshStart}
+          className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-start text-small font-medium text-brand-700 hover:bg-brand-700/10"
+        >
+          <Icon name="restart_alt" /> {t("budgetSwitcher.makeFreshStart")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * An owned budget's name in the list. A Fresh Start's archive (ADR 0030)
+ * has a long name ("Home (Archived 2026-12-27)"), so it wraps instead of
+ * being cut off, with a small "Archived" tag under it.
+ */
+function BudgetRowName({ budget }: { budget: BudgetOption }) {
+  const t = useTranslations();
+  if (!budget.archived) return <span className="block truncate">{budget.name}</span>;
+  return (
+    <>
+      <span className="block break-words">{budget.name}</span>
+      {/* Hidden from screen readers: the name already says "Archived". */}
+      <span aria-hidden="true" className="mt-0.5 inline-block rounded-full bg-neutral-100 px-1.5 text-[10px] font-medium text-neutral-600">
+        {t("budgetSwitcher.archived")}
+      </span>
+    </>
+  );
+}
+
+/**
  * The pencil on the current budget's row in the open menu that starts
  * renaming it (#297: moved off the sidebar, beside the budget button).
  */
@@ -178,7 +246,7 @@ function RenameBudgetButton({ shown, onClick }: { shown: boolean; onClick: () =>
       type="button"
       onClick={onClick}
       title={t("sidebar.renameBudget")}
-      className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+      className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
     >
       <Icon name="edit" label={t("sidebar.renameBudget")} />
     </button>
@@ -225,6 +293,11 @@ function RenameBudgetButton({ shown, onClick }: { shown: boolean; onClick: () =>
  * default Budget (#189), the one they land on after signing out or on a
  * new device. The star is filled on the current default, and clicking it
  * there clears the default. Setting a default doesn't switch budgets.
+ *
+ * The menu's footer has "Make a Fresh Start" (ADR 0030) for the current
+ * budget when the user owns it and it isn't already an archive, as in
+ * YNAB's plan menu. A Fresh Start's archives stay in the lists with an
+ * "Archived" tag and can be opened or deleted like any other budget.
  */
 export function BudgetSwitcherList({
   currentBudget,
@@ -236,6 +309,7 @@ export function BudgetSwitcherList({
   createBudget,
   renameBudget,
   deleteBudget,
+  freshStartBudget,
   sendInvite,
   cancelInvite,
   resendInvite,
@@ -252,8 +326,10 @@ export function BudgetSwitcherList({
   createBudget: (formData: FormData) => Promise<void>;
   renameBudget: (formData: FormData) => Promise<void>;
   deleteBudget: (formData: FormData) => Promise<void>;
+  freshStartBudget: (formData: FormData) => Promise<void>;
   leaveBudget: (formData: FormData) => Promise<void>;
 }) {
+  const [freshStarting, setFreshStarting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(currentBudget.name);
@@ -267,17 +343,13 @@ export function BudgetSwitcherList({
   const deleteAction = useServerAction(deleteBudget);
   const leaveAction = useServerAction(leaveBudget);
 
-  const pending =
-    switchAction.pending ||
-    defaultAction.pending ||
-    renameAction.pending ||
-    deleteAction.pending ||
-    leaveAction.pending;
-  const actionError =
-    switchAction.error ||
-    defaultAction.error ||
-    deleteAction.error ||
-    leaveAction.error;
+  const pending = [switchAction, defaultAction, renameAction, deleteAction, leaveAction].some(
+    (action) => action.pending,
+  );
+  // Rename shows its own error beside its field.
+  const actionError = [switchAction, defaultAction, deleteAction, leaveAction].find(
+    (action) => action.error,
+  )?.error;
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the popover's w-64
     onDismiss: () => {
@@ -342,7 +414,7 @@ export function BudgetSwitcherList({
         aria-pressed={budget.isDefault}
         className={
           "shrink-0 rounded-sm p-1 hover:bg-neutral-100 " +
-          (budget.isDefault ? "text-warning" : "text-neutral-400 hover:text-neutral-600")
+          (budget.isDefault ? "text-warning" : "text-neutral-500 hover:text-neutral-600")
         }
       >
         <Icon name="star" filled={budget.isDefault} label={label} />
@@ -524,7 +596,7 @@ export function BudgetSwitcherList({
                           onClick={() => handleSwitch(b.id)}
                           className="min-w-0 flex-1 text-start"
                         >
-                          <span className="block truncate">{b.name}</span>
+                          <BudgetRowName budget={b} />
                         </button>
                         {defaultToggle(b)}
                         <RenameBudgetButton
@@ -552,7 +624,7 @@ export function BudgetSwitcherList({
                           type="button"
                           onClick={() => toggleExpanded(b.id)}
                           title={t("budgetSwitcher.manageCollaborators")}
-                          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+                          className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
                         >
                           <Icon
                             name={expandedId === b.id ? "expand_less" : "person_add"}
@@ -566,7 +638,7 @@ export function BudgetSwitcherList({
                             setConfirmText("");
                           }}
                           title={t("budgetSwitcher.deleteBudget")}
-                          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-danger/10 hover:text-danger"
+                          className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-danger/10 hover:text-danger"
                         >
                           <Icon name="delete" label={t("budgetSwitcher.deleteBudget")} />
                         </button>
@@ -610,6 +682,7 @@ export function BudgetSwitcherList({
                         type="button"
                         disabled={pending}
                         onClick={() => handleSwitch(b.id)}
+                        title={b.name}
                         className="min-w-0 flex-1 text-start"
                       >
                         <span className="block truncate">
@@ -633,9 +706,22 @@ export function BudgetSwitcherList({
                 </ul>
               </div>
             )}
+
+            <BudgetMenuFooter
+              budgets={budgets}
+              currentBudgetId={currentBudget.id}
+              setMenuOpen={setOpen}
+              setFreshStarting={setFreshStarting}
+            />
           </div>,
           document.body,
         )}
+      <FreshStartDialog
+        open={freshStarting}
+        budget={currentBudget}
+        freshStartBudget={freshStartBudget}
+        onClose={() => setFreshStarting(false)}
+      />
       {newBudget && (
         <BudgetTemplateDialog
           budget={newBudget}

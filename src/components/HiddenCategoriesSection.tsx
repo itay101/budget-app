@@ -67,7 +67,7 @@ export function HiddenCategoriesSection({
         <span className="min-w-20 truncate" title={`${category.name} — ${category.groupName}`}>
           <bdi>{category.name}</bdi>
         </span>
-        <span className="min-w-0 truncate text-small font-normal text-neutral-400 lg:hidden 2xl:inline">
+        <span className="min-w-0 truncate text-small font-normal text-neutral-500 lg:hidden 2xl:inline">
           — <bdi>{category.groupName}</bdi>
         </span>
         <CategoryEditButton
@@ -80,7 +80,7 @@ export function HiddenCategoriesSection({
           onClick={() => handleUnhide(category.id)}
           disabled={unhideAction.pending}
           title={tCategory("unhide")}
-          className="shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-200 hover:text-neutral-600 disabled:opacity-50"
+          className="shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-600 disabled:opacity-50"
         >
           <Icon name="visibility" label={tCategory("unhide")} />
         </button>
@@ -95,7 +95,7 @@ export function HiddenCategoriesSection({
         <span>{t("heading", { count: categories.length })}</span>
         <span
           title={t("explainer")}
-          className="text-neutral-400"
+          className="text-neutral-500"
         >
           <Icon name="lock" label={t("explainer")} />
         </span>

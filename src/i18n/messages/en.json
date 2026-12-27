@@ -193,7 +193,8 @@
       "category": "Category",
       "targetColumn": "Target · {month}",
       "noGroups": "No category groups yet. Use the “Add” button above to get started.",
-      "noMatches": "No categories match this filter in {month}."
+      "noMatches": "No categories match this filter in {month}.",
+      "budgetedFor": "Budgeted for {category}"
     },
     "group": {
       "deleteConfirm": "Delete the \"{group}\" category group? This can't be undone.",
@@ -298,7 +299,8 @@
         "credit_overspent": "Credit overspending",
         "snoozed": "Snoozed",
         "none": "No target"
-      }
+      },
+      "progressBar": "Target progress"
     },
     "targetEditor": {
       "formLabel": "Target",
@@ -533,7 +535,10 @@
     "collaboratorCount": "{count, plural, one {# collaborator} other {# collaborators}}",
     "pendingCount": "{count} pending",
     "manageCollaborators": "Manage collaborators",
-    "leave": "Leave"
+    "leave": "Leave",
+    "suggestFromStatements": "Suggest from statements",
+    "makeFreshStart": "Make a Fresh Start",
+    "archived": "Archived"
   },
   "collaborators": {
     "pending": "pending",
@@ -556,6 +561,19 @@
     "startBlank": "Start Blank",
     "creating": "Creating…",
     "pick": "Pick {name}"
+  },
+  "freshStart": {
+    "title": "Make a Fresh Start",
+    "intro": "You'll get a new budget with the same setup as “{name}”, starting today, with nothing assigned yet. “{name}” is kept as an archive you can open any time.",
+    "keepsTitle": "Comes with you",
+    "keeps": "Accounts, category groups and categories, targets, expected income, payees and rename rules, flag names, scheduled transactions and collaborators.",
+    "clearsTitle": "Stays in the archive",
+    "clears": "Every transaction and every assigned amount. Closed accounts stay behind too.",
+    "balances": "Each account starts at zero, like YNAB. Reconcile it in the new budget by editing its Starting Balance to your bank's balance, then assign that money again.",
+    "archive": "The old budget gets “Archived” and today's date in its name. Its scheduled transactions move to the new budget, so the archive stops changing. You can delete it later.",
+    "newName": "Name of the new budget",
+    "submit": "Make a Fresh Start",
+    "making": "Making a Fresh Start…"
   },
   "templates": {
     "blank": {
@@ -848,7 +866,9 @@
     "renameRuleNotFound": "That rename rule no longer exists",
     "renameRuleTextRequired": "Enter the text the imported payee name should match",
     "renameRuleTextTooLong": "A rule's text can be at most {max} characters",
-    "renameRuleDuplicate": "{payee} already has a rule like this one"
+    "renameRuleDuplicate": "{payee} already has a rule like this one",
+    "statementCardsInvalid": "Check the card names and amounts and try again",
+    "budgetArchived": "This budget is an archive. Make a Fresh Start from the budget you use now."
   },
   "reflect": {
     "tabs": {
@@ -955,7 +975,8 @@
     "back": "Back",
     "select": {
       "intro": "Choose a CSV or Excel (.xlsx) file exported from your bank. You'll be able to match its columns and review every row before anything is imported.",
-      "legacyNote": "Legacy .xls files aren't supported yet - re-save as .xlsx or CSV first."
+      "legacyNote": "Legacy .xls files aren't supported yet - re-save as .xlsx or CSV first.",
+      "fileLabel": "Bank export file"
     },
     "fileErrors": {
       "legacyXls": "Legacy .xls files aren't supported - re-save as .xlsx or CSV first.",
@@ -1001,7 +1022,8 @@
       "singleColumn": "Single column",
       "splitColumns": "Separate Inflow / Outflow",
       "flipNote": "This account carries a balance as debt, so amounts are automatically flipped (positive → outflow, negative → inflow) - a statement's charge amount is usually a plain positive number even though it's money owed.",
-      "continue": "Continue to preview"
+      "continue": "Continue to preview",
+      "useRowAsHeader": "Row {row} is the header row"
     },
     "preview": {
       "parsed": "{count, plural, one {# row} other {# rows}} parsed",
@@ -1015,7 +1037,8 @@
         "date": "Date",
         "payee": "Payee",
         "memo": "Memo",
-        "amount": "Amount"
+        "amount": "Amount",
+        "include": "Import"
       },
       "possibleDuplicate": "Possible duplicate",
       "rowErrors": {
@@ -1023,7 +1046,8 @@
         "amount": "Invalid or missing amount"
       },
       "importing": "Importing…",
-      "importCount": "{count, plural, one {Import # transaction} other {Import # transactions}}"
+      "importCount": "{count, plural, one {Import # transaction} other {Import # transactions}}",
+      "includeRow": "Import row {row}"
     }
   },
   "importReview": {
@@ -1126,6 +1150,101 @@
     "currency": "Currency",
     "changeLater": "You can rename the categories and change these later.",
     "submit": "Create my budget"
+  },
+  "statements": {
+    "title": "Suggest from statements",
+    "subtitle": "Upload your bank account's statement. The app finds the credit cards it paid and offers to open them.",
+    "stepsLabel": "Steps",
+    "steps": {
+      "upload": "Bank statement",
+      "cards": "Cards",
+      "spending": "Spending"
+    },
+    "upload": {
+      "intro": "Choose a CSV or Excel file of your bank account's last {months} months.",
+      "privacy": "The file is read here in your browser to find your cards, and it isn't saved.",
+      "fileLabel": "Bank statement file",
+      "unreadable": "That file couldn't be read. Try a CSV or .xlsx export from your bank."
+    },
+    "detecting": "Reading the columns of {name}…",
+    "detectingMasked": "Only a masked sample of the first rows is sent to find the columns: every number and letter in it is hidden.",
+    "skipDetection": "Choose the columns myself",
+    "mapping": {
+      "intro": "Match {name}'s columns. Only Date and an amount are required.",
+      "detectionFailed": "The columns couldn't be detected automatically, so choose them below.",
+      "noRows": "No row could be read with these columns. Check the header row, Date and amount.",
+      "continue": "Find my cards"
+    },
+    "chooseAnother": "Choose another file",
+    "cards": {
+      "read": "Read {rows} transactions from {from} to {to}.",
+      "fewMonths": "{months, plural, one {That's # month} other {That's # months}}; {asked} give better suggestions.",
+      "intro": "These cards were paid from this account. Tick the ones to open and enter what each owes today.",
+      "noneFound": "No card payments were found in this statement. You can still add a card yourself.",
+      "include": "Open {name}",
+      "newCard": "new card",
+      "name": "Card name",
+      "namePlaceholder": "Card name",
+      "seen": "{charges, plural, one {# charge} other {# charges}}, about {average} a month",
+      "alreadyOpen": "Already open in this budget.",
+      "owed": "Owed today",
+      "owedHelp": "Owed today is the card's current balance from its app or website, including charges not billed yet.",
+      "add": "Add a card",
+      "open": "{count, plural, =0 {Open cards} one {Open # card} other {Open # cards}}",
+      "skip": "Skip cards"
+    },
+    "done": {
+      "opened": "{count, plural, =0 {No cards were opened.} one {# card is open.} other {# cards are open.}}",
+      "skipped": "Skipped because an account of that name already exists: {names}",
+      "next": "Each card has its own payment category on the budget page.",
+      "toBudget": "Go to the budget",
+      "sortSpending": "Sort my spending"
+    },
+    "cancel": "Cancel",
+    "cardFiles": {
+      "explain": "Add each card's own statement for the same months, so its purchases are sorted too. A card without one counts as its monthly charge.",
+      "none": "No statement: counted as its monthly charge",
+      "read": "{rows} transactions read from {file}",
+      "add": "Add its statement",
+      "remove": "Remove",
+      "intro": "Choose the CSV or Excel statement of {name} for the same months.",
+      "fileLabel": "Statement file for {name}",
+      "continue": "Sort my spending",
+      "readFile": "Read this statement"
+    },
+    "spending": {
+      "sorting": "Sorting {count, plural, one {# payee} other {# payees}} into groups…",
+      "sorted": "Here's your spending by group. Change any payee's group below.",
+      "manual": "Pick a group for each payee below. Each one starts as Other.",
+      "sent": "Only payee names are sent to the app's AI to sort them, never amounts or dates.",
+      "none": "No spending was found in these statements.",
+      "byGroup": "Spending by group, a month on average over {months, plural, one {# month} other {# months}}",
+      "perMonth": "{amount} a month",
+      "payeeTotal": "About {amount} a month",
+      "cardLump": "Card charges with no statement added",
+      "groupFor": "Group for {name}",
+      "showAll": "Show all {count} payees"
+    },
+    "groups": {
+      "housing": "Housing",
+      "utilities": "Bills & utilities",
+      "groceries": "Groceries",
+      "dining": "Eating out",
+      "transport": "Transport & car",
+      "health": "Health",
+      "insurance": "Insurance",
+      "kids": "Kids & education",
+      "shopping": "Shopping",
+      "subscriptions": "Subscriptions",
+      "leisure": "Fun & leisure",
+      "travel": "Travel",
+      "gifts": "Gifts & donations",
+      "pets": "Pets",
+      "fees": "Fees & interest",
+      "cash": "Cash withdrawals",
+      "other": "Other",
+      "notSpending": "Not spending"
+    }
   },
   "appInvites": {
     "title": "Invites",

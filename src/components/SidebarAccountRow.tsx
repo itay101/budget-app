@@ -91,11 +91,14 @@ export function SidebarAccountRow({
       <Link
         href={`/accounts/${account.id}`}
         className={
-          "flex min-h-9 items-center justify-between gap-2 rounded-lg ps-9 pe-3 text-body hover:bg-neutral-100 " +
-          (account.closed ? "opacity-60 hover:opacity-100" : "")
+          "flex min-h-9 items-center justify-between gap-2 rounded-lg ps-9 pe-3 text-body hover:bg-neutral-100"
         }
       >
-        <span className="truncate text-neutral-700">{account.name}</span>
+        {/* A closed account reads quieter in a lighter text colour, not
+            faded with opacity, so it still passes AA contrast. */}
+        <span className={"truncate " + (account.closed ? "text-neutral-500" : "text-neutral-700")}>
+          {account.name}
+        </span>
         <span dir="ltr" className={"shrink-0 " + balanceClassName}>
           {balance}
         </span>

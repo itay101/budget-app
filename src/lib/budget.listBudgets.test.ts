@@ -72,6 +72,7 @@ describe("listBudgets", () => {
         isOwner: true,
         ownerEmail: "owner@example.com",
         isDefault: false,
+        archived: false,
         collaborators: [
           { userId: "collaborator-1", email: "collaborator@example.com" },
         ],
@@ -101,6 +102,7 @@ describe("listBudgets", () => {
         isOwner: true,
         ownerEmail: "owner@example.com",
         isDefault: false,
+        archived: false,
         collaborators: [],
         pendingInvites: [],
       },
@@ -137,6 +139,7 @@ describe("listBudgets", () => {
         isOwner: false,
         ownerEmail: "another-owner@example.com",
         isDefault: false,
+        archived: false,
         collaborators: [],
         pendingInvites: [],
       },

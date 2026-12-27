@@ -1,4 +1,4 @@
-import { buildImportPreview, parseSplitAmount, type ColumnMapping } from "./importPreview";
+import { buildImportPreview, isMappingComplete, parseSplitAmount, type ColumnMapping } from "./importPreview";
 
 const single: ColumnMapping = {
   date: 0,
@@ -89,5 +89,17 @@ describe("buildImportPreview", () => {
       flipSign: false,
     });
     expect(rows[0].date).toBe("2026-08-03");
+  });
+});
+
+describe("isMappingComplete", () => {
+  const base: ColumnMapping = { date: 0, payee: null, memo: null, amountMode: "single", amount: 1, inflow: null, outflow: null };
+
+  it("needs a Date column and the amount column(s) for the mode", () => {
+    expect(isMappingComplete(base)).toBe(true);
+    expect(isMappingComplete({ ...base, date: null })).toBe(false);
+    expect(isMappingComplete({ ...base, amount: null })).toBe(false);
+    expect(isMappingComplete({ ...base, amountMode: "split", amount: null })).toBe(false);
+    expect(isMappingComplete({ ...base, amountMode: "split", amount: null, outflow: 2 })).toBe(true);
   });
 });

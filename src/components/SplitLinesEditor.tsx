@@ -129,7 +129,7 @@ export function SplitLinesEditor({
               type="button"
               onClick={() => onChange(lines.filter((_, i) => i !== index))}
               title={t("splits.removeLine")}
-              className="justify-self-end rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+              className="justify-self-end rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600"
             >
               <Icon name="close" label={t("splits.removeLine")} className="text-[1.1em]" />
             </button>

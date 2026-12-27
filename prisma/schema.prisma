@@ -18,8 +18,8 @@ datasource db {
 // budget's currency. A user who wants to track money in more than one
 // currency opens a separate budget per currency (see the partial unique
 // index on `(ownerId, currency)` added in migrations — "partial" because
-// it only applies `WHERE deleted = false`, so a deleted budget frees its
-// currency up for reuse; Prisma's schema DSL can't express that, which is
+// it only applies `WHERE deleted = false AND "archivedAt" IS NULL`, so a
+// deleted or archived budget frees its currency up for reuse; Prisma's schema DSL can't express that, which is
 // why it isn't declared as an `@@unique` here) rather than mixing
 // currencies within one. Scoped per-owner (not a bare `currency` unique
 // constraint) as of 20260913150000_budget_owner_not_null — otherwise two
@@ -33,6 +33,13 @@ model Budget {
   // is left to a future cleanup job that doesn't exist yet. A deleted
   // budget is invisible to every query in src/lib/budget.ts.
   deleted               Boolean                @default(false)
+  // Fresh Start (ADR 0030): set when this Budget was archived by a Fresh
+  // Start, which copied its setup into a new Budget. An archived Budget
+  // stays open and readable like any other, but it no longer holds its
+  // currency: the partial unique index on (ownerId, currency) only covers
+  // Budgets that are neither deleted nor archived, so the new Budget can
+  // take the same currency.
+  archivedAt            DateTime?
   // The single User this Budget belongs to (ADR 0001 — a direct FK, not a
   // membership row, so "who owns this" is always exactly one unambiguous
   // value). `onDelete: Restrict` is defensive: in practice a User row is
