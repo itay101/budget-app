@@ -1,4 +1,5 @@
 import {
+  cardsForSpending,
   cardsReadyToOpen,
   heuristicMapping,
   initialCardDrafts,
@@ -101,6 +102,39 @@ describe("cardsReadyToOpen", () => {
     ).toEqual([
       { name: "Max 5555", owed: 120.5 },
       { name: "No amount", owed: 0 },
+    ]);
+  });
+});
+
+describe("readStatementRows with flipSign", () => {
+  it("reads a card statement's plain positive purchases as money out", () => {
+    const table = [
+      ["Date", "Merchant", "Amount"],
+      ["2026-06-05", "Shufersal", "300.00"],
+      ["2026-06-09", "Shufersal", "-60.00"],
+    ];
+    const rows = readStatementRows(table, { headerRowIndex: 0, mapping: heuristicMapping(table[0]), dateOrder: "auto" }, true);
+    expect(rows.map((r) => r.amount)).toEqual([-300_000, 60_000]);
+  });
+});
+
+describe("cardsForSpending", () => {
+  const draft = (change: Partial<CardDraft>): CardDraft => ({ key: "k", found: null, included: true, name: "Card", owed: "", ...change });
+
+  it("keeps ticked named cards and cards the Budget already has, not unticked ones", () => {
+    expect(
+      cardsForSpending(
+        [
+          draft({ key: "a", name: " Max " }),
+          draft({ key: "b", name: "Cal", included: false }),
+          draft({ key: "c", name: "Unticked", included: false }),
+          draft({ key: "d", name: "  " }),
+        ],
+        ["cal"],
+      ),
+    ).toEqual([
+      { key: "a", name: "Max" },
+      { key: "b", name: "Cal" },
     ]);
   });
 });

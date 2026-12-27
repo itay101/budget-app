@@ -1140,7 +1140,7 @@
     "steps": {
       "upload": "Bank statement",
       "cards": "Cards",
-      "done": "Done"
+      "spending": "Spending"
     },
     "upload": {
       "intro": "Choose a CSV or Excel file of your bank account's last {months} months.",
@@ -1172,13 +1172,60 @@
       "owed": "Owed today",
       "owedHelp": "Owed today is the card's current balance from its app or website, including charges not billed yet.",
       "add": "Add a card",
-      "open": "{count, plural, =0 {Open cards} one {Open # card} other {Open # cards}}"
+      "open": "{count, plural, =0 {Open cards} one {Open # card} other {Open # cards}}",
+      "skip": "Skip cards"
     },
     "done": {
       "opened": "{count, plural, =0 {No cards were opened.} one {# card is open.} other {# cards are open.}}",
       "skipped": "Skipped because an account of that name already exists: {names}",
       "next": "Each card has its own payment category on the budget page.",
-      "toBudget": "Go to the budget"
+      "toBudget": "Go to the budget",
+      "sortSpending": "Sort my spending"
+    },
+    "cancel": "Cancel",
+    "cardFiles": {
+      "explain": "Add each card's own statement for the same months, so its purchases are sorted too. A card without one counts as its monthly charge.",
+      "none": "No statement: counted as its monthly charge",
+      "read": "{rows} transactions read from {file}",
+      "add": "Add its statement",
+      "remove": "Remove",
+      "intro": "Choose the CSV or Excel statement of {name} for the same months.",
+      "fileLabel": "Statement file for {name}",
+      "continue": "Sort my spending",
+      "readFile": "Read this statement"
+    },
+    "spending": {
+      "sorting": "Sorting {count, plural, one {# payee} other {# payees}} into groups…",
+      "sorted": "Here's your spending by group. Change any payee's group below.",
+      "manual": "Pick a group for each payee below. Each one starts as Other.",
+      "sent": "Only payee names are sent to the app's AI to sort them, never amounts or dates.",
+      "none": "No spending was found in these statements.",
+      "byGroup": "Spending by group, a month on average over {months, plural, one {# month} other {# months}}",
+      "perMonth": "{amount} a month",
+      "payeeTotal": "About {amount} a month",
+      "cardLump": "Card charges with no statement added",
+      "groupFor": "Group for {name}",
+      "showAll": "Show all {count} payees"
+    },
+    "groups": {
+      "housing": "Housing",
+      "utilities": "Bills & utilities",
+      "groceries": "Groceries",
+      "dining": "Eating out",
+      "transport": "Transport & car",
+      "health": "Health",
+      "insurance": "Insurance",
+      "kids": "Kids & education",
+      "shopping": "Shopping",
+      "subscriptions": "Subscriptions",
+      "leisure": "Fun & leisure",
+      "travel": "Travel",
+      "gifts": "Gifts & donations",
+      "pets": "Pets",
+      "fees": "Fees & interest",
+      "cash": "Cash withdrawals",
+      "other": "Other",
+      "notSpending": "Not spending"
     }
   }
 }

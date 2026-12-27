@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { OpenedCards } from "./StatementCardsStep";
-import { primaryButtonClass } from "./styles";
+import { primaryButtonClass, quietButtonClass } from "./styles";
 
-/** Step 3: what was opened, each a link to its account. */
-export function StatementDoneStep({ result }: { result: OpenedCards }) {
+/** After the cards step: what was opened, each a link to its account, and the way on to spending. */
+export function StatementDoneStep({ result, onContinue }: { result: OpenedCards; onContinue: () => void }) {
   const t = useTranslations("statements.done");
   return (
     <div className="space-y-200" role="status">
@@ -22,9 +22,14 @@ export function StatementDoneStep({ result }: { result: OpenedCards }) {
       </ul>
       {result.skipped.length > 0 && <p className="text-small text-neutral-600">{t("skipped", { names: result.skipped.join(", ") })}</p>}
       <p className="text-small text-neutral-600">{t("next")}</p>
-      <Link href="/budget" className={"inline-block " + primaryButtonClass}>
-        {t("toBudget")}
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onContinue} className={primaryButtonClass}>
+          {t("sortSpending")}
+        </button>
+        <Link href="/budget" className={quietButtonClass}>
+          {t("toBudget")}
+        </Link>
+      </div>
     </div>
   );
 }

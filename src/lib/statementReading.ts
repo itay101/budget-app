@@ -31,13 +31,18 @@ export function heuristicMapping(headerRow: string[]): ColumnMapping {
   };
 }
 
-/** Every data row under the header that parses with `settings`; a row that doesn't is left out. */
-export function readStatementRows(table: string[][], settings: ReadingSettings): StatementRow[] {
+/**
+ * Every data row under the header that parses with `settings`; a row that
+ * doesn't is left out. `flipSign` is for a card statement, whose single
+ * amount column shows a purchase as a plain positive number (File Import
+ * flips the same way for a card account).
+ */
+export function readStatementRows(table: string[][], settings: ReadingSettings, flipSign = false): StatementRow[] {
   return buildImportPreview({
     dataRows: table.slice(settings.headerRowIndex + 1),
     mapping: settings.mapping,
     dateOrder: settings.dateOrder,
-    flipSign: false,
+    flipSign,
   })
     .filter((r) => !r.error)
     // The preview's amounts are in currency units (File Import converts on
@@ -84,4 +89,18 @@ export function cardsReadyToOpen(
   return drafts
     .filter((c) => c.included && c.name.trim() && !isAccountNameTaken(c.name, accountNames))
     .map((c) => ({ name: c.name.trim(), owed: Number(c.owed) || 0 }));
+}
+
+/**
+ * The cards whose spending the next steps look at: each found card that's
+ * open or being opened, and each card the user added and named. A found
+ * card the user unticked is left out (it may not be a card).
+ */
+export function cardsForSpending(
+  drafts: readonly CardDraft[],
+  accountNames: readonly string[],
+): { key: string; name: string }[] {
+  return drafts
+    .filter((c) => c.name.trim() && (c.included || isAccountNameTaken(c.name, accountNames)))
+    .map((c) => ({ key: c.key, name: c.name.trim() }));
 }
