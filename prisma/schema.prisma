@@ -25,21 +25,31 @@ datasource db {
 // constraint) as of 20260913150000_budget_owner_not_null — otherwise two
 // different Users could never each have their own USD budget.
 model Budget {
-  id                    String                 @id @default(cuid())
-  name                  String
-  currency              String                 @default("USD")
+  id                       String                 @id @default(cuid())
+  name                     String
+  currency                 String                 @default("USD")
   // Soft delete: deleteBudget (src/app/budgets/actions.ts) sets this and
   // closes the budget's accounts, but never removes rows — actual removal
   // is left to a future cleanup job that doesn't exist yet. A deleted
   // budget is invisible to every query in src/lib/budget.ts.
-  deleted               Boolean                @default(false)
+  deleted                  Boolean                @default(false)
   // Fresh Start (ADR 0030): set when this Budget was archived by a Fresh
   // Start, which copied its setup into a new Budget. An archived Budget
   // stays open and readable like any other, but it no longer holds its
   // currency: the partial unique index on (ownerId, currency) only covers
   // Budgets that are neither deleted nor archived, so the new Budget can
   // take the same currency.
-  archivedAt            DateTime?
+  archivedAt               DateTime?
+  // The Getting started checklist on the budget page (#332): when it was
+  // hidden, by the person or because all its steps were done. Only a first
+  // Budget made by the language and currency question starts with null,
+  // which shows it; every other Budget is hidden from the moment it's made.
+  gettingStartedHiddenAt   DateTime?              @default(now())
+  // When each Getting started step was first done (#332). Saved once and
+  // never cleared, so progress stays put across devices and sign-outs, and
+  // a step doesn't untick when, say, new income lifts Ready to Assign.
+  gettingStartedAccountAt  DateTime?
+  gettingStartedAssignedAt DateTime?
   // The single User this Budget belongs to (ADR 0001 — a direct FK, not a
   // membership row, so "who owns this" is always exactly one unambiguous
   // value). `onDelete: Restrict` is defensive: in practice a User row is
@@ -50,24 +60,24 @@ model Budget {
   // 20260913150000_budget_owner_not_null migration — it shipped nullable
   // for one migration first; see that migration's comment and ADR 0006
   // for why.
-  ownerId               String                 @db.Uuid
-  owner                 User                   @relation("BudgetOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
-  accounts              Account[]
-  categoryGroups        CategoryGroup[]
-  payees                Payee[]
-  payeeRenameRules      PayeeRenameRule[]
-  memberships           BudgetMembership[]
-  invites               Invite[]
-  auditEntries          AuditEntry[]
-  flagNames             BudgetFlagName[]
-  scheduledTransactions ScheduledTransaction[]
-  expectedIncomes       ExpectedIncome[]
-  statementAnalysis     StatementAnalysis?
+  ownerId                  String                 @db.Uuid
+  owner                    User                   @relation("BudgetOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  accounts                 Account[]
+  categoryGroups           CategoryGroup[]
+  payees                   Payee[]
+  payeeRenameRules         PayeeRenameRule[]
+  memberships              BudgetMembership[]
+  invites                  Invite[]
+  auditEntries             AuditEntry[]
+  flagNames                BudgetFlagName[]
+  scheduledTransactions    ScheduledTransaction[]
+  expectedIncomes          ExpectedIncome[]
+  statementAnalysis        StatementAnalysis?
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
-  defaultForUsers       User[]                 @relation("UserDefaultBudget")
+  defaultForUsers          User[]                 @relation("UserDefaultBudget")
 }
 
 enum AccountType {
@@ -645,13 +655,6 @@ model ApiRequestWindow {
   @@id([grantId, windowStart])
 }
 
-/// An App Invite (ADR 0026): lets someone into the app to start a Budget of
-/// their own. Only the App Admin sends one (src/lib/appAdmin.ts). Unlike a
-/// Collaborator Invite (`Invite`) it names no Budget. Sending it calls
-/// `auth.admin.inviteUserByEmail`, which emails the person and marks their
-/// auth user as invited (`invited_at`), which is what the sign-in gate
-/// (src/lib/signInGate.ts) lets in. It also carries a one-time link for the
-/// App Admin to send themselves: only the token's hash is stored.
 // The Statement Tool's saved analysis (ADR 0032): one per Budget, so its
 // users can pick up where they left off on any device. Derived figures only
 // (payee names and their groups, what each came to by month, the goals),
@@ -667,6 +670,13 @@ model StatementAnalysis {
   updatedAt DateTime @updatedAt
 }
 
+/// An App Invite (ADR 0026): lets someone into the app to start a Budget of
+/// their own. Only the App Admin sends one (src/lib/appAdmin.ts). Unlike a
+/// Collaborator Invite (`Invite`) it names no Budget. Sending it calls
+/// `auth.admin.inviteUserByEmail`, which emails the person and marks their
+/// auth user as invited (`invited_at`), which is what the sign-in gate
+/// (src/lib/signInGate.ts) lets in. It also carries a one-time link for the
+/// App Admin to send themselves: only the token's hash is stored.
 model AppInvite {
   id        String    @id @default(cuid())
   // Lower-cased on write. One App Invite per email at a time.
