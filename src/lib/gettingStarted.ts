@@ -121,6 +121,28 @@ export async function hideGettingStarted(budgetId: string, now: Date = new Date(
   });
 }
 
+/**
+ * The optional statement step (#345, plan #336): "Get suggestions from your
+ * bank statement", which opens the Statement Tool. It has no tick and isn't
+ * one of the three steps, so it never holds the checklist back and isn't
+ * counted in its progress; hiding the checklist hides it too. Running the
+ * tool is a choice, not part of a working budget, and nothing in the
+ * Budget's data shows it was "done": applying suggestions is optional too.
+ * What it does read is whether an analysis is saved (ADR 0032), so it can
+ * offer to pick that one up instead of starting over.
+ */
+export type StatementStep = "start" | "resume";
+
+export function statementStep(savedAnalysisAt: Date | null): StatementStep {
+  return savedAnalysisAt === null ? "start" : "resume";
+}
+
+/** When the Budget's Statement Tool analysis was last saved, if it is. */
+export async function savedStatementAnalysisAt(budgetId: string): Promise<Date | null> {
+  const row = await prisma.statementAnalysis.findUnique({ where: { budgetId }, select: { updatedAt: true } });
+  return row?.updatedAt ?? null;
+}
+
 /** How many open accounts the Budget has. */
 export function countOpenAccounts(budgetId: string): Promise<number> {
   return prisma.account.count({ where: { budgetId, closed: false } });

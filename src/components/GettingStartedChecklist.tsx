@@ -1,11 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { useFormatError } from "@/components/useServerAction";
 import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
-import type { GettingStartedSteps } from "@/lib/gettingStarted";
+import type { GettingStartedSteps, StatementStep } from "@/lib/gettingStarted";
 
 type Option = { value: string; label: string };
 
@@ -20,10 +21,13 @@ const primaryButton =
  * steps to a working budget, ticked from the Budget's own data. Step 1
  * has a Change sheet; step 2 adds the first account in place; step 3 is
  * done when Ready to Assign reaches zero. Hide puts it away for good.
+ * After the account comes an optional step that opens the Statement Tool
+ * (#345): it has no tick and isn't counted, so it never holds the list back.
  */
 export function GettingStartedChecklist({
   budgetId,
   steps,
+  statement,
   setup,
   options,
   canChangeCurrency,
@@ -33,6 +37,7 @@ export function GettingStartedChecklist({
 }: {
   budgetId: string;
   steps: GettingStartedSteps;
+  statement: StatementStep;
   setup: { name: string; currency: string; locale: string; summary: string };
   options: { currencies: Option[]; locales: Option[] };
   canChangeCurrency: boolean;
@@ -200,13 +205,9 @@ export function GettingStartedChecklist({
           )}
         </Step>
 
-        <Step done={steps.assigned} title={t(`assignTitle.${money}`)} doneLabel={t("doneLabel")} todoLabel={t("todoLabel")}>
-          {!steps.assigned && (
-            <p className="text-small text-neutral-600">
-              {steps.account ? t(`assignHint.${money}`) : t("assignAfterAccount")}
-            </p>
-          )}
-        </Step>
+        <StatementStepItem statement={statement} />
+
+        <AssignStep steps={steps} money={money} />
       </ol>
 
       {error && (
@@ -244,6 +245,47 @@ function Step({
       <div className="min-w-0 flex-1">
         <p className={`text-body font-medium ${done ? "text-neutral-600" : "text-neutral-800"}`}>{title}</p>
         {children}
+      </div>
+    </li>
+  );
+}
+
+/** Step 3: assign until Ready to Assign is zero, once there's an account. */
+function AssignStep({ steps, money }: { steps: GettingStartedSteps; money: "shekel" | "dollar" | "other" }) {
+  const t = useTranslations("gettingStarted");
+  return (
+    <Step done={steps.assigned} title={t(`assignTitle.${money}`)} doneLabel={t("doneLabel")} todoLabel={t("todoLabel")}>
+      {!steps.assigned && (
+        <p className="text-small text-neutral-600">
+          {steps.account ? t(`assignHint.${money}`) : t("assignAfterAccount")}
+        </p>
+      )}
+    </Step>
+  );
+}
+
+/**
+ * The optional statement step (#345): opens the Statement Tool, or picks up
+ * the analysis saved on the Budget. A dashed ring in place of a tick, since
+ * it can be skipped and isn't counted.
+ */
+function StatementStepItem({ statement }: { statement: StatementStep }) {
+  const t = useTranslations("gettingStarted");
+  const resume = statement === "resume";
+  return (
+    <li className="flex gap-200">
+      <span aria-hidden="true" className="size-6 shrink-0 rounded-full border border-dashed border-neutral-400" />
+      <div className="min-w-0 flex-1">
+        <p className="text-body font-medium text-neutral-800">
+          {t("statementTitle")}{" "}
+          <span className="ms-1 rounded-sm bg-neutral-100 px-1.5 py-0.5 text-small font-normal text-neutral-600">
+            {t("optional")}
+          </span>
+        </p>
+        <p className="text-small text-neutral-600">{t(resume ? "statementResumeHint" : "statementHint")}</p>
+        <Link href="/statements" className={`mt-200 inline-block ${quietButton}`}>
+          {t(resume ? "statementResume" : "statementOpen")}
+        </Link>
       </div>
     </li>
   );

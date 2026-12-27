@@ -6,10 +6,16 @@ import {
   hideGettingStarted,
   recordGettingStartedProgress,
   savedGettingStarted,
+  savedStatementAnalysisAt,
+  statementStep,
 } from "./gettingStarted";
 
 jest.mock("@/lib/prisma", () => ({
-  prisma: { budget: { updateMany: jest.fn() }, account: { count: jest.fn() } },
+  prisma: {
+    budget: { updateMany: jest.fn() },
+    account: { count: jest.fn() },
+    statementAnalysis: { findUnique: jest.fn() },
+  },
 }));
 
 const nothingSaved = { hiddenAt: null, accountAt: null, assignedAt: null };
@@ -142,5 +148,31 @@ describe("account counts", () => {
     expect(prisma.account.count).toHaveBeenCalledWith({ where: { budgetId: "budget-1", closed: false } });
     await countAllAccounts("budget-1");
     expect(prisma.account.count).toHaveBeenLastCalledWith({ where: { budgetId: "budget-1" } });
+  });
+});
+
+describe("statementStep", () => {
+  it("offers to start the statement tool when no analysis is saved", () => {
+    expect(statementStep(null)).toBe("start");
+  });
+
+  it("offers to pick up the analysis when one is saved", () => {
+    expect(statementStep(earlier)).toBe("resume");
+  });
+});
+
+describe("savedStatementAnalysisAt", () => {
+  it("reads when the Budget's analysis was last saved", async () => {
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue({ updatedAt: earlier } as never);
+    await expect(savedStatementAnalysisAt("budget-1")).resolves.toEqual(earlier);
+    expect(prisma.statementAnalysis.findUnique).toHaveBeenCalledWith({
+      where: { budgetId: "budget-1" },
+      select: { updatedAt: true },
+    });
+  });
+
+  it("is null when the Budget has no saved analysis", async () => {
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue(null);
+    await expect(savedStatementAnalysisAt("budget-1")).resolves.toBeNull();
   });
 });
