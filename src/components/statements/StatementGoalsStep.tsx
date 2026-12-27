@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { MoneyInput } from "@/components/MoneyInput";
 import { formatMilliunits } from "@/lib/money";
@@ -107,6 +107,7 @@ export function StatementGoalsStep({
   currency,
   monthlySpend,
   initialDrafts,
+  onDraftsChange,
   onContinue,
 }: {
   currency: string;
@@ -114,6 +115,8 @@ export function StatementGoalsStep({
   monthlySpend: number;
   /** The goals as they were, when the user comes back from the review. */
   initialDrafts: GoalDraft[];
+  /** Each change to the goals, to save the analysis (ADR 0032). */
+  onDraftsChange: (drafts: GoalDraft[]) => void;
   onContinue: (goals: Goal[], drafts: GoalDraft[]) => void;
 }) {
   const t = useTranslations("statements.goals");
@@ -121,6 +124,11 @@ export function StatementGoalsStep({
   const [drafts, setDrafts] = useState<GoalDraft[]>(initialDrafts);
   const nextId = useRef(Math.max(-1, ...initialDrafts.map((d) => d.id)) + 1);
   const goals = readGoals(drafts, today);
+  const onDraftsChangeRef = useRef(onDraftsChange);
+  useEffect(() => {
+    onDraftsChangeRef.current = onDraftsChange;
+  });
+  useEffect(() => onDraftsChangeRef.current(drafts), [drafts]);
 
   const add = (kind: GoalKind) =>
     setDrafts((current) => [

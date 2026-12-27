@@ -74,6 +74,7 @@ model Budget {
   flagNames                BudgetFlagName[]
   scheduledTransactions    ScheduledTransaction[]
   expectedIncomes          ExpectedIncome[]
+  statementAnalysis        StatementAnalysis?
   // Users who picked this Budget as their default (#189) — see
   // User.defaultBudgetId.
   defaultForUsers          User[]                 @relation("UserDefaultBudget")
@@ -652,6 +653,21 @@ model ApiRequestWindow {
   count       Int      @default(0)
 
   @@id([grantId, windowStart])
+}
+
+// The Statement Tool's saved analysis (ADR 0032): one per Budget, so its
+// users can pick up where they left off on any device. Derived figures only
+// (payee names and their groups, what each came to by month, the goals),
+// never a statement file or row; checked by parseSavedAnalysis
+// (src/lib/statementAnalysis.ts). Replaced on every save, removed by Start
+// over, and gone with its Budget.
+model StatementAnalysis {
+  id        String   @id @default(cuid())
+  budgetId  String   @unique
+  budget    Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 /// An App Invite (ADR 0026): lets someone into the app to start a Budget of

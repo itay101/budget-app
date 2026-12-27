@@ -5,7 +5,15 @@ import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
 import { currentBudgetMonth } from "@/lib/budgetMonth";
 import { effectiveTarget } from "@/lib/targets";
 import { StatementTool } from "@/components/statements/StatementTool";
-import { applyStatementPlan, detectStatementColumns, openStatementCards, sortStatementPayees } from "./actions";
+import { parseSavedAnalysis } from "@/lib/statementAnalysis";
+import {
+  applyStatementPlan,
+  clearStatementAnalysis,
+  detectStatementColumns,
+  openStatementCards,
+  saveStatementAnalysis,
+  sortStatementPayees,
+} from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +23,13 @@ export const dynamic = "force-dynamic";
  * and offers to open them, sorts the spending (with each card's own
  * statement where the user adds it) into groups, asks for goals, and
  * suggests categories and targets to add after review. Reached from the
- * sidebar's budget menu. Analysis only: no file is saved and no transaction
- * is written.
+ * sidebar's budget menu. No file and no transaction is saved; the analysis
+ * derived from them is kept in the Budget to pick up later (ADR 0032).
  */
 export default async function StatementsPage() {
   const [budget, t, locale] = await Promise.all([getCurrentBudget(), getTranslations(), getLocale()]);
   const month = currentBudgetMonth();
-  const [accounts, categories] = await Promise.all([
+  const [accounts, categories, saved] = await Promise.all([
     prisma.account.findMany({ where: { budgetId: budget.id }, select: { name: true } }),
     // The ordinary categories, for the review step to match names against
     // and to tell which already have a target this month.
@@ -29,6 +37,8 @@ export default async function StatementsPage() {
       where: { categoryGroup: { budgetId: budget.id, systemKind: null }, systemKind: null, paymentForAccountId: null },
       select: { name: true, targets: { where: { startMonth: { lte: month } }, orderBy: { startMonth: "desc" }, take: 1 } },
     }),
+    // The analysis saved last time (ADR 0032), to pick up where it was left.
+    prisma.statementAnalysis.findUnique({ where: { budgetId: budget.id }, select: { data: true, updatedAt: true } }),
   ]);
 
   return (
@@ -48,6 +58,10 @@ export default async function StatementsPage() {
         sortStatementPayees={sortStatementPayees}
         existingCategories={categories.map((c) => ({ name: c.name, hasTarget: effectiveTarget(c.targets, month) !== null }))}
         applyStatementPlan={applyStatementPlan}
+        savedAnalysis={saved ? parseSavedAnalysis(saved.data) : null}
+        savedAt={saved ? saved.updatedAt.toISOString() : null}
+        saveStatementAnalysis={saveStatementAnalysis}
+        clearStatementAnalysis={clearStatementAnalysis}
       />
     </div>
   );

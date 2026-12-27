@@ -1,5 +1,9 @@
 # The Statement Tool reads statements in the browser and keeps nothing
 
+> Amended by [ADR 0032](0032-the-statement-tool-saves-its-analysis-to-the-budget.md):
+> the files and their rows are still never kept, but the analysis worked out
+> from them is saved to the Budget from the spending step on.
+
 The Statement Tool (#342, plan #336) asks for the last 6 months of a bank
 account's statement to suggest what to add to a Budget, starting with the
 credit cards the account paid. The owner picked **analysis only**: the
