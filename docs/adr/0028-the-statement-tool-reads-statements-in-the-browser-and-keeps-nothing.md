@@ -34,5 +34,8 @@ from today, as YNAB does.
   through the same `createAccountRecord` as Add account, so they're audited
   the same way (ADR 0002).
 
-Later slices (#343, #344) send distinct payee names to the app's own AI to
-sort spending, which goes beyond this record; they add their own ADR.
+Later slices send distinct payee names to the app's own AI to sort
+spending (#343, [ADR 0029](0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md))
+and add the categories and targets the user keeps (#344,
+[ADR 0030](0030-statement-tool-suggestions-are-added-only-after-review.md)),
+which go beyond this record.
