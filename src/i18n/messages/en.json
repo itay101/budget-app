@@ -535,7 +535,9 @@
     "pendingCount": "{count} pending",
     "manageCollaborators": "Manage collaborators",
     "leave": "Leave",
-    "suggestFromStatements": "Suggest from statements"
+    "suggestFromStatements": "Suggest from statements",
+    "makeFreshStart": "Make a Fresh Start",
+    "archived": "Archived"
   },
   "collaborators": {
     "pending": "pending",
@@ -558,6 +560,19 @@
     "startBlank": "Start Blank",
     "creating": "Creating…",
     "pick": "Pick {name}"
+  },
+  "freshStart": {
+    "title": "Make a Fresh Start",
+    "intro": "You'll get a new budget with the same setup as “{name}”, starting today, with nothing assigned yet. “{name}” is kept as an archive you can open any time.",
+    "keepsTitle": "Comes with you",
+    "keeps": "Accounts, category groups and categories, targets, expected income, payees and rename rules, flag names, scheduled transactions and collaborators.",
+    "clearsTitle": "Stays in the archive",
+    "clears": "Every transaction and every assigned amount. Closed accounts stay behind too.",
+    "balances": "Each account starts at zero, like YNAB. Reconcile it in the new budget by editing its Starting Balance to your bank's balance, then assign that money again.",
+    "archive": "The old budget gets “Archived” and today's date in its name. Its scheduled transactions move to the new budget, so the archive stops changing. You can delete it later.",
+    "newName": "Name of the new budget",
+    "submit": "Make a Fresh Start",
+    "making": "Making a Fresh Start…"
   },
   "templates": {
     "blank": {
@@ -851,6 +866,7 @@
     "renameRuleTextTooLong": "A rule's text can be at most {max} characters",
     "renameRuleDuplicate": "{payee} already has a rule like this one",
     "statementCardsInvalid": "Check the card names and amounts and try again",
+    "budgetArchived": "This budget is an archive. Make a Fresh Start from the budget you use now.",
     "statementPlanInvalid": "Check the categories and targets and try again"
   },
   "reflect": {
