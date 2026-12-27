@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
  * issues a trivial query so the database always has recent activity and
  * never crosses that inactivity window.
  *
- * Only Vercel Cron may call it when CRON_SECRET is set — see
- * src/lib/cronAuth.ts.
+ * Only a request carrying CRON_SECRET may call it, and none may while the
+ * secret isn't set — see src/lib/cronAuth.ts.
  */
 export async function GET(request: Request) {
   if (!isAuthorizedCronRequest(request)) {

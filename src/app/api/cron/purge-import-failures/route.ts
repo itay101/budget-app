@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
  * (#194) older than the 30-day retention window from the private
  * `import-failures` bucket. See docs/adr/0013.
  *
- * Only Vercel Cron may call it when CRON_SECRET is set (src/lib/cronAuth.ts).
+ * Only a request carrying CRON_SECRET may call it, and none may while the
+ * secret isn't set (src/lib/cronAuth.ts).
  */
 export async function GET(request: Request) {
   if (!isAuthorizedCronRequest(request)) {

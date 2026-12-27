@@ -196,8 +196,10 @@ route also sends a request through the dev project's HTTP API
 See [`.env.example`](./.env.example). Each ping runs only when its vars
 are set; with none set, the route is a no-op.
 
-Optionally set a `CRON_SECRET` env var on Vercel so the endpoints only
-accept Vercel's own cron requests (see [`.env.example`](./.env.example)).
+Set a `CRON_SECRET` env var on Vercel (every environment): the cron
+endpoints only accept requests carrying it, which Vercel's own cron
+requests do, and they refuse every request while it isn't set (see
+[`.env.example`](./.env.example)).
 
 ## Roadmap ideas
 
