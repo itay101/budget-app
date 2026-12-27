@@ -121,6 +121,20 @@ export function statementMonthCount(rows: readonly StatementRow[]): number {
 }
 
 /**
+ * Which card a bank row charges, by its issuer and the digits it shows:
+ * the key findStatementCards groups by. Null when the row names no issuer.
+ */
+export function cardChargeOf(
+  row: Pick<StatementRow, "payeeName" | "memo">,
+): { key: string; issuer: CardIssuerId; lastDigits: string | null } | null {
+  const text = `${row.payeeName} ${row.memo}`;
+  const issuer = matchCardIssuer(text);
+  if (!issuer) return null;
+  const lastDigits = cardLastDigits(text);
+  return { key: `${issuer}:${lastDigits ?? ""}`, issuer, lastDigits };
+}
+
+/**
  * Every card the statement paid, biggest monthly average first. Only money
  * out counts: a refund from an issuer isn't a sign of a card of its own.
  */
@@ -129,11 +143,9 @@ export function findStatementCards(rows: readonly StatementRow[]): FoundCard[] {
   const found = new Map<string, Omit<FoundCard, "monthlyAverage">>();
   for (const row of rows) {
     if (row.amount >= 0) continue;
-    const text = `${row.payeeName} ${row.memo}`;
-    const issuer = matchCardIssuer(text);
-    if (!issuer) continue;
-    const lastDigits = cardLastDigits(text);
-    const key = `${issuer}:${lastDigits ?? ""}`;
+    const match = cardChargeOf(row);
+    if (!match) continue;
+    const { key, issuer, lastDigits } = match;
     const card = found.get(key) ?? {
       key,
       issuer,
