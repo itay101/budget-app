@@ -3,7 +3,7 @@ import type { GroupSpend } from "./statementSpending";
 
 /**
  * The target the Statement Tool suggests for a spending group (#344, plan
- * #336, docs/adr/0030), following ADR 0011's kinds. Amounts are milliunits,
+ * #336, docs/adr/0031), following ADR 0011's kinds. Amounts are milliunits,
  * rounded up to a whole unit of the currency so a target reads cleanly.
  */
 

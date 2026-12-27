@@ -113,7 +113,7 @@ function PlanSteps({ stage, budgetId, currency, locale, existingCategories, appl
  * plan of categories and targets to review and add. Every file is read here
  * in the browser and never kept (docs/adr/0028); only column detection's
  * masked sample and the payee names for sorting leave it (docs/adr/0029),
- * and applying sends only the kept names and targets (docs/adr/0030).
+ * and applying sends only the kept names and targets (docs/adr/0031).
  */
 export function StatementTool({
   budgetId,

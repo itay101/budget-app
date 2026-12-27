@@ -3,7 +3,7 @@ import { UserError } from "./userError";
 
 /**
  * What the Statement Tool's review step sends to apply (#344, plan #336,
- * docs/adr/0030): the category groups and categories the user kept, each
+ * docs/adr/0031): the category groups and categories the user kept, each
  * with its suggested target. Only names and targets: no statement row,
  * payee or figure from the files is in it (docs/adr/0028).
  */

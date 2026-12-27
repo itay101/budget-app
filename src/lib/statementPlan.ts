@@ -8,7 +8,7 @@ import { suggestedTarget } from "./statementTargets";
 import type { Target } from "./targets";
 
 /**
- * The Statement Tool's suggested plan (#344, plan #336, docs/adr/0030):
+ * The Statement Tool's suggested plan (#344, plan #336, docs/adr/0031):
  * the closest template, adjusted to the spending and the goals. Pure and
  * client-side, so no statement figure leaves the browser to build it.
  */

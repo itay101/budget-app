@@ -2,7 +2,7 @@ import { applyPlanRecords } from "./applyStatementPlan";
 import type { Target } from "@/lib/targets";
 
 /**
- * Applying the Statement Tool's plan (#344, docs/adr/0030) against a
+ * Applying the Statement Tool's plan (#344, docs/adr/0031) against a
  * stand-in transaction client: the audited* helpers run for real on it.
  */
 

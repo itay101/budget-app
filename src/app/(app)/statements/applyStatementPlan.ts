@@ -118,7 +118,7 @@ async function applyCategory(ctx: Ctx, lookup: Lookup, groupName: string, catego
 }
 
 /**
- * Applies the Statement Tool's reviewed plan (#344, docs/adr/0030) on the
+ * Applies the Statement Tool's reviewed plan (#344, docs/adr/0031) on the
  * caller's `tx`: add only. It never deletes or renames a group or category;
  * a name the Budget already has is used, not duplicated; targets start in
  * `month`. Every write is audited (ADR 0002). Not a server action: the

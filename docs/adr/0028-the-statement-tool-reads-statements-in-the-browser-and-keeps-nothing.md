@@ -37,5 +37,5 @@ from today, as YNAB does.
 Later slices send distinct payee names to the app's own AI to sort
 spending (#343, [ADR 0029](0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md))
 and add the categories and targets the user keeps (#344,
-[ADR 0030](0030-statement-tool-suggestions-are-added-only-after-review.md)),
+[ADR 0031](0031-statement-tool-suggestions-are-added-only-after-review.md)),
 which go beyond this record.

@@ -90,7 +90,7 @@ export async function openStatementCards(
 
 /**
  * Applies the categories and targets the user kept on the statement tool's
- * review step (#344, docs/adr/0030). Add only: nothing is deleted or
+ * review step (#344, docs/adr/0031). Add only: nothing is deleted or
  * renamed, a category name the Budget has is used rather than duplicated,
  * and its target is replaced only when the user ticked to. Targets start
  * this month. All or nothing, in one transaction.

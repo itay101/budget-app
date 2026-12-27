@@ -83,7 +83,7 @@ function AppliedSummary({ result }: { result: AppliedPlan }) {
 }
 
 /**
- * Review and apply (#344, docs/adr/0030): the suggested categories and
+ * Review and apply (#344, docs/adr/0031): the suggested categories and
  * targets, grouped as they'd be added. Each is ticked to keep; one the
  * Budget already has with a target starts unticked, and ticking it
  * replaces that target. Applying only adds.
