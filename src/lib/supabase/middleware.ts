@@ -41,7 +41,8 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const PUBLIC_PATHS = ["/sign-in", "/auth/callback"];
+  // /welcome is the App Invite's one-time link (#330): read signed out.
+  const PUBLIC_PATHS = ["/sign-in", "/auth/callback", "/welcome"];
   const isPublicPath = PUBLIC_PATHS.some((path) =>
     request.nextUrl.pathname.startsWith(path),
   );

@@ -83,7 +83,10 @@ export async function sendAppInvite({
     return { ok: false, error: { key: "cantInviteYourself" } };
   }
 
-  const existingUser = await prisma.user.findFirst({ where: { email }, select: { id: true } });
+  const existingUser = await prisma.user.findFirst({
+    where: { email, deactivatedAt: null },
+    select: { id: true },
+  });
   if (existingUser) {
     return { ok: false, error: { key: "appInviteAccountExists", values: { email } } };
   }
@@ -135,7 +138,8 @@ export async function sendAppInvite({
  * Cancels an App Invite: stops both the email and the one-time link. A
  * still-unused invite also deletes the unconfirmed Supabase user it made
  * (before the row, as revokeInvite does: if that fails, the row stays and
- * the cancel can be retried). A used one only loses its row; the person
+ * the cancel can be retried), and deactivates its mirrored User row so
+ * the email is free again. A used one only loses its row; the person
  * keeps their account.
  */
 export async function cancelAppInvite(invite: AppInvite): Promise<void> {
@@ -147,6 +151,11 @@ export async function cancelAppInvite(invite: AppInvite): Promise<void> {
     if (invited) {
       const { error } = await createAdminClient().auth.admin.deleteUser(invited.id);
       if (error) throw new Error(`Failed to cancel App Invite: ${error.message}`);
+      // Nothing deletes the mirrored User row with the auth user, and an
+      // active row keeps the email taken: Resend, or a later invite, would
+      // read it as an existing account. Deactivate it, as deleting an
+      // account does (ADR 0005); it never signed in, so it owns nothing.
+      await prisma.user.update({ where: { id: invited.id }, data: { deactivatedAt: new Date() } });
     }
   }
   await prisma.appInvite.delete({ where: { id: invite.id } });
@@ -178,4 +187,52 @@ export async function markAppInviteUsed(user: Pick<User, "email">, now: Date = n
     where: { email: user.email.toLowerCase(), usedAt: null },
     data: { usedAt: now },
   });
+}
+
+/** An App Invite not yet used, as the App Admin's Invites page lists it. */
+export type OpenAppInvite = {
+  id: string;
+  email: string;
+  createdAt: Date;
+  expiresAt: Date;
+  state: Exclude<AppInviteState, "used">;
+};
+
+/**
+ * The App Invites still waiting on the person, newest first: pending ones
+ * and ones whose link expired (Resend gives those a new link). A used
+ * invite has done its job, so the page leaves it out.
+ */
+export async function listOpenAppInvites(now: Date = new Date()): Promise<OpenAppInvite[]> {
+  const invites = await prisma.appInvite.findMany({
+    where: { usedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, email: true, createdAt: true, expiresAt: true, usedAt: true },
+  });
+  return invites.map(({ usedAt, ...invite }) => ({
+    ...invite,
+    state: appInviteState({ usedAt, expiresAt: invite.expiresAt }, now) === "pending" ? "pending" : "expired",
+  }));
+}
+
+/** What the welcome page shows for a one-time link (#323). */
+export type WelcomeInvite =
+  | { state: "pending"; email: string; inviterEmail: string }
+  | { state: "used" | "expired" | "missing" };
+
+/**
+ * Reads a one-time link: who it's for and who sent it while it still
+ * works; otherwise only why it doesn't. A cancelled invite has no row, so
+ * it reads as missing, the same as a token that was never issued.
+ */
+export async function welcomeInviteFor(token: string, now: Date = new Date()): Promise<WelcomeInvite> {
+  if (!token) return { state: "missing" };
+  const invite = await prisma.appInvite.findUnique({
+    where: { tokenHash: hashAppInviteToken(token) },
+    include: { inviter: { select: { email: true } } },
+  });
+  if (!invite) return { state: "missing" };
+  const state = appInviteState(invite, now);
+  if (state !== "pending") return { state };
+  return { state, email: invite.email, inviterEmail: invite.inviter.email };
 }
