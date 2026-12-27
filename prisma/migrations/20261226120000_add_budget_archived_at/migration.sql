@@ -1,4 +1,4 @@
--- Fresh Start (ADR 0029): a Budget archived by a Fresh Start keeps its
+-- Fresh Start (ADR 0030): a Budget archived by a Fresh Start keeps its
 -- data but gives up its currency, so the new Budget it was copied into can
 -- use the same one.
 

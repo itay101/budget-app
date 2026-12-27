@@ -171,7 +171,7 @@ function BudgetInitial({ name }: { name: string }) {
 
 /**
  * The switcher menu's footer: the statement tool (#342), which works on the
- * current budget, and "Make a Fresh Start" (ADR 0029) for a current budget
+ * current budget, and "Make a Fresh Start" (ADR 0030) for a current budget
  * the user owns that isn't already an archive.
  */
 function BudgetMenuFooter({
@@ -216,7 +216,7 @@ function BudgetMenuFooter({
 }
 
 /**
- * An owned budget's name in the list. A Fresh Start's archive (ADR 0029)
+ * An owned budget's name in the list. A Fresh Start's archive (ADR 0030)
  * has a long name ("Home (Archived 2026-12-27)"), so it wraps instead of
  * being cut off, with a small "Archived" tag under it.
  */
@@ -294,7 +294,7 @@ function RenameBudgetButton({ shown, onClick }: { shown: boolean; onClick: () =>
  * new device. The star is filled on the current default, and clicking it
  * there clears the default. Setting a default doesn't switch budgets.
  *
- * The menu's footer has "Make a Fresh Start" (ADR 0029) for the current
+ * The menu's footer has "Make a Fresh Start" (ADR 0030) for the current
  * budget when the user owns it and it isn't already an archive, as in
  * YNAB's plan menu. A Fresh Start's archives stay in the lists with an
  * "Archived" tag and can be opened or deleted like any other budget.

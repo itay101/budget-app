@@ -16,7 +16,7 @@ import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { startingBalanceCategoryId } from "@/lib/paymentCategories";
 
 /**
- * Fresh Start (ADR 0029), following YNAB's: a new Budget that keeps the
+ * Fresh Start (ADR 0030), following YNAB's: a new Budget that keeps the
  * old one's setup (category groups and categories, targets, Expected
  * Income, payees and their rename rules, flag names, Scheduled
  * Transactions and open accounts) and none of its history (no
@@ -374,7 +374,7 @@ export async function makeFreshStart(
   const archivedName = archivedBudgetName(budget.name, now, locale);
 
   // Archive first: the old Budget has to give up its currency before the
-  // new one can take it (the partial unique index, ADR 0029).
+  // new one can take it (the partial unique index, ADR 0030).
   await tx.budget.update({
     where: { id: budget.id },
     data: { name: archivedName, archivedAt: now },

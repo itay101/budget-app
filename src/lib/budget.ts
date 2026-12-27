@@ -85,12 +85,12 @@ export const FIRST_BUDGET_PATH = "/start";
  *    src/lib/firstBudget.ts). Nothing is made silently any more.
  *
  * Step 3 skips a Fresh Start's archive while a budget that isn't one
- * exists (ADR 0029), so an archive is only landed on when it's all that's
+ * exists (ADR 0030), so an archive is only landed on when it's all that's
  * left. Steps 1 and 2 only count while that budget is still accessible and not
  * deleted. Otherwise they fall through silently. A lost default is left
  * in place rather than cleared, so regaining access restores it.
  */
-/** Budgets that aren't Fresh Start archives first (ADR 0029), then oldest first. */
+/** Budgets that aren't Fresh Start archives first (ADR 0030), then oldest first. */
 export const OLDEST_ACTIVE_FIRST: Prisma.BudgetOrderByWithRelationInput[] = [
   { archivedAt: { sort: "asc", nulls: "first" } },
   { createdAt: "asc" },
@@ -170,7 +170,7 @@ export type BudgetSummary = {
   ownerEmail: string;
   /** Whether this is the signed-in user's default Budget (#189). */
   isDefault: boolean;
-  /** Whether a Fresh Start archived this Budget (ADR 0029). */
+  /** Whether a Fresh Start archived this Budget (ADR 0030). */
   archived: boolean;
   /** Only populated for budgets this user owns — see BudgetSwitcherPopover's
    * inline collaborator management (#76); a Collaborator doesn't get the

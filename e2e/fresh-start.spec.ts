@@ -4,7 +4,7 @@ import { E2E_DATABASE_URL } from "../playwright.config";
 import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
 
 /**
- * ADR 0029: "Make a Fresh Start" in the budget switcher makes a new budget
+ * ADR 0030: "Make a Fresh Start" in the budget switcher makes a new budget
  * with the old one's setup and a zero Starting Balance per open account,
  * and keeps the old one as a dated archive that no longer holds the
  * currency. Uses its own SGD budget, so no other spec's budget changes.

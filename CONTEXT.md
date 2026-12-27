@@ -83,7 +83,7 @@ YNAB's way to start a Budget over: a new Budget with the old one's setup
 Collaborators) and none of its history, each account starting at a zero
 Starting Balance dated today. The old Budget becomes an **Archive**: kept,
 renamed with "Archived" and the date, and no longer holding its currency.
-Owner only. See [ADR 0029](docs/adr/0029-a-fresh-start-copies-the-setup-into-a-new-budget-and-archives-the-old-one.md).
+Owner only. See [ADR 0030](docs/adr/0030-a-fresh-start-copies-the-setup-into-a-new-budget-and-archives-the-old-one.md).
 _Avoid_: reset (nothing is deleted), copy budget.
 
 **Budget Month**:

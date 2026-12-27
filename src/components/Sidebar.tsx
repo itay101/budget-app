@@ -50,7 +50,7 @@ export async function Sidebar() {
   const closedAccounts = allAccounts.filter((a) => a.closed);
 
   const total = accounts.reduce((sum, a) => sum + a.balance, 0);
-  // A Fresh Start's archive no longer holds its currency (ADR 0029).
+  // A Fresh Start's archive no longer holds its currency (ADR 0030).
   const takenCurrencies = new Set(
     budgets.filter((b) => !b.archived).map((b) => b.currency),
   );

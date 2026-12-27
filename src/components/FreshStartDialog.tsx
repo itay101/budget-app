@@ -8,7 +8,7 @@ import { useServerAction } from "@/components/useServerAction";
 import { useEscapeKey } from "@/components/useEscapeKey";
 
 /**
- * YNAB's "Make a Fresh Start" (ADR 0029), opened from the budget switcher
+ * YNAB's "Make a Fresh Start" (ADR 0030), opened from the budget switcher
  * for a budget the user owns: says what carries over and what doesn't,
  * asks the new budget's name (the current name to start with), and makes
  * it. Rendered outside the switcher popover, like BudgetTemplateDialog,

@@ -33,7 +33,7 @@ model Budget {
   // is left to a future cleanup job that doesn't exist yet. A deleted
   // budget is invisible to every query in src/lib/budget.ts.
   deleted               Boolean                @default(false)
-  // Fresh Start (ADR 0029): set when this Budget was archived by a Fresh
+  // Fresh Start (ADR 0030): set when this Budget was archived by a Fresh
   // Start, which copied its setup into a new Budget. An archived Budget
   // stays open and readable like any other, but it no longer holds its
   // currency: the partial unique index on (ownerId, currency) only covers

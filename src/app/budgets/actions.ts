@@ -217,7 +217,7 @@ export async function deleteBudget(formData: FormData) {
 }
 
 /**
- * Makes a Fresh Start of a budget (ADR 0029), YNAB's way: a new budget,
+ * Makes a Fresh Start of a budget (ADR 0030), YNAB's way: a new budget,
  * named `name`, with the old one's setup and none of its history, and the
  * old one kept as a dated archive. Switches to the new budget.
  *
