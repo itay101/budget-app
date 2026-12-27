@@ -52,6 +52,12 @@ import {
   undoAutoAssign,
 } from "./actions";
 import { enterDueScheduledTransactions } from "../accounts/scheduledEntry";
+import { createAccount } from "../accounts/actions";
+import { GettingStartedChecklist } from "@/components/GettingStartedChecklist";
+import { countAllAccounts, countOpenAccounts, gettingStartedState, hideGettingStarted } from "@/lib/gettingStarted";
+import { CURRENCY_OPTIONS } from "@/lib/currencies";
+import { LOCALES, LOCALE_NAMES } from "@/lib/locale";
+import { hideGettingStartedAction, updateBudgetSetup } from "./gettingStartedActions";
 
 const targetActions = { setTarget, removeTarget, snoozeTarget, unsnoozeTarget };
 
@@ -114,6 +120,45 @@ export default async function BudgetPage({
     replacementOptions: replacementOptionsFor(categoryOptions, new Set(hiddenCategories.map((c) => c.id))),
   };
 
+  // Getting started (#332): only on the current month, and only while the
+  // Budget's checklist isn't hidden. Once all three steps are done it
+  // hides itself for good, so new income next month doesn't bring it back.
+  let gettingStarted = null;
+  if (budget.gettingStartedHiddenAt === null && monthKey === formatBudgetMonth(current)) {
+    const openAccounts = await countOpenAccounts(budget.id);
+    const state = gettingStartedState({ hiddenAt: null, openAccounts, readyToAssign: readyToAssign.total });
+    if (state.allDone) {
+      await hideGettingStarted(budget.id);
+    } else {
+      const [tStart, totalAccounts] = await Promise.all([
+        getTranslations("gettingStarted"),
+        openAccounts > 0 ? Promise.resolve(openAccounts) : countAllAccounts(budget.id),
+      ]);
+      const currencyNames = new Intl.DisplayNames([formatLocale], { type: "currency" });
+      const languageNames = new Intl.DisplayNames([formatLocale], { type: "language" });
+      gettingStarted = {
+        steps: state.steps,
+        canChangeCurrency: totalAccounts === 0,
+        setup: {
+          name: budget.name,
+          currency: budget.currency,
+          locale,
+          summary: tStart("summary", {
+            currency: currencyNames.of(budget.currency) ?? budget.currency,
+            language: languageNames.of(locale) ?? locale,
+          }),
+        },
+        options: {
+          currencies: CURRENCY_OPTIONS.map((option) => ({
+            value: option.code,
+            label: `${currencyNames.of(option.code) ?? option.name} (${option.code})`,
+          })),
+          locales: LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] })),
+        },
+      };
+    }
+  }
+
   const filter = parseQuickFilter(params.filter);
   const allRows = [...groups.flatMap((group) => group.categories), ...hiddenCategories];
   const table = budgetTable(filter, groups, hiddenCategories);
@@ -125,6 +170,16 @@ export default async function BudgetPage({
         autoAssign={{ categories: autoAssignCategories, limit: autoAssignLimit, run: autoAssign, undo: undoAutoAssign }}
       >
         <h1 className="text-h2 text-neutral-800 sm:text-h1">{tNav("budget")}</h1>
+
+        {gettingStarted && (
+          <GettingStartedChecklist
+            budgetId={budget.id}
+            {...gettingStarted}
+            createAccount={createAccount}
+            updateSetup={updateBudgetSetup}
+            hide={hideGettingStartedAction}
+          />
+        )}
 
         {/* Sticky month toolbar (#136): under the mobile top bar on phones,
             edge to edge there; at the top of the page from md up. A small copy
