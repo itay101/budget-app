@@ -39,10 +39,14 @@ describe("firstBudgetDefaults", () => {
   });
 });
 
+const txUpdate = jest.fn();
+const tx = { budget: { update: txUpdate } };
+
 describe("createFirstBudget", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockTransaction.mockImplementation(((fn: (tx: unknown) => unknown) => fn("tx")) as never);
+    mockTransaction.mockImplementation(((fn: (tx: unknown) => unknown) => fn(tx)) as never);
+    txUpdate.mockImplementation((async ({ where }: { where: { id: string } }) => ({ id: where.id })) as never);
   });
 
   it("makes a budget on the first-budget template, named and seeded in the chosen language", async () => {
@@ -50,13 +54,20 @@ describe("createFirstBudget", () => {
     mockCreate.mockResolvedValue({ id: "new" } as never);
 
     await expect(createFirstBudget("user-1", { locale: "he", currency: "ILS" })).resolves.toEqual({ id: "new" });
-    expect(mockCreate).toHaveBeenCalledWith("tx", {
+    expect(mockCreate).toHaveBeenCalledWith(tx, {
       name: FIRST_BUDGET_NAMES.he,
       currency: "ILS",
       ownerId: "user-1",
       templateId: FIRST_BUDGET_TEMPLATE_ID,
       locale: "he",
     });
+  });
+
+  it("shows the Getting started checklist on the new budget", async () => {
+    mockFindFirst.mockResolvedValue(null);
+    mockCreate.mockResolvedValue({ id: "new" } as never);
+    await createFirstBudget("user-1", { locale: "en", currency: "USD" });
+    expect(txUpdate).toHaveBeenCalledWith({ where: { id: "new" }, data: { gettingStartedHiddenAt: null } });
   });
 
   it("makes nothing when the User can already reach a budget", async () => {

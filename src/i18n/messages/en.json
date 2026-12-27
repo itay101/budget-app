@@ -770,6 +770,7 @@
     "currencyRequired": "Choose a currency",
     "templateRequired": "Choose how the budget starts",
     "currencyInUse": "\"{name}\" already uses {currency} — each currency can only be open in one of your budgets.",
+    "currencyLockedByAccounts": "You can change the currency only before the budget has any accounts.",
     "budgetExists": "A budget for {currency} already exists.",
     "budgetNameMismatch": "Typed name doesn't match the budget's name",
     "budgetNotFound": "Budget not found",
@@ -1331,5 +1332,40 @@
       "title": "This link doesn't work",
       "body": "It may have been cancelled. Ask the person who invited you to send a new one."
     }
+  },
+  "gettingStarted": {
+    "title": "Getting started",
+    "progress": "{done} of {total} steps to a working budget",
+    "hide": "Hide checklist",
+    "doneLabel": "Done",
+    "todoLabel": "To do",
+    "budgetTitle": "Budget created",
+    "summary": "In {currency}, with the app in {language}.",
+    "change": "Change",
+    "name": "Budget name",
+    "currency": "Currency",
+    "language": "Language",
+    "templateNote": "The categories came from the Minimalist template. You can rename, add or hide them on this page.",
+    "currencyLocked": "The currency is set once the budget has an account.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "accountTitle": "Add your first account",
+    "accountHint": "The bank or card account your money is in.",
+    "accountName": "Account name",
+    "accountType": "Type",
+    "balance": "Today's balance",
+    "balanceHint": "Use the balance your bank shows today. For a credit card, enter what you owe as a negative number.",
+    "addAccount": "Add account",
+    "assignTitle": {
+      "shekel": "Assign every shekel",
+      "dollar": "Assign every dollar",
+      "other": "Assign all your money"
+    },
+    "assignHint": {
+      "shekel": "Give every shekel a job: split the money in Ready to Assign across your categories until it reaches zero.",
+      "dollar": "Give every dollar a job: split the money in Ready to Assign across your categories until it reaches zero.",
+      "other": "Give all your money a job: split what's in Ready to Assign across your categories until it reaches zero."
+    },
+    "assignAfterAccount": "Once you add an account, its money shows in Ready to Assign, ready to split across your categories."
   }
 }
