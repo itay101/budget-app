@@ -11,7 +11,15 @@ import {
 } from "./payeeSorting";
 import type { PayeeSpend } from "./statementSpending";
 
-const payee = (key: string, name = key, cardLump = false): PayeeSpend => ({ key, name, total: 1, count: 1, cardLump });
+const payee = (key: string, name = key, cardLump = false): PayeeSpend => ({
+  key,
+  name,
+  total: 1,
+  count: 1,
+  cardLump,
+  byMonth: { "2026-06": 1 },
+  largest: { date: "2026-06-01", amount: 1 },
+});
 const env = { AI_GATEWAY_API_KEY: "key" };
 
 describe("payeesToSort / sortRequestNames", () => {

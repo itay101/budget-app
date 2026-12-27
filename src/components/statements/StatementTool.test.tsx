@@ -3,7 +3,8 @@
  *
  * The Statement Tool's flow (#342, #343): a file goes through the mapping
  * step to the cards it paid, opening them sends only the ticked, named
- * cards, and the spending step sorts payees with only their names sent. Rendered like the other component tests (react-dom client root +
+ * cards, the spending step sorts payees with only their names sent, and the
+ * suggested plan sends only the kept names and targets (#344). Rendered like the other component tests (react-dom client root +
  * act). The file itself is mocked: made-up rows only, never a real
  * statement (#336).
  */
@@ -41,12 +42,14 @@ let root: Root;
 const detect = jest.fn();
 const open = jest.fn();
 const sortPayees = jest.fn();
+const applyPlan = jest.fn();
 
 beforeEach(() => {
   readImportFile.mockReset().mockResolvedValue(TABLE);
   detect.mockReset().mockResolvedValue(null);
   open.mockReset().mockResolvedValue({ opened: [{ id: "acc-1", name: "Isracard 1234" }], skipped: [] });
   sortPayees.mockReset().mockResolvedValue(null);
+  applyPlan.mockReset().mockResolvedValue({ categoriesAdded: 2, targetsSet: 2, targetsKept: 0 });
 });
 
 afterEach(() => {
@@ -54,7 +57,11 @@ afterEach(() => {
   container.remove();
 });
 
-function render({ columnDetection = false, accountNames = [] as string[] } = {}) {
+function render({
+  columnDetection = false,
+  accountNames = [] as string[],
+  existingCategories = [] as { name: string; hasTarget: boolean }[],
+} = {}) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
@@ -69,6 +76,8 @@ function render({ columnDetection = false, accountNames = [] as string[] } = {})
         detectStatementColumns={detect}
         openStatementCards={open}
         sortStatementPayees={sortPayees}
+        existingCategories={existingCategories}
+        applyStatementPlan={applyPlan}
       />,
     );
   });
@@ -143,6 +152,46 @@ describe("StatementTool", () => {
     expect(groups).toContain("Subscriptions$16.67 a month");
     // The card's own charges on the bank statement don't count twice.
     expect(container.textContent).not.toContain("ISRACARD");
+  });
+
+  it("suggests categories and targets with a goal, and applies only the kept ones", async () => {
+    readImportFile.mockImplementation(async (file: File) => (file.name === "card.csv" ? CARD_TABLE : TABLE));
+    sortPayees.mockResolvedValue({ groups: [{ index: 0, group: "groceries" }, { index: 1, group: "subscriptions" }] });
+    render({ columnDetection: true, existingCategories: [{ name: "Groceries", hasTarget: true }] });
+    await chooseFile();
+    act(() => button("Find my cards").click());
+    act(() => button("Skip cards").click());
+    act(() => button("Add its statement").click());
+    await chooseFile("card.csv");
+    act(() => button("Read this statement").click());
+    await act(async () => button("Sort my spending").click());
+    await act(async () => {}); // let the sorting answer land
+
+    act(() => button("Set my goals").click());
+    expect(container.textContent).toContain("No goals yet.");
+    act(() => button("Emergency fund").click());
+    expect(button("Suggest my plan").disabled).toBe(true);
+    type(container.querySelector<HTMLInputElement>('input[aria-label="Amount: Emergency fund"]')!, "5000");
+    act(() => button("Suggest my plan").click());
+
+    const rows = [...container.querySelectorAll('[data-testid="plan-category"]')];
+    const row = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
+    // Netflix was seen once: a yearly target. Groceries is the Budget's, with a target: left unticked.
+    expect(row("Subscriptions").textContent).toContain("$50.00 a year, due");
+    expect(row("Groceries").textContent).toContain("Already has a target");
+    expect(row("Groceries").querySelector<HTMLInputElement>("input")!.checked).toBe(false);
+    expect(row("Emergency fund").textContent).toContain("$5,000.00 by");
+
+    await act(async () => button("Add 2 items to my budget").click());
+    const sent = applyPlan.mock.calls[0][0] as FormData;
+    const plan = String(sent.get("plan"));
+    expect(JSON.parse(plan).groups.flatMap((g: { categories: { name: string }[] }) => g.categories.map((c) => c.name))).toEqual(
+      expect.arrayContaining(["Emergency fund"]),
+    );
+    expect(plan).not.toContain("Groceries");
+    expect(plan).not.toContain("Shufersal");
+    expect(plan).not.toContain("Netflix");
+    expect(container.textContent).toContain("2 categories were added and 2 targets were set.");
   });
 
   it("skips the cards and lets the user sort when AI sorting is off", async () => {
