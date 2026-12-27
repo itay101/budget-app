@@ -873,7 +873,8 @@
     "renameRuleDuplicate": "{payee} already has a rule like this one",
     "statementCardsInvalid": "Check the card names and amounts and try again",
     "budgetArchived": "This budget is an archive. Make a Fresh Start from the budget you use now.",
-    "statementPlanInvalid": "Check the categories and targets and try again"
+    "statementPlanInvalid": "Check the categories and targets and try again",
+    "statementAnalysisInvalid": "The analysis couldn't be saved. Try again"
   },
   "reflect": {
     "tabs": {
@@ -1292,6 +1293,19 @@
     "plan": {
       "everydayGroup": "Everyday spending",
       "goalsGroup": "Goals"
+    },
+    "saved": {
+      "idle": "Your analysis will be saved to this budget.",
+      "saving": "Saving…",
+      "saved": "Saved to this budget, so you can pick it up on any device.",
+      "resumed": "Picked up where you left off.",
+      "failed": "This analysis couldn't be saved just now. It stays here until you leave the page.",
+      "what": "Payee names, their groups, totals and goals are saved, never the files.",
+      "startOver": "Start over",
+      "clearFailed": "The saved analysis couldn't be removed. Try again.",
+      "offer": "You have an analysis saved on {date}.",
+      "offerHelp": "Pick it up, or upload new statements to start a new one.",
+      "pickUp": "Pick it up"
     }
   },
   "appInvites": {

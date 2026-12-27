@@ -10,6 +10,7 @@ import { parseSortNames } from "@/lib/payeeSorting";
 import { callPayeeSorting } from "@/lib/payeeSortingCall";
 import { UserError } from "@/lib/userError";
 import { parseApplyPlan } from "@/lib/statementApply";
+import { parseSavedAnalysis } from "@/lib/statementAnalysis";
 import { currentBudgetMonth } from "@/lib/budgetMonth";
 import { createAccountRecord } from "../accounts/createAccountRecord";
 import { applyPlanRecords, type AppliedPlan } from "./applyStatementPlan";
@@ -105,4 +106,30 @@ export async function applyStatementPlan(formData: FormData): Promise<AppliedPla
   revalidatePath("/budget");
   revalidatePath("/statements");
   return result;
+}
+
+/** A saved analysis's largest size as JSON, well above what MAX_SAVED_PAYEES payees take. */
+const MAX_ANALYSIS_BYTES = 1_000_000;
+
+/**
+ * Saves the statement tool's analysis to the Budget (ADR 0032), replacing
+ * the one saved before: payee names, their groups, totals by month and the
+ * goals, checked by parseSavedAnalysis. Never a statement file or row.
+ * Owners and Collaborators can save it, like any other Budget data.
+ */
+export async function saveStatementAnalysis(input: { budgetId: string; analysis: unknown }): Promise<void> {
+  const { budget } = await requireBudgetAccess(String(input.budgetId));
+  const analysis = parseSavedAnalysis(input.analysis);
+  if (!analysis || JSON.stringify(analysis).length > MAX_ANALYSIS_BYTES) throw new UserError("statementAnalysisInvalid");
+  await prisma.statementAnalysis.upsert({
+    where: { budgetId: budget.id },
+    create: { budgetId: budget.id, data: analysis },
+    update: { data: analysis },
+  });
+}
+
+/** Removes the Budget's saved analysis (Start over, ADR 0032). */
+export async function clearStatementAnalysis(input: { budgetId: string }): Promise<void> {
+  const { budget } = await requireBudgetAccess(String(input.budgetId));
+  await prisma.statementAnalysis.deleteMany({ where: { budgetId: budget.id } });
 }
