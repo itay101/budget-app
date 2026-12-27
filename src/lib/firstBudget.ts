@@ -9,7 +9,8 @@ import { localeFromAcceptLanguage, type Locale } from "@/lib/locale";
  * A User's first Budget (#331, onboarding map #313): instead of a silent
  * "My Budget" in dollars, a User with no accessible Budget answers one
  * small question, language and currency, and gets a ready-made Budget on
- * FIRST_BUDGET_TEMPLATE_ID in that language.
+ * FIRST_BUDGET_TEMPLATE_ID in that language, with the Getting started
+ * checklist (#332) showing.
  */
 export const FIRST_BUDGET_TEMPLATE_ID = "minimalist";
 
@@ -56,15 +57,18 @@ export async function createFirstBudget(
   if (existing) return existing;
 
   try {
-    return await prisma.$transaction((tx) =>
-      createBudgetFromTemplate(tx, {
+    return await prisma.$transaction(async (tx) => {
+      const created = await createBudgetFromTemplate(tx, {
         name: FIRST_BUDGET_NAMES[locale],
         currency,
         ownerId: userId,
         templateId: FIRST_BUDGET_TEMPLATE_ID,
         locale,
-      }),
-    );
+      });
+      // A first Budget is the one that shows the Getting started checklist
+      // (#332); every other Budget starts with it hidden.
+      return tx.budget.update({ where: { id: created.id }, data: { gettingStartedHiddenAt: null } });
+    });
   } catch (err) {
     // Two submits can race; the loser hits the (ownerId, currency) unique
     // constraint and uses the winner's Budget.
