@@ -215,14 +215,22 @@ function BudgetMenuFooter({
   );
 }
 
-/** The small "Archived" tag on a Fresh Start's archive in the list (ADR 0029). */
-function ArchivedTag({ shown }: { shown: boolean }) {
+/**
+ * An owned budget's name in the list. A Fresh Start's archive (ADR 0029)
+ * has a long name ("Home (Archived 2026-12-27)"), so it wraps instead of
+ * being cut off, with a small "Archived" tag under it.
+ */
+function BudgetRowName({ budget }: { budget: BudgetOption }) {
   const t = useTranslations();
-  if (!shown) return null;
+  if (!budget.archived) return <span className="block truncate">{budget.name}</span>;
   return (
-    <span className="shrink-0 rounded-full bg-neutral-100 px-1.5 text-[10px] font-medium text-neutral-600">
-      {t("budgetSwitcher.archived")}
-    </span>
+    <>
+      <span className="block break-words">{budget.name}</span>
+      {/* Hidden from screen readers: the name already says "Archived". */}
+      <span aria-hidden="true" className="mt-0.5 inline-block rounded-full bg-neutral-100 px-1.5 text-[10px] font-medium text-neutral-600">
+        {t("budgetSwitcher.archived")}
+      </span>
+    </>
   );
 }
 
@@ -588,9 +596,8 @@ export function BudgetSwitcherList({
                           onClick={() => handleSwitch(b.id)}
                           className="min-w-0 flex-1 text-start"
                         >
-                          <span className="block truncate">{b.name}</span>
+                          <BudgetRowName budget={b} />
                         </button>
-                        <ArchivedTag shown={b.archived} />
                         {defaultToggle(b)}
                         <RenameBudgetButton
                           shown={b.id === currentBudget.id}
@@ -675,6 +682,7 @@ export function BudgetSwitcherList({
                         type="button"
                         disabled={pending}
                         onClick={() => handleSwitch(b.id)}
+                        title={b.name}
                         className="min-w-0 flex-1 text-start"
                       >
                         <span className="block truncate">
@@ -684,7 +692,6 @@ export function BudgetSwitcherList({
                           </span>
                         </span>
                       </button>
-                      <ArchivedTag shown={b.archived} />
                       {defaultToggle(b)}
                       <button
                         type="button"
