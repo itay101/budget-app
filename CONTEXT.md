@@ -77,6 +77,15 @@ to a Budget, covering every Budget-scoped mutation (not just
 transactions). Data model, actor, and retention rules: [ADR 0002](docs/adr/0002-audit-entry-is-a-single-polymorphic-table-with-field-diffs.md).
 _Avoid_: Audit log (that's the collection; AuditEntry is one row in it).
 
+**Fresh Start**:
+YNAB's way to start a Budget over: a new Budget with the old one's setup
+(categories, targets, Expected Income, payees, schedules, open accounts,
+Collaborators) and none of its history, each account starting at a zero
+Starting Balance dated today. The old Budget becomes an **Archive**: kept,
+renamed with "Archived" and the date, and no longer holding its currency.
+Owner only. See [ADR 0030](docs/adr/0030-a-fresh-start-copies-the-setup-into-a-new-budget-and-archives-the-old-one.md).
+_Avoid_: reset (nothing is deleted), copy budget.
+
 **Budget Month**:
 The calendar month (in UTC) that the budget view shows assignments and
 activity for. Every assignment belongs to exactly one Budget Month, and
