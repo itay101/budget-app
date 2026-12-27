@@ -9,7 +9,7 @@ export interface CategoryGroupSeed {
 /**
  * The owner's household category groups (and their categories), which
  * every new budget started with (#196) before templates (#212) — now the
- * "Household" BudgetTemplate and the first-visit fallback. In display
+ * "Household" BudgetTemplate. In display
  * order — array position becomes `sortOrder`. Copied from the owner's
  * household-budget sheet; Hebrew only, since the app has no i18n yet
  * (#199). Existing budgets are never seeded.

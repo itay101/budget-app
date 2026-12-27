@@ -17,16 +17,19 @@ import {
 
 const ISSUE_REPO = { owner: "itay101", repo: "budget-app" };
 
-// Uploads the file to the private bucket, creating the bucket (private) the
+// Uploads a blob to the private bucket, creating the bucket (private) the
 // first time. Returns the stored path, or null if the upload failed - the
 // issue still gets filed without it.
-async function keepFile(file: File, path: string): Promise<string | null> {
+async function keepInBucket(
+  body: Blob,
+  path: string,
+  metadata: Record<string, string> = {},
+): Promise<string | null> {
   const storage = createAdminClient().storage;
   const upload = () =>
-    storage.from(IMPORT_FAILURES_BUCKET).upload(path, file, {
-      contentType: file.type || "application/octet-stream",
-      // The original name stays here, never in the public issue.
-      metadata: { originalName: file.name },
+    storage.from(IMPORT_FAILURES_BUCKET).upload(path, body, {
+      contentType: body.type || "application/octet-stream",
+      metadata,
     });
 
   let { error } = await upload();
@@ -42,8 +45,9 @@ async function keepFile(file: File, path: string): Promise<string | null> {
 }
 
 /**
- * Called by File Import (#194) when a file can't be read: keeps the file in
- * a private Supabase Storage bucket and opens a GitHub `bug` issue for it,
+ * Called by File Import (#194) when a file can't be read: keeps the file and
+ * its error text in a private Supabase Storage bucket and opens a GitHub
+ * `bug` issue for it, which carries neither,
  * or comments on the open issue for the same error and file type. See
  * docs/adr/0013 and fileImportFailure in src/lib/importFailureReport.ts.
  *
@@ -67,7 +71,10 @@ export async function reportImportFailure(
     });
     const github: GitHubIssuesConfig = { token, ...ISSUE_REPO };
     await fileImportFailure(meta, errorMessage, account.type, {
-      keepFile: async (path) => (file ? keepFile(file, path) : null),
+      // The original name stays in the bucket, never in the public issue.
+      keepFile: async (path) => (file ? keepInBucket(file, path, { originalName: file.name }) : null),
+      // So does the error text (#309).
+      keepErrorText: (path, text) => keepInBucket(new Blob([text], { type: "text/plain" }), path),
       issues: {
         findOpenIssueWithMarker: (marker) => findOpenIssueWithMarker(github, marker),
         createIssue: (issue) => createIssue(github, issue),

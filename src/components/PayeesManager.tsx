@@ -41,7 +41,7 @@ type RowControls = {
 const ROW_GRID =
   "grid grid-cols-[auto_1fr_auto] items-center gap-2 md:grid-cols-[auto_1fr_12rem_minmax(8.5rem,auto)]";
 const iconButton =
-  "shrink-0 rounded-sm p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50";
+  "shrink-0 rounded-sm p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-600 disabled:opacity-50";
 const primaryButton =
   "rounded-sm bg-brand-700 px-2 py-1 text-small font-medium text-neutral-0 hover:opacity-90 disabled:opacity-50";
 
@@ -261,7 +261,7 @@ function PayeeListRow({ payee, controls }: { payee: PayeeRow; controls: RowContr
   const clash = controls.clash?.from.id === payee.id ? controls.clash : null;
   const [rulesOpen, setRulesOpen] = useState(false);
   const busy = isRowBusy(payee, controls, rulesOpen);
-  const usageClass = `text-small ${isUnused(payee) ? "text-neutral-400" : "text-neutral-600"}`;
+  const usageClass = `text-small ${isUnused(payee) ? "text-neutral-500" : "text-neutral-600"}`;
   return (
     <li
       className={

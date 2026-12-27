@@ -50,6 +50,7 @@ export function TargetProgressBar({
   return (
     <div
       role="progressbar"
+      aria-label={t("progressBar")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}

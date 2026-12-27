@@ -18,8 +18,14 @@ Streamable HTTP transport of the official SDK
   plain JSON (`enableJsonResponse`), so the endpoint is an ordinary
   serverless function with nothing to keep between requests. The read
   tools need no server push.
-- **GET, POST and DELETE** go to the same handler; the transport answers
-  the methods it doesn't use.
+- **Only POST.** GET and DELETE answer 405 with `Allow: POST`, before the
+  bearer check. Without sessions the server never pushes, so the
+  transport's GET stream would stay open and empty until the function
+  timed out, and a client would keep reopening it, each time counting
+  against the app's hourly allowance (ADR 0024). The Streamable HTTP spec
+  has such a server answer 405, and clients then stop asking. (Changed
+  after the write tools' first end-to-end run; it used to hand every
+  method to the transport.)
 
 ### Sign-in: the REST API's tokens, found by discovery
 

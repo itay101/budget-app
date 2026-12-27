@@ -1,13 +1,16 @@
 import { cookies } from "next/headers";
-import { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { accessibleBudgetWhere } from "@/lib/authorization";
 import { getCurrentBudget } from "@/lib/budget";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_CATEGORY_GROUPS, seedCategoryGroups } from "@/lib/defaultCategories";
-import { seedSystemCategories } from "@/lib/systemCategories";
 
 jest.mock("next/headers", () => ({ cookies: jest.fn() }));
+jest.mock("next/navigation", () => ({
+  redirect: jest.fn((path: string) => {
+    throw new Error(`NEXT_REDIRECT ${path}`);
+  }),
+}));
 
 jest.mock("@/lib/auth", () => ({
   getCurrentUser: jest.fn(),
@@ -22,27 +25,11 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-jest.mock("@/lib/defaultCategories", () => ({
-  ...jest.requireActual("@/lib/defaultCategories"),
-  seedCategoryGroups: jest.fn(),
-}));
-
-jest.mock("@/lib/systemCategories", () => ({
-  seedSystemCategories: jest.fn(),
-}));
-
 const mockCookies = jest.mocked(cookies);
+const mockRedirect = jest.mocked(redirect);
 const mockGetCurrentUser = jest.mocked(getCurrentUser);
 const mockFindFirst = jest.mocked(prisma.budget.findFirst);
 const mockTransaction = jest.mocked(prisma.$transaction);
-const mockSeed = jest.mocked(seedCategoryGroups);
-const mockSeedSystem = jest.mocked(seedSystemCategories);
-
-/** The stub client the mocked $transaction hands its callback. */
-const tx = {
-  budget: { create: jest.fn() },
-  auditEntry: { create: jest.fn() },
-};
 
 const USER_ID = "signed-in-user";
 const where = accessibleBudgetWhere(USER_ID);
@@ -128,43 +115,11 @@ describe("getCurrentBudget", () => {
     expect(mockFindFirst).toHaveBeenCalledTimes(2);
   });
 
-  it("creates a USD budget, audited and seeded with the system and default categories, when the user can't access any", async () => {
+  it("sends a User who can't reach any budget to /start instead of making one", async () => {
     setup({ defaultBudgetId: "lost-default" });
-    mockTransaction.mockImplementation(((fn: (t: typeof tx) => unknown) => fn(tx)) as never);
-    tx.budget.create.mockResolvedValue(budget("new-budget"));
 
-    await expect(getCurrentBudget()).resolves.toMatchObject({ id: "new-budget" });
-    expect(tx.budget.create).toHaveBeenCalledWith({
-      data: { name: "My Budget", currency: "USD", ownerId: USER_ID },
-    });
-    expect(tx.auditEntry.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        budgetId: "new-budget",
-        entityType: "BUDGET",
-        action: "created",
-        actorId: USER_ID,
-      }),
-    });
-    expect(mockSeedSystem).toHaveBeenCalledWith(tx, { budgetId: "new-budget", actorId: USER_ID });
-    expect(mockSeed).toHaveBeenCalledWith(tx, {
-      budgetId: "new-budget",
-      actorId: USER_ID,
-      groups: DEFAULT_CATEGORY_GROUPS,
-    });
-  });
-
-  it("uses the budget a concurrent first visit just created when its own create loses the race", async () => {
-    setup({});
-    mockTransaction.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-        code: "P2002",
-        clientVersion: "test",
-      }) as never,
-    );
-    mockFindFirst
-      .mockResolvedValueOnce(null as never)
-      .mockResolvedValueOnce(budget("raced-budget") as never);
-
-    await expect(getCurrentBudget()).resolves.toMatchObject({ id: "raced-budget" });
+    await expect(getCurrentBudget()).rejects.toThrow("NEXT_REDIRECT /start");
+    expect(mockRedirect).toHaveBeenCalledWith("/start");
+    expect(mockTransaction).not.toHaveBeenCalled();
   });
 });

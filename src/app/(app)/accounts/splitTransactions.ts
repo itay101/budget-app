@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { auditedCreate, diffFields, recordAuditEntries } from "@/lib/audit";
 import type { SplitLine } from "@/lib/splitLines";
 import { assertCategoryUsable } from "@/lib/systemCategories";
-import { applyBalanceDeltas } from "./ledger";
+import { deleteTransactionRows, moveBalancesBack } from "./deleteRows";
 import { createTransferPair } from "./transfers";
 import { UserError } from "@/lib/userError";
 
@@ -150,36 +150,19 @@ export async function deleteSplitLines(
   });
   if (lines.length === 0) return [];
   const twins = lines.flatMap((line) => (line.transferTransaction ? [line.transferTransaction] : []));
-  const ids = [...lines.map((line) => line.id), ...twins.map((twin) => twin.id)];
 
-  await tx.transaction.updateMany({ where: { id: { in: ids } }, data: { transferTransactionId: null } });
-  await tx.transaction.deleteMany({ where: { id: { in: ids } } });
-  await recordAuditEntries(tx, [
-    ...lines.map(({ id, transferTransaction, ...before }) =>
-      deletedEntry(budgetId, actorId, id, {
-        ...before,
-        parentTransactionId: parentId,
-        transferTransactionId: transferTransaction?.id ?? null,
-      }),
-    ),
-    ...twins.map(({ id, ...before }) => deletedEntry(budgetId, actorId, id, before)),
-  ]);
-
-  const deltas = new Map<string, number>();
-  for (const twin of twins) deltas.set(twin.accountId, (deltas.get(twin.accountId) ?? 0) - twin.amount);
-  await applyBalanceDeltas(tx, deltas);
-  return [...deltas.keys()];
-}
-
-function deletedEntry(budgetId: string, actorId: string, entityId: string, before: Record<string, unknown>) {
-  return {
+  await deleteTransactionRows(tx, {
     budgetId,
-    entityType: "TRANSACTION" as const,
-    entityId,
-    action: "deleted",
     actorId,
-    changes: diffFields(before, {}),
-  };
+    rows: [
+      ...lines.map(({ id, transferTransaction, ...before }) => ({
+        id,
+        before: { ...before, parentTransactionId: parentId, transferTransactionId: transferTransaction?.id ?? null },
+      })),
+      ...twins.map(({ id, ...before }) => ({ id, before })),
+    ],
+  });
+  return moveBalancesBack(tx, twins);
 }
 
 /**

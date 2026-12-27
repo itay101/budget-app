@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { roundDiv, SPENDING_UNCATEGORIZED_ID } from "@/lib/spendingReport";
 import { INCOME_NO_PAYEE_ID, type IncomeExpenseReport, type IncomeLine } from "@/lib/incomeExpenseReport";
-import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, ZERO_AMOUNT, ScrollableTable } from "@/components/reflect/ReportParts";
 import { ChartLegend, MonthColumnChart, type ChartSeries } from "@/components/reflect/MonthColumnChart";
 
 /** A net figure: green when money was left over, red when more went out than came in. */
@@ -138,7 +138,7 @@ function MonthTable({ report, currency }: { report: IncomeExpenseReport; currenc
     ));
   return (
     <Card id="income-expense-table" title={t("table.byMonth")}>
-      <div className="overflow-x-auto border-t border-neutral-200">
+      <ScrollableTable labelledBy="income-expense-table">
         <table className="min-w-full text-small text-neutral-800">
           <MonthTableHead months={report.months} label={t("incomeExpense.rowLabel")} />
           <tbody className="border-t border-neutral-200">
@@ -161,7 +161,7 @@ function MonthTable({ report, currency }: { report: IncomeExpenseReport; currenc
             />
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </Card>
   );
 }

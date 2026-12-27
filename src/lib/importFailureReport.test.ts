@@ -24,6 +24,7 @@ const failure: ImportFailure = {
   accountType: "CREDIT_CARD",
   commitSha: "abcdef1234567890",
   storagePath: "2026-11-07/0123456789ab-uuid.xlsx",
+  errorTextPath: "2026-11-07/0123456789ab-uuid.error.txt",
   storageUrl: "https://supabase.com/dashboard/project/ref/storage/buckets/import-failures?path=2026-11-07",
 };
 
@@ -86,10 +87,11 @@ describe("supabaseDashboardStorageUrl", () => {
 });
 
 describe("issue text", () => {
-  it("carries the fingerprint marker, error and file details", () => {
+  it("carries the fingerprint marker and file details, but not the error text", () => {
     const body = buildIssueBody(failure, "0123456789ab");
     expect(body.startsWith(fingerprintMarker("0123456789ab"))).toBe(true);
-    expect(body).toContain(failure.errorMessage);
+    expect(body).not.toContain(failure.errorMessage);
+    expect(body).toContain(failure.errorTextPath!);
     expect(body).toContain("`.xlsx`");
     expect(body).toContain("20.0 KB");
     expect(body).toContain("CREDIT_CARD");
@@ -108,6 +110,7 @@ describe("issue text", () => {
     const created: { body: string }[] = [];
     await fileImportFailure({ name: "a.csv", type: "text/csv | **x**", size: 1 }, "Boom", "CASH", {
       keepFile: async () => null,
+      keepErrorText: async () => null,
       issues: {
         findOpenIssueWithMarker: async () => null,
         createIssue: async (issue) => {
@@ -121,22 +124,16 @@ describe("issue text", () => {
     expect(created[0].body).not.toContain("**x**");
   });
 
-  it("keeps backticks in the error from breaking out of the code fence", () => {
-    const body = buildIssueBody({ ...failure, errorMessage: "bad ```` fence" }, "fp");
-    expect(body).toContain("bad '''' fence");
-  });
-
   it("says when the file wasn't stored", () => {
-    const comment = buildRepeatComment({ ...failure, storagePath: null, storageUrl: null });
+    const comment = buildRepeatComment({ ...failure, storagePath: null, storageUrl: null, errorTextPath: null });
     expect(comment).toContain("not stored");
   });
 
-  it("titles the issue with the file type and a shortened error", () => {
-    expect(buildIssueTitle(failure)).toBe(
-      `File Import: can't read .xlsx file: "${failure.errorMessage}"`,
+  it("titles the issue with the file type and fingerprint, not the error", () => {
+    expect(buildIssueTitle(failure, "0123456789ab")).toBe(
+      "File Import: can't read .xlsx file (error 0123456789ab)",
     );
-    const long = buildIssueTitle({ ...failure, errorMessage: "x".repeat(200) });
-    expect(long).toContain(`${"x".repeat(77)}..."`);
+    expect(buildIssueTitle(failure, "fp")).not.toContain("sheets");
   });
 });
 
@@ -162,9 +159,14 @@ describe("fileImportFailure", () => {
     const created: { title: string; body: string; labels: string[] }[] = [];
     const comments: [number, string][] = [];
     const keptAt: string[] = [];
+    const errorTexts: [string, string][] = [];
     const d: FileImportFailureDeps = {
       keepFile: async (path) => {
         keptAt.push(path);
+        return stored === null ? null : path;
+      },
+      keepErrorText: async (path, text) => {
+        errorTexts.push([path, text]);
         return stored === null ? null : path;
       },
       issues: {
@@ -180,7 +182,7 @@ describe("fileImportFailure", () => {
       supabaseUrl: "https://proj.supabase.co",
       commitSha: "1234567890",
     };
-    return { d, created, comments, keptAt };
+    return { d, created, comments, keptAt, errorTexts };
   }
 
   it("keeps the file and opens a bug issue on the first failure", async () => {
@@ -192,6 +194,16 @@ describe("fileImportFailure", () => {
     expect(created[0].labels).toEqual(["bug", "needs-triage"]);
     expect(created[0].body).toContain(fingerprintMarker(failureFingerprint("Boom", "xlsx")));
     expect(created[0].body).toContain("dashboard/project/proj/storage");
+  });
+
+  it("keeps the error text privately beside the file, out of the issue", async () => {
+    const { d, created, keptAt, errorTexts } = deps(null);
+    await fileImportFailure(file, "Row 3: 'Groceries 123.45' isn't a date", "CASH", d);
+    expect(errorTexts).toEqual([
+      [keptAt[0].replace(/\.xlsx$/, ".error.txt"), "Row 3: 'Groceries 123.45' isn't a date"],
+    ]);
+    expect(created[0].title + created[0].body).not.toContain("Groceries");
+    expect(created[0].body).toContain(errorTexts[0][0]);
   });
 
   it("keeps the original file name out of the issue", async () => {
@@ -216,6 +228,7 @@ describe("fileImportFailure", () => {
     const big = deps(null);
     await fileImportFailure({ ...file, size: 11 * 1024 * 1024 }, "Boom", "CASH", big.d);
     expect(big.keptAt).toHaveLength(0);
+    expect(big.errorTexts).toHaveLength(1);
     expect(big.created[0].body).toContain("not stored");
   });
 });

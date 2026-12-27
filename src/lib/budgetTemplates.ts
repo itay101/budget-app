@@ -16,8 +16,9 @@ export interface BudgetTemplate {
 export const DEFAULT_TEMPLATE_ID = "beginner";
 
 /**
- * What getCurrentBudget's first-visit fallback seeds: the owner's
- * household list, as every budget got before templates existed.
+ * The owner's household list, as every budget got before templates
+ * existed. No longer seeded silently: a first Budget now starts on
+ * FIRST_BUDGET_TEMPLATE_ID (src/lib/firstBudget.ts, #331).
  */
 export const FALLBACK_TEMPLATE_ID = "household";
 

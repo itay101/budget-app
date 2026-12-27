@@ -81,7 +81,7 @@ export function registerWriteTools(server: McpServer, { user, grant }: ApiCaller
       title: "Create a transaction",
       description:
         "Adds a transaction to an account. It starts approved and uncleared unless cleared says otherwise. " +
-        "Give category_id, or subtransactions for a split.",
+        "Give category_id, or subtransactions for a split. For income, use Inflow: Ready to Assign from list_categories.",
       inputSchema: {
         budget_id: budgetId,
         account_id: z.string().describe("The account's id from list_accounts."),
@@ -110,7 +110,16 @@ export function registerWriteTools(server: McpServer, { user, grant }: ApiCaller
       inputSchema: {
         budget_id: budgetId,
         transactions: z
-          .array(z.object({ id: z.string().describe("The transaction's id."), ...partial(transactionFields) }))
+          .array(
+            z.object({
+              id: z.string().describe("The transaction's id."),
+              account_id: z
+                .string()
+                .optional()
+                .describe("Can't change: delete the transaction and create it in the other account."),
+              ...partial(transactionFields),
+            }),
+          )
           .min(1)
           .max(MAX_BULK_TRANSACTIONS),
       },

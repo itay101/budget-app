@@ -26,7 +26,9 @@ The single User a Budget belongs to (`Budget.ownerId`), with exclusive
 rights to invite/remove Collaborators, transfer ownership, and delete the
 Budget. Every Budget has exactly one Owner at a time; ownership can be
 transferred to an existing Collaborator ([ADR 0004](docs/adr/0004-ownership-transfer-preserves-access-account-deletion-blocks-on-owned-budgets.md)).
-_Avoid_: Admin (not used — there's no role above Owner).
+_Avoid_: Admin for a Budget role (there's no role above Owner inside a
+Budget; the only admin is the app-level App Admin, who has no rights in
+any Budget).
 
 **Collaborator**:
 A User, other than the Owner, granted access to read and edit a Budget's
@@ -43,7 +45,7 @@ in this table means "collaborator," full stop. Removal/leave mechanics:
 [ADR 0004](docs/adr/0004-ownership-transfer-preserves-access-account-deletion-blocks-on-owned-budgets.md).
 Exact fields/indexes: [ADR 0005](docs/adr/0005-user-invite-budgetmembership-schema-is-locked-users-deactivate-not-delete.md).
 
-**Invite**:
+**Invite** (Collaborator Invite):
 A pending, email-addressed request for someone to become a Collaborator
 on a Budget, created by an Owner, converted into a BudgetMembership by a
 sign-in with that email. Single-use. Resend / revoke / existing-account /
@@ -53,6 +55,21 @@ acceptance and cancellation delete the row outright. Exact fields/indexes:
 [ADR 0005](docs/adr/0005-user-invite-budgetmembership-schema-is-locked-users-deactivate-not-delete.md).
 _Avoid_: Invitation (either is fine informally, but "Invite" is the noun
 used in code/schema).
+
+**App Admin**:
+The one app-level role, held by the app's owner: the only person who can
+send App Invites. Not a role inside any Budget and no view of, or rights
+in, anyone else's Budget. See [ADR 0026](docs/adr/0026-app-invites-are-sent-only-by-the-app-admin.md).
+_Avoid_: Admin of a Budget (that's the Owner), superuser.
+
+**App Invite**:
+An App Admin's invite for someone to join the app and start a Budget of
+their own. Names no Budget, so accepting it makes no BudgetMembership. It
+arrives as an email and as a one-time link the App Admin sends
+themselves; the link works once, for a week. An email that already has
+an account can't get one. Cancel and resend work as for a Collaborator
+Invite. See [ADR 0026](docs/adr/0026-app-invites-are-sent-only-by-the-app-admin.md).
+_Avoid_: calling it an Invite unqualified (that's the Collaborator Invite).
 
 **AuditEntry**:
 A record that a User made a specific change to a Budget's data — scoped
@@ -99,6 +116,27 @@ the existing transaction, which keeps its own date, payee, category and memo
 and becomes Cleared, instead of adding a copy. **Unmatch** splits it back
 into two transactions. Introduced in #272. Rules: [ADR 0019](docs/adr/0019-imported-transactions-match-existing-rows-and-wait-unapproved.md).
 _Avoid_: Duplicate (an exact re-import that's skipped, not a match).
+
+**Statement Tool**:
+A guided flow, Suggest from statements in the budget menu, that reads the
+last 6 months of a bank account's statement in the browser and suggests what
+to add to the Budget: first the credit cards the account paid (**Found
+Card**s, each confirmed by the user before it is opened as a Credit Card
+account), then, with each card's own statement where the user adds it, the
+spending sorted into **Spending Group**s. It reads the statements only: no
+transaction is written and no file is kept. Introduced in #342 and #343,
+planned in #336. Rules:
+[ADR 0028](docs/adr/0028-the-statement-tool-reads-statements-in-the-browser-and-keeps-nothing.md),
+[ADR 0029](docs/adr/0029-the-statement-tool-sends-payee-names-to-the-apps-ai-to-sort-spending.md).
+_Avoid_: File Import (which writes the rows into an account), statement import
+
+**Spending Group**:
+One of a fixed list of kinds of spending (Housing, Groceries, Eating out,
+Bills & utilities, … Other, and Not spending) that the Statement Tool sorts
+each payee into, the app's AI suggesting and the user deciding. A Spending
+Group isn't a Category: the next step maps groups onto the Budget's
+categories. Introduced in #343.
+_Avoid_: category (a Budget's own), tag
 
 **Unapproved**:
 An imported transaction, matched or new, that the user hasn't reviewed yet.

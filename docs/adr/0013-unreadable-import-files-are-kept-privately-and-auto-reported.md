@@ -15,11 +15,12 @@ Each unreadable bank export then becomes a reproducible report.
   multipart overhead.
 - **Retention:** 30 days. A daily cron, `/api/cron/purge-import-failures`,
   deletes whole date folders once they're older than that.
-- **The issue is public**, because the repo is. It shows the error text,
-  the file's extension, MIME type and size, the account type and the
-  commit. It never shows the file's contents, its original name (bank
-  export names carry card digits and people's names), or any user or
-  budget identifier. It links the stored file through the Supabase
+- **The issue is public**, because the repo is. It shows the file's
+  extension, MIME type and size, the account type, the commit and the
+  failure's fingerprint. It never shows the file's contents, its original
+  name (bank export names carry card digits and people's names), the
+  error text, or any user or budget identifier. The error text is kept
+  in the bucket beside the file, as `<file path>.error.txt` (#309). It links the stored file through the Supabase
   dashboard, which needs a project login, and never through a signed URL,
   which would make the file public.
 - **Dedupe:** the fingerprint is a hash of the normalized error text plus
@@ -37,10 +38,11 @@ Each unreadable bank export then becomes a reproducible report.
 - **Not a bug, not reported:** a legacy `.xls` upload is a documented
   "not supported" case, so it's neither kept nor filed.
 - **The MIME type and error text come from the client.** The MIME type is
-  dropped unless it's well-formed. The error is fenced in the issue body
-  with its backticks stripped. The issue text depends on parser error
-  messages staying structural. If a library starts quoting cell content
-  in its errors, that content would reach the public issue.
+  dropped unless it's well-formed. The error text never reaches the
+  issue (amended for #309): it comes from the browser, so anyone signed
+  in could write anything into a public issue, and a parser that quotes
+  cell content in its errors would publish that content. It's kept
+  privately beside the file instead, and only its fingerprint is public.
 - **Best-effort:** without `GITHUB_ISSUES_TOKEN` or the service-role key
   (local dev, e2e), reporting is a no-op. Any failure while reporting is
   logged and swallowed, so the import modal's own error is unaffected.

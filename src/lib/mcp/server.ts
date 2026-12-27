@@ -127,7 +127,9 @@ export function createBudgetMcpServer(caller: ApiCaller): McpServer {
     "list_categories",
     {
       title: "List categories",
-      description: "The budget's category groups and categories with their ids, without figures.",
+      description:
+        "The budget's category groups and categories with their ids, without figures. " +
+        "The Inflow group's Inflow: Ready to Assign is the category for income.",
       inputSchema: { budget_id: budgetId },
       annotations: READ_ONLY,
     },

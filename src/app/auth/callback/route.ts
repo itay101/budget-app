@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { acceptPendingInvites } from "@/lib/invites";
+import { markAppInviteUsed } from "@/lib/appInvites";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { isAllowedToSignIn } from "@/lib/signInGate";
 import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_OPTIONS } from "@/lib/locale";
@@ -114,6 +115,7 @@ export async function GET(request: Request) {
       });
       if (user) {
         await acceptPendingInvites(user);
+        await markAppInviteUsed(user);
       }
       return withSavedLocale(NextResponse.redirect(`${origin}${next}`), user);
     }

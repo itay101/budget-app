@@ -66,7 +66,7 @@ export function UnderfundedBanner({
           })
         )}
         {t("end")}
-        {notes.length > 0 && <span className="block text-small opacity-80">{notes.join(" ")}</span>}
+        {notes.length > 0 && <span className="block text-small">{notes.join(" ")}</span>}
       </div>
       {counts.count > 0 && (
         <Link

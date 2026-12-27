@@ -79,11 +79,12 @@ test.describe("invite accept-on-sign-in", () => {
 
     await page.goto(`/api/e2e-test-login?userId=${uninvitedId}`);
 
-    // No accessible Budget yet -> getCurrentBudget's own fallback kicks
-    // in and creates a fresh default one, same as any other brand-new
-    // user with nothing shared with them.
+    // No accessible Budget yet -> sent to /start to pick a language and
+    // currency (#331), same as any other user with nothing shared with
+    // them; nothing is made silently.
     await page.goto("/budget");
-    await expect(page.getByText("My Budget")).toBeVisible();
+    await expect(page).toHaveURL(/\/start$/);
+    expect(await prisma.budget.count({ where: { ownerId: uninvitedId } })).toBe(0);
 
     const membershipCount = await prisma.budgetMembership.count({
       where: { userId: uninvitedId },

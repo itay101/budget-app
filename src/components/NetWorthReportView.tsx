@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { formatMilliunits, formatMilliunitsLtr } from "@/lib/money";
 import type { NetWorthAccount, NetWorthReport } from "@/lib/netWorthReport";
-import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat, ZERO_AMOUNT } from "@/components/reflect/ReportParts";
+import { Card, MonthTableHead, STAT_GRID, StatTile, TABLE_CELL, useMonthFormat, ZERO_AMOUNT, ScrollableTable } from "@/components/reflect/ReportParts";
 import { NetWorthChart, NetWorthLegend } from "@/components/reflect/NetWorthChart";
 
 /** Green when it went up (or is above zero), red when down (or below). */
@@ -116,7 +116,7 @@ function MonthTable({ report, currency }: { report: NetWorthReport; currency: st
   const tn = useTranslations("reflect.netWorth");
   return (
     <Card id="net-worth-table" title={t("table.byMonth")} subtitle={tn("tableSubtitle")}>
-      <div className="overflow-x-auto border-t border-neutral-200">
+      <ScrollableTable labelledBy="net-worth-table">
         <table className="min-w-full text-small text-neutral-800">
           <MonthTableHead months={report.months} label={tn("account")} summaries={[]} />
           <tbody className="border-t border-neutral-200">
@@ -139,7 +139,7 @@ function MonthTable({ report, currency }: { report: NetWorthReport; currency: st
             <Row name={tn("netWorth")} values={report.netWorth} currency={currency} kind="net" />
           </tbody>
         </table>
-      </div>
+      </ScrollableTable>
     </Card>
   );
 }

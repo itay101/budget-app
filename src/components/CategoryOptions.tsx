@@ -42,7 +42,7 @@ export function CategoryOptions({
   const uncategorized = t("name");
   if (disabled) {
     return (
-      <div className={className + " text-neutral-400"} title={disabledTitle}>
+      <div className={className + " text-neutral-500"} title={disabledTitle}>
         {disabledLabel ?? uncategorized}
       </div>
     );

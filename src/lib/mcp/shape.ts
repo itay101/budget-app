@@ -90,17 +90,19 @@ export function toMcpBudgetMonth(month: LoadedMonth, currency: string) {
   };
 }
 
-/** Groups and categories without figures, for finding a category's id. */
+/** Groups and categories without figures, for finding a category's id.
+ * The internal Inflow group comes first, as YNAB's API lists it: its
+ * Inflow: Ready to Assign category is where a write files income, so an
+ * assistant needs its id even though the budget page shows it as Ready to
+ * Assign rather than as a row. */
 export function toMcpCategoryList(month: LoadedMonth) {
-  return month.groups
-    .filter((group) => !group.internal)
-    .map((group) => ({
+  return month.groups.map((group) => ({
       id: group.id,
       name: group.name,
       categories: month.categories
         .filter((category) => category.category_group_id === group.id)
         .map((category) => ({ id: category.id, name: category.name, hidden: category.hidden })),
-    }));
+  }));
 }
 
 export function toMcpTransaction(transaction: ApiTransaction, currency: string) {

@@ -60,4 +60,24 @@ async function handle(request: Request): Promise<Response> {
   return response;
 }
 
-export { handle as GET, handle as POST, handle as DELETE };
+/**
+ * GET and DELETE. Without sessions the server never pushes a message, so a
+ * GET stream would stay open and empty until the function timed out, and a
+ * client would reopen it again and again, each time counting against the
+ * app's hourly allowance. The Streamable HTTP spec has a server that offers
+ * no stream answer GET with 405, and one without sessions answer DELETE the
+ * same way; clients then stop asking. Answered before the bearer check, so
+ * it costs no database call and no request from the allowance.
+ */
+function methodNotAllowed(): Response {
+  return Response.json(
+    { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed: this server only takes POST." }, id: null },
+    { status: 405, headers: { Allow: "POST", "Cache-Control": "no-store" } },
+  );
+}
+
+export async function GET(): Promise<Response> {
+  return methodNotAllowed();
+}
+
+export { handle as POST, methodNotAllowed as DELETE };

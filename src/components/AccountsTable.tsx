@@ -88,6 +88,7 @@ function AccountTypeSelect({
     <div className="col-span-2 md:col-span-1">
       <label className="mb-1 block text-small text-neutral-600 md:hidden">{t("accounts.type")}</label>
       <select
+        aria-label={t("accounts.type")}
         value={type}
         disabled={locked}
         title={locked ? t("accounts.typeLocked") : undefined}
@@ -144,6 +145,7 @@ function AccountRow({
   updateAccount: (formData: FormData) => Promise<void>;
 }) {
   const t = useTranslations("accounts");
+  const tCommon = useTranslations("common");
   const [name, setName] = useState(account.name);
   const [type, setType] = useState(account.type);
   const { run, error } = useServerAction(updateAccount);
@@ -157,7 +159,7 @@ function AccountRow({
 
   return (
     <div
-      className={`grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body last:border-b-0 md:items-center md:gap-2 md:py-1 ${GRID_COLS} ${account.closed ? "opacity-60" : ""}`}
+      className={`grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-neutral-100 px-200 py-3 text-body last:border-b-0 md:items-center md:gap-2 md:py-1 ${GRID_COLS} ${account.closed ? "text-neutral-500" : ""}`}
     >
       {error && (
         <p className="col-span-2 rounded-sm bg-danger/10 px-2 py-1 text-small text-danger md:col-span-full">
@@ -166,6 +168,7 @@ function AccountRow({
       )}
       <input
         type="text"
+        aria-label={tCommon("name")}
         value={name}
         onChange={(e) => setName(e.target.value)}
         onBlur={() => commit("name", name)}
@@ -192,6 +195,7 @@ function AccountRow({
       <div className="flex items-center gap-2 md:justify-center">
         <input
           type="checkbox"
+          aria-label={t("closedColumn")}
           defaultChecked={account.closed}
           onChange={(e) => commit("closed", String(e.target.checked))}
           className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700"

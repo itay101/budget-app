@@ -144,6 +144,23 @@ async function removePaymentCategory(
   });
 }
 
+/**
+ * Removes an account's Payment Category, if it has one, when the account
+ * itself is deleted (ADR 0027). Refused, like turning the account into a
+ * non-card, while the category still holds assignments, a target or a
+ * transaction (ADR 0010).
+ */
+export async function removePaymentCategoryOf(
+  tx: Tx,
+  { budgetId, actorId, accountId }: { budgetId: string; actorId: string; accountId: string },
+): Promise<void> {
+  const category = await tx.category.findUnique({
+    where: { paymentForAccountId: accountId },
+    select: { id: true, name: true, categoryGroupId: true, paymentForAccountId: true },
+  });
+  if (category) await removePaymentCategory(tx, { budgetId, actorId, category });
+}
+
 export interface PaymentAccountSnapshot {
   name: string;
   type: AccountType;
