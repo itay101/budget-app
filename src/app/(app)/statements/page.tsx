@@ -2,24 +2,34 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
+import { currentBudgetMonth } from "@/lib/budgetMonth";
+import { effectiveTarget } from "@/lib/targets";
 import { StatementTool } from "@/components/statements/StatementTool";
-import { detectStatementColumns, openStatementCards, sortStatementPayees } from "./actions";
+import { applyStatementPlan, detectStatementColumns, openStatementCards, sortStatementPayees } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Suggest from statements (#342, #343, plan #336): reads 6 months of a bank
- * account's statement in the browser, finds the credit cards it paid and
- * offers to open them, then sorts the spending (with each card's own
- * statement where the user adds it) into groups. Reached from the sidebar's
- * budget menu. Analysis only: no file is saved and no transaction is written.
+ * Suggest from statements (#342, #343, #344, plan #336): reads 6 months of
+ * a bank account's statement in the browser, finds the credit cards it paid
+ * and offers to open them, sorts the spending (with each card's own
+ * statement where the user adds it) into groups, asks for goals, and
+ * suggests categories and targets to add after review. Reached from the
+ * sidebar's budget menu. Analysis only: no file is saved and no transaction
+ * is written.
  */
 export default async function StatementsPage() {
   const [budget, t, locale] = await Promise.all([getCurrentBudget(), getTranslations(), getLocale()]);
-  const accounts = await prisma.account.findMany({
-    where: { budgetId: budget.id },
-    select: { name: true },
-  });
+  const month = currentBudgetMonth();
+  const [accounts, categories] = await Promise.all([
+    prisma.account.findMany({ where: { budgetId: budget.id }, select: { name: true } }),
+    // The ordinary categories, for the review step to match names against
+    // and to tell which already have a target this month.
+    prisma.category.findMany({
+      where: { categoryGroup: { budgetId: budget.id, systemKind: null }, systemKind: null, paymentForAccountId: null },
+      select: { name: true, targets: { where: { startMonth: { lte: month } }, orderBy: { startMonth: "desc" }, take: 1 } },
+    }),
+  ]);
 
   return (
     <div className="space-y-300">
@@ -36,6 +46,8 @@ export default async function StatementsPage() {
         detectStatementColumns={detectStatementColumns}
         openStatementCards={openStatementCards}
         sortStatementPayees={sortStatementPayees}
+        existingCategories={categories.map((c) => ({ name: c.name, hasTarget: effectiveTarget(c.targets, month) !== null }))}
+        applyStatementPlan={applyStatementPlan}
       />
     </div>
   );

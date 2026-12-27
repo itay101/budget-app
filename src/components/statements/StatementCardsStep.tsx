@@ -9,14 +9,9 @@ import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
 import { useServerAction } from "@/components/useServerAction";
 import { ASKED_MONTHS, inputClass, primaryButtonClass, quietButtonClass } from "./styles";
+import { monthLabel } from "./format";
 
 export type OpenedCards = { opened: { id: string; name: string }[]; skipped: string[] };
-
-function monthLabel(date: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
-}
 
 /** What was read: how many rows, which months, and a note when it's fewer than asked. */
 function ReadSummary({ rows, locale }: { rows: StatementRow[]; locale: string }) {

@@ -8,9 +8,11 @@ import { SPENDING_GROUP_IDS, type SpendingGroupId } from "@/lib/spendingGroups";
 import type { StatementRow } from "@/lib/statementCards";
 import {
   buildSpending,
+  groupSpend,
   spendingByGroup,
   spendingMonths,
   type CardForSpending,
+  type GroupSpend,
   type PayeeSpend,
 } from "@/lib/statementSpending";
 import { groupsFromAnswer, normalizeSortAnswer, payeesToSort, sortRequestNames } from "@/lib/payeeSorting";
@@ -182,6 +184,7 @@ export function StatementSpendingStep({
   currency,
   aiSorting,
   sortStatementPayees,
+  onContinue,
 }: {
   budgetId: string;
   bankRows: StatementRow[];
@@ -190,6 +193,8 @@ export function StatementSpendingStep({
   currency: string;
   aiSorting: boolean;
   sortStatementPayees: SortPayees;
+  /** On to goals, with the spending added up by the groups as they stand. */
+  onContinue: (spend: GroupSpend[], months: number) => void;
 }) {
   const t = useTranslations("statements");
   const payees = useMemo(() => buildSpending({ bankRows, cards, cardRows }), [bankRows, cards, cardRows]);
@@ -208,10 +213,18 @@ export function StatementSpendingStep({
           <PayeeList payees={payees} groups={groups} months={months} currency={currency} onChange={setGroup} />
         </>
       )}
-      <div className="flex justify-end">
-        <Link href="/budget" className={primaryButtonClass}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link href="/budget" className={quietButtonClass}>
           {t("done.toBudget")}
         </Link>
+        <button
+          type="button"
+          disabled={sortState === "sorting"}
+          onClick={() => onContinue(groupSpend(payees, groups), months)}
+          className={primaryButtonClass}
+        >
+          {t("spending.toGoals")}
+        </button>
       </div>
     </div>
   );
