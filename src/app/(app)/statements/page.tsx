@@ -3,15 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentBudget } from "@/lib/budget";
 import { isColumnDetectionEnabled } from "@/lib/importColumnDetection";
 import { StatementTool } from "@/components/statements/StatementTool";
-import { detectStatementColumns, openStatementCards } from "./actions";
+import { detectStatementColumns, openStatementCards, sortStatementPayees } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Suggest from statements (#342, plan #336): reads 6 months of a bank
+ * Suggest from statements (#342, #343, plan #336): reads 6 months of a bank
  * account's statement in the browser, finds the credit cards it paid and
- * offers to open them. Reached from the sidebar's budget menu. Analysis
- * only: the file is never saved, and no transaction is written.
+ * offers to open them, then sorts the spending (with each card's own
+ * statement where the user adds it) into groups. Reached from the sidebar's
+ * budget menu. Analysis only: no file is saved and no transaction is written.
  */
 export default async function StatementsPage() {
   const [budget, t, locale] = await Promise.all([getCurrentBudget(), getTranslations(), getLocale()]);
@@ -34,6 +35,7 @@ export default async function StatementsPage() {
         columnDetection={isColumnDetectionEnabled(process.env)}
         detectStatementColumns={detectStatementColumns}
         openStatementCards={openStatementCards}
+        sortStatementPayees={sortStatementPayees}
       />
     </div>
   );

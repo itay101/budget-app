@@ -33,6 +33,7 @@ export function StatementMappingStep({
   table,
   initial,
   note,
+  continueLabel,
   onContinue,
   onBack,
 }: {
@@ -40,6 +41,7 @@ export function StatementMappingStep({
   table: string[][];
   initial: ReadingSettings;
   note: MappingNote;
+  continueLabel: string;
   onContinue: (settings: ReadingSettings) => void;
   onBack: () => void;
 }) {
@@ -136,7 +138,7 @@ export function StatementMappingStep({
           onClick={() => onContinue(settings)}
           className={primaryButtonClass}
         >
-          {t("mapping.continue")}
+          {continueLabel}
         </button>
       </div>
     </div>

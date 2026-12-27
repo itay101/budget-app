@@ -6,6 +6,8 @@ import { requireBudgetAccess } from "@/lib/authorization";
 import { parseDetectionSample, type RawColumnDetection } from "@/lib/importColumnDetection";
 import { callColumnDetection } from "@/lib/importColumnDetectionCall";
 import { parseCardsToOpen, splitNewCards } from "@/lib/statementCards";
+import { parseSortNames } from "@/lib/payeeSorting";
+import { callPayeeSorting } from "@/lib/payeeSortingCall";
 import { UserError } from "@/lib/userError";
 import { createAccountRecord } from "../accounts/createAccountRecord";
 
@@ -23,6 +25,19 @@ export async function detectStatementColumns(input: {
   if (!sample) return null;
   await requireBudgetAccess(String(input.budgetId));
   return callColumnDetection(sample);
+}
+
+/**
+ * Sorts the statement's payees into spending groups with the app's own AI
+ * (#343, docs/adr/0029). Only the payee names arrive here, checked against
+ * the limits (parseSortNames). Resolves the model's raw answer, which the
+ * client checks (normalizeSortAnswer), or null when sorting is off or fails.
+ */
+export async function sortStatementPayees(input: { budgetId: string; names: string[] }): Promise<unknown> {
+  const names = parseSortNames(input.names, process.env);
+  if (!names) return null;
+  await requireBudgetAccess(String(input.budgetId));
+  return callPayeeSorting(names);
 }
 
 /**
