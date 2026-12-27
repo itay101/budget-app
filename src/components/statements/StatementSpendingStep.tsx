@@ -1,20 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
 import { SPENDING_GROUP_IDS, type SpendingGroupId } from "@/lib/spendingGroups";
-import type { StatementRow } from "@/lib/statementCards";
-import {
-  buildSpending,
-  groupSpend,
-  spendingByGroup,
-  spendingMonths,
-  type CardForSpending,
-  type GroupSpend,
-  type PayeeSpend,
-} from "@/lib/statementSpending";
+import { spendingByGroup, type PayeeSpend } from "@/lib/statementSpending";
 import { groupsFromAnswer, normalizeSortAnswer, payeesToSort, sortRequestNames } from "@/lib/payeeSorting";
 import { inputClass, primaryButtonClass, quietButtonClass } from "./styles";
 
@@ -120,22 +111,31 @@ function PayeeList({ payees, groups, months, currency, onChange }: {
   );
 }
 
+/** Where sorting starts: done already, waiting on the AI, or the user's to do. */
+function initialSortState(sorted: boolean, aiSorting: boolean, count: number): SortState {
+  if (sorted) return "sorted";
+  return aiSorting && count > 0 ? "sorting" : "manual";
+}
+
 /**
- * Asks the app's AI for each payee's group once (docs/adr/0029). Groups the
- * user already chose win over the answer. "manual" when sorting is off,
- * there's nothing to send, or no usable answer came back.
+ * Asks the app's AI for each payee's group once (docs/adr/0029), unless an
+ * analysis saved earlier was sorted already (ADR 0032). Groups the user
+ * already chose win over the answer. "manual" when sorting is off, there's
+ * nothing to send, or no usable answer came back.
  */
 function usePayeeSorting(
   budgetId: string,
   toSort: PayeeSpend[],
   aiSorting: boolean,
   sortStatementPayees: SortPayees,
+  initial: { groups: Record<string, SpendingGroupId>; sorted: boolean },
 ) {
-  const [sortState, setSortState] = useState<SortState>(aiSorting && toSort.length > 0 ? "sorting" : "manual");
-  const [groups, setGroups] = useState<Record<string, SpendingGroupId>>({});
+  const [sortState, setSortState] = useState<SortState>(() => initialSortState(initial.sorted, aiSorting, toSort.length));
+  const [groups, setGroups] = useState<Record<string, SpendingGroupId>>(initial.groups);
+  const ask = aiSorting && !initial.sorted;
 
   useEffect(() => {
-    if (!aiSorting || toSort.length === 0) return;
+    if (!ask || toSort.length === 0) return;
     let current = true;
     sortStatementPayees({ budgetId, names: sortRequestNames(toSort) })
       .catch(() => null)
@@ -148,7 +148,7 @@ function usePayeeSorting(
     return () => {
       current = false;
     };
-  }, [aiSorting, toSort, budgetId, sortStatementPayees]);
+  }, [ask, toSort, budgetId, sortStatementPayees]);
 
   const setGroup = (key: string, group: SpendingGroupId) => setGroups((current) => ({ ...current, [key]: group }));
   return { sortState, groups, setGroup };
@@ -174,37 +174,47 @@ function SortStatus({ sortState, count, aiSorting }: { sortState: SortState; cou
 /**
  * Spending, sorted into groups (#343): payee names only go to the app's own
  * AI (docs/adr/0029), and the user can change any group. With sorting off
- * or failed, every payee starts as Other for the user to sort.
+ * or failed, every payee starts as Other for the user to sort. Each change
+ * goes to `onChange`, which saves the analysis (ADR 0032).
  */
 export function StatementSpendingStep({
   budgetId,
-  bankRows,
-  cards,
-  cardRows,
+  payees,
+  months,
+  initial,
   currency,
   aiSorting,
   sortStatementPayees,
+  onChange,
   onContinue,
 }: {
   budgetId: string;
-  bankRows: StatementRow[];
-  cards: CardForSpending[];
-  cardRows: StatementRow[];
+  payees: PayeeSpend[];
+  months: number;
+  /** The groups as saved, and whether the AI already sorted them. */
+  initial: { groups: Record<string, SpendingGroupId>; sorted: boolean };
   currency: string;
   aiSorting: boolean;
   sortStatementPayees: SortPayees;
-  /** On to goals, with the spending added up by the groups as they stand. */
-  onContinue: (spend: GroupSpend[], months: number) => void;
+  onChange: (groups: Record<string, SpendingGroupId>, sorted: boolean) => void;
+  /** On to goals, with the groups as they stand. */
+  onContinue: (groups: Record<string, SpendingGroupId>) => void;
 }) {
   const t = useTranslations("statements");
-  const payees = useMemo(() => buildSpending({ bankRows, cards, cardRows }), [bankRows, cards, cardRows]);
-  const months = spendingMonths(bankRows);
   const toSort = useMemo(() => payeesToSort(payees), [payees]);
-  const { sortState, groups, setGroup } = usePayeeSorting(budgetId, toSort, aiSorting, sortStatementPayees);
+  const { sortState, groups, setGroup } = usePayeeSorting(budgetId, toSort, aiSorting, sortStatementPayees, initial);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  useEffect(() => {
+    if (sortState !== "sorting") onChangeRef.current(groups, sortState === "sorted");
+  }, [groups, sortState]);
 
   return (
     <div className="space-y-200">
-      <SortStatus sortState={sortState} count={toSort.length} aiSorting={aiSorting} />
+      <SortStatus sortState={sortState} count={toSort.length} aiSorting={aiSorting && !initial.sorted} />
       {payees.length === 0 ? (
         <p className="text-body text-neutral-600">{t("spending.none")}</p>
       ) : (
@@ -220,7 +230,7 @@ export function StatementSpendingStep({
         <button
           type="button"
           disabled={sortState === "sorting"}
-          onClick={() => onContinue(groupSpend(payees, groups), months)}
+          onClick={() => onContinue(groups)}
           className={primaryButtonClass}
         >
           {t("spending.toGoals")}
