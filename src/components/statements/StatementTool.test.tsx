@@ -1,9 +1,9 @@
 /**
  * @jest-environment jsdom
  *
- * The Statement Tool's flow (#342): a file goes through the mapping step
- * to the cards it paid, and opening them sends only the ticked, named
- * cards. Rendered like the other component tests (react-dom client root +
+ * The Statement Tool's flow (#342, #343): a file goes through the mapping
+ * step to the cards it paid, opening them sends only the ticked, named
+ * cards, and the spending step sorts payees with only their names sent. Rendered like the other component tests (react-dom client root +
  * act). The file itself is mocked: made-up rows only, never a real
  * statement (#336).
  */
@@ -27,15 +27,26 @@ const TABLE = [
   ["2026-08-02", "ISRACARD", "card 1234", "-1200.00"],
 ];
 
+// A made-up card statement: purchases as plain positive numbers, a refund negative.
+const CARD_TABLE = [
+  ["Date", "Merchant", "Amount"],
+  ["2026-06-05", "Shufersal", "300.00"],
+  ["2026-07-05", "Shufersal", "450.00"],
+  ["2026-07-09", "Netflix", "50.00"],
+  ["2026-07-20", "Shufersal", "-60.00"],
+];
+
 let container: HTMLDivElement;
 let root: Root;
 const detect = jest.fn();
 const open = jest.fn();
+const sortPayees = jest.fn();
 
 beforeEach(() => {
   readImportFile.mockReset().mockResolvedValue(TABLE);
   detect.mockReset().mockResolvedValue(null);
   open.mockReset().mockResolvedValue({ opened: [{ id: "acc-1", name: "Isracard 1234" }], skipped: [] });
+  sortPayees.mockReset().mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -57,6 +68,7 @@ function render({ columnDetection = false, accountNames = [] as string[] } = {})
         columnDetection={columnDetection}
         detectStatementColumns={detect}
         openStatementCards={open}
+        sortStatementPayees={sortPayees}
       />,
     );
   });
@@ -104,6 +116,47 @@ describe("StatementTool", () => {
     expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard 1234", owed: 900 }]);
     expect(container.textContent).toContain("1 card is open.");
     expect(container.querySelector('a[href="/accounts/acc-1"]')).not.toBeNull();
+  });
+
+  it("adds a card's own statement and sorts spending with only payee names sent", async () => {
+    readImportFile.mockImplementation(async (file: File) => (file.name === "card.csv" ? CARD_TABLE : TABLE));
+    sortPayees.mockResolvedValue({ groups: [{ index: 0, group: "groceries" }, { index: 1, group: "subscriptions" }] });
+    render({ columnDetection: true });
+    await chooseFile();
+    act(() => button("Find my cards").click());
+    await act(async () => button("Open 1 card").click());
+
+    act(() => button("Sort my spending").click());
+    expect(container.querySelectorAll('[data-testid="card-file"]')).toHaveLength(1);
+    act(() => button("Add its statement").click());
+    await chooseFile("card.csv");
+    act(() => button("Read this statement").click());
+    expect(container.textContent).toContain("4 transactions read from card.csv");
+
+    await act(async () => button("Sort my spending").click());
+    await act(async () => {}); // let the sorting answer land
+    expect(sortPayees).toHaveBeenCalledWith({ budgetId: "b-1", names: ["Shufersal", "Netflix"] });
+    expect(container.textContent).toContain("Here's your spending by group.");
+    const groups = container.querySelector('[data-testid="spending-groups"]')!.textContent!;
+    // Shufersal: 300 + 450 - 60 = 690 over the bank statement's 3 months.
+    expect(groups).toContain("Groceries$230.00 a month");
+    expect(groups).toContain("Subscriptions$16.67 a month");
+    // The card's own charges on the bank statement don't count twice.
+    expect(container.textContent).not.toContain("ISRACARD");
+  });
+
+  it("skips the cards and lets the user sort when AI sorting is off", async () => {
+    render();
+    await chooseFile();
+    act(() => button("Find my cards").click());
+    act(() => button("Skip cards").click());
+    act(() => button("Sort my spending").click());
+
+    expect(sortPayees).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Pick a group for each payee below.");
+    const payees = container.querySelectorAll('[data-testid="spending-payee"]');
+    expect(payees).toHaveLength(1);
+    expect(payees[0].textContent).toContain("Card charges with no statement added");
   });
 
   it("offers a card the Budget already has as already open, and lets the user add one", async () => {

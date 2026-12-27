@@ -1,5 +1,6 @@
 import {
   MAX_CARDS_TO_OPEN,
+  cardChargeOf,
   cardLastDigits,
   findStatementCards,
   isAccountNameTaken,
@@ -172,5 +173,12 @@ describe("splitNewCards", () => {
       toOpen: [{ name: "Max", balance: -2 }],
       skipped: ["Isracard 1234", "max"],
     });
+  });
+});
+
+describe("cardChargeOf", () => {
+  it("gives the card a bank row charges, keyed like findStatementCards", () => {
+    expect(cardChargeOf({ payeeName: "ישראכרט", memo: "1234" })).toEqual({ key: "isracard:1234", issuer: "isracard", lastDigits: "1234" });
+    expect(cardChargeOf({ payeeName: "Salary", memo: "" })).toBeNull();
   });
 });
