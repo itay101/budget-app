@@ -19,6 +19,7 @@ import {
 } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
 import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
+import { TARGET_FIELDS, findTargetRow, upsertTargetRow } from "@/lib/targetRowWrite";
 import { effectiveExpectedIncome, parseExpectedIncomeInput } from "@/lib/expectedIncome";
 import { assertNotSystem } from "@/lib/systemCategories";
 import { planCategoryMerge } from "@/lib/categoryMerge";
@@ -731,15 +732,6 @@ async function requireCategoryMonth(formData: FormData) {
 
 type TargetContext = Awaited<ReturnType<typeof requireCategoryMonth>>;
 
-const TARGET_FIELDS = {
-  kind: true,
-  cadence: true,
-  amount: true,
-  weekday: true,
-  dueDay: true,
-  dueDate: true,
-} as const;
-
 function sameTarget(a: Target, b: Target): boolean {
   return (
     a.kind === b.kind &&
@@ -754,35 +746,12 @@ function sameTarget(a: Target, b: Target): boolean {
 /** Upserts the target row starting at the viewed month (ADR 0011), so the
  * change applies from that month on and earlier months keep their rows.
  * Writing the target that's already there is a no-op. */
-async function writeTargetRow({ categoryId, month, actorId, budgetId }: TargetContext, target: Target) {
-  const before = await prisma.categoryTarget.findUnique({
-    where: { categoryId_startMonth: { categoryId, startMonth: month } },
-    select: { id: true, ...TARGET_FIELDS },
-  });
+async function writeTargetRow(context: TargetContext, target: Target) {
+  const before = await findTargetRow(prisma, context.categoryId, context.month);
   if (before && sameTarget(before, target)) {
     return;
   }
-
-  await prisma.$transaction((tx) => {
-    const audit = { tx, budgetId, entityType: "CATEGORY_TARGET" as const, actorId };
-    if (before) {
-      const { id, ...beforeFields } = before;
-      return auditedUpdate({
-        ...audit,
-        entityId: id,
-        before: beforeFields,
-        after: { ...target },
-        apply: () => tx.categoryTarget.update({ where: { id }, data: target }),
-      });
-    }
-    return auditedCreate({
-      ...audit,
-      apply: () => tx.categoryTarget.create({ data: { categoryId, startMonth: month, ...target } }),
-      entityId: (row) => row.id,
-      fields: () => ({ categoryId, startMonth: month, ...target }),
-    });
-  });
-
+  await prisma.$transaction((tx) => upsertTargetRow(tx, context, target, before));
   revalidatePath("/budget");
 }
 
