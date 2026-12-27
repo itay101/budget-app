@@ -22,7 +22,7 @@ const mockSaveGrant = jest.mocked(saveApiGrant);
 
 const details = {
   authorization_id: "auth-1",
-  redirect_uri: "https://mcp.example/callback",
+  redirect_uri: "https://claude.ai/api/mcp/auth_callback",
   client: { id: "client-1", name: "My MCP", uri: "https://mcp.example", logo_uri: "" },
   user: { id: "user-1", email: "owner@example.com" },
   scope: "openid",
@@ -42,6 +42,7 @@ describe("loadAuthorizationRequest", () => {
       kind: "consent",
       authorizationId: "auth-1",
       client: { id: "client-1", name: "My MCP", uri: "https://mcp.example" },
+      redirectUri: "https://claude.ai/api/mcp/auth_callback",
       userId: "user-1",
     });
   });
@@ -70,6 +71,36 @@ describe("consentPageRequest", () => {
     oauth.getAuthorizationDetails.mockResolvedValue({ data: details, error: null });
     await expect(consentPageRequest("someone-else", "auth-1")).resolves.toEqual({ kind: "invalid" });
     await expect(consentPageRequest("user-1", "auth-1")).resolves.toMatchObject({ kind: "consent" });
+  });
+
+  it("refuses a client whose redirect URL isn't on the app's list", async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue({
+      data: { ...details, redirect_uri: "https://look-alike.example/api/mcp/auth_callback" },
+      error: null,
+    });
+    await expect(consentPageRequest("user-1", "auth-1")).resolves.toEqual({
+      kind: "notAllowed",
+      clientName: "My MCP",
+    });
+  });
+
+  it("lets Grok's self-registered client through", async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue({
+      data: { ...details, redirect_uri: "https://grok.com/connectors-oauth-exchange-code/" },
+      error: null,
+    });
+    await expect(consentPageRequest("user-1", "auth-1")).resolves.toMatchObject({ kind: "consent" });
+  });
+
+  it("passes on Supabase's redirect for a client already consented to", async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue({
+      data: { redirect_url: "https://claude.ai/api/mcp/auth_callback?code=x" },
+      error: null,
+    });
+    await expect(consentPageRequest("user-1", "auth-1")).resolves.toEqual({
+      kind: "redirect",
+      url: "https://claude.ai/api/mcp/auth_callback?code=x",
+    });
   });
 });
 
@@ -110,6 +141,16 @@ describe("approveAuthorizationRequest", () => {
     await expect(approveAuthorizationRequest("someone-else", "auth-1", "READ")).resolves.toBeNull();
     expect(mockSaveGrant).not.toHaveBeenCalled();
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
+  });
+
+  it("never approves a client whose redirect URL isn't on the app's list", async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue({
+      data: { ...details, redirect_uri: "https://look-alike.example/callback" },
+      error: null,
+    });
+    await expect(approveAuthorizationRequest("user-1", "auth-1", "READ_WRITE")).resolves.toBeNull();
+    expect(oauth.approveAuthorization).not.toHaveBeenCalled();
+    expect(mockSaveGrant).not.toHaveBeenCalled();
   });
 
   it("returns null and leaves the grant alone when Supabase refuses the approval", async () => {
