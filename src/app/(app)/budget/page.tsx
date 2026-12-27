@@ -54,7 +54,13 @@ import {
 import { enterDueScheduledTransactions } from "../accounts/scheduledEntry";
 import { createAccount } from "../accounts/actions";
 import { GettingStartedChecklist } from "@/components/GettingStartedChecklist";
-import { countAllAccounts, countOpenAccounts, gettingStartedState, hideGettingStarted } from "@/lib/gettingStarted";
+import {
+  countAllAccounts,
+  countOpenAccounts,
+  gettingStartedState,
+  recordGettingStartedProgress,
+  savedGettingStarted,
+} from "@/lib/gettingStarted";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { LOCALES, LOCALE_NAMES } from "@/lib/locale";
 import { hideGettingStartedAction, updateBudgetSetup } from "./gettingStartedActions";
@@ -121,15 +127,19 @@ export default async function BudgetPage({
   };
 
   // Getting started (#332): only on the current month, and only while the
-  // Budget's checklist isn't hidden. Once all three steps are done it
-  // hides itself for good, so new income next month doesn't bring it back.
+  // Budget's checklist isn't hidden. Each step is saved the first time it's
+  // done, so progress persists; once all three are done it hides itself
+  // for good, so new income next month doesn't bring it back.
   let gettingStarted = null;
   if (budget.gettingStartedHiddenAt === null && monthKey === formatBudgetMonth(current)) {
     const openAccounts = await countOpenAccounts(budget.id);
-    const state = gettingStartedState({ hiddenAt: null, openAccounts, readyToAssign: readyToAssign.total });
-    if (state.allDone) {
-      await hideGettingStarted(budget.id);
-    } else {
+    const state = gettingStartedState({
+      saved: savedGettingStarted(budget),
+      openAccounts,
+      readyToAssign: readyToAssign.total,
+    });
+    await recordGettingStartedProgress(budget.id, state);
+    if (!state.allDone) {
       const [tStart, totalAccounts] = await Promise.all([
         getTranslations("gettingStarted"),
         openAccounts > 0 ? Promise.resolve(openAccounts) : countAllAccounts(budget.id),
