@@ -21,7 +21,8 @@ endpoint or store any token.
   authorization path in each Supabase project.
 - API Clients are registered by hand in the Supabase dashboard. Dynamic
   client registration stays off, so only a client the Owner registered can
-  ask anyone to sign in.
+  ask anyone to sign in. (Changed by ADR 0033: registration is on, and the
+  consent page allows only clients with a known redirect URL.)
 - The consent page goes through the normal sign-in (Continue with Google or
   a magic link), which keeps the invite-only rule (#86): someone without an
   account here can't consent to anything.

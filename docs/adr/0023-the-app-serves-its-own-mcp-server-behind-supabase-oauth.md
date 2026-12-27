@@ -56,6 +56,9 @@ same app and the same API Grant.
 
 ### Clients are registered by hand, as public clients
 
+(Dynamic client registration is now on, and the consent page allows only
+known redirect URLs: see ADR 0033, which adds Grok.)
+
 Dynamic client registration stays off (ADR 0022). Each MCP client is
 registered in Supabase as a **public** OAuth app (no secret, PKCE only),
 with its exact redirect URL:
