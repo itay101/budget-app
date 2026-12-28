@@ -193,12 +193,12 @@ describe("listAppUsers", () => {
     expect(users[2]).toMatchObject({ status: "removed", lastSignInAt: null, start: { kind: "noBudget" } });
   });
 
-  it("reads only Budgets that aren't deleted, and only App Invites that were used", async () => {
+  it("reads only Budgets that aren't deleted, shared ones that aren't archives, and only used App Invites", async () => {
     mockUsers.mockResolvedValue([] as never);
     await listAppUsers("admin-id");
     const query = mockUsers.mock.calls[0][0] as { select: { ownedBudgets: { where: object }; memberships: { where: object } } };
     expect(query.select.ownedBudgets.where).toEqual({ deleted: false });
-    expect(query.select.memberships.where).toEqual({ budget: { deleted: false } });
+    expect(query.select.memberships.where).toEqual({ budget: { deleted: false, archivedAt: null } });
     expect(mockInvites).toHaveBeenCalledWith({ where: { usedAt: { not: null } }, select: { email: true } });
   });
 

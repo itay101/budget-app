@@ -44,7 +44,7 @@ export type AppUserRow = {
   ownedBudgets: number;
   /** Budgets they own that are archives (a Fresh Start, or starting over). */
   archivedBudgets: number;
-  /** Other people's Budgets they collaborate on. */
+  /** Other people's Budgets they collaborate on, archives left out. */
   sharedBudgets: number;
   start: StartProgress;
   status: AppUserStatus;
@@ -148,7 +148,9 @@ export async function listAppUsers(adminId: string): Promise<AppUserRow[]> {
             gettingStartedAssignedAt: true,
           },
         },
-        memberships: { where: { budget: { deleted: false } }, select: { id: true } },
+        // An archive keeps its Collaborators' rows (ADR 0030), so counting
+        // it too would show one shared budget twice after a Fresh Start.
+        memberships: { where: { budget: { deleted: false, archivedAt: null } }, select: { id: true } },
       },
     }),
     prisma.appInvite.findMany({ where: { usedAt: { not: null } }, select: { email: true } }),
