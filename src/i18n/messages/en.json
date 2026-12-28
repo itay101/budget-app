@@ -58,7 +58,8 @@
     "checkEmail": "Check your email for a sign-in link.",
     "errors": {
       "inviteOnly": "This app is invite-only. Ask an existing member to invite you.",
-      "linkExpired": "This sign-in link is invalid or has expired."
+      "linkExpired": "This sign-in link is invalid or has expired.",
+      "blocked": "This account is blocked. Ask the app's admin if you think that's a mistake."
     }
   },
   "monthHeader": {

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { E2E_TEST_USER_COOKIE, isE2ETestAuthEnabled } from "@/lib/e2eTestAuth";
 import { isApiClientToken } from "@/lib/api/tokenClaims";
 import type { User } from "@prisma/client";
+import type { SignInErrorCode } from "@/lib/signInErrors";
 
 /**
  * The signed-in user, for Server Components/Actions to authorize
@@ -34,7 +35,7 @@ export async function getCurrentUser(): Promise<User> {
         where: { id: testUserId },
       });
       if (testUser) {
-        return testUser;
+        return refuseBlocked(testUser);
       }
     }
   }
@@ -66,5 +67,18 @@ export async function getCurrentUser(): Promise<User> {
     );
   }
 
-  return user;
+  return refuseBlocked(user);
+}
+
+/**
+ * A blocked User (#360, ADR 0035) gets no page and no server action: the
+ * session they had is signed out everywhere (its refresh tokens revoked;
+ * Supabase's ban already stops new ones) and they land on /sign-in with
+ * the reason. /sign-in never calls this, so there's no redirect loop.
+ */
+async function refuseBlocked(user: User): Promise<User> {
+  if (!user.blockedAt) return user;
+  const supabase = await createClient();
+  await supabase.auth.signOut().catch(() => {});
+  redirect(`/sign-in?error=${"blocked" satisfies SignInErrorCode}`);
 }

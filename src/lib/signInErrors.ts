@@ -8,6 +8,7 @@
 export const SIGN_IN_ERRORS = {
   "invite-only": "inviteOnly",
   "link-expired": "linkExpired",
+  blocked: "blocked",
 } as const;
 
 export type SignInErrorCode = keyof typeof SIGN_IN_ERRORS;
