@@ -1,6 +1,7 @@
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadManagedUser } from "@/lib/managedUser";
 import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 /**
@@ -16,23 +17,6 @@ const BAN_DURATION = "876000h";
 
 export type BlockResult = { ok: true } | { ok: false; error: UserErrorInfo };
 
-type Target = Pick<User, "id" | "email" | "deactivatedAt" | "blockedAt">;
-
-async function findTarget(userId: string): Promise<Target | null> {
-  return prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, email: true, deactivatedAt: true, blockedAt: true },
-  });
-}
-
-/** Why the App Admin can't act on this User, or null when they can. */
-function refusal(target: Target | null, admin: Pick<User, "id">): UserErrorInfo | null {
-  if (!target) return { key: "userGone" };
-  if (target.id === admin.id) return { key: "cantManageYourself" };
-  if (target.deactivatedAt) return { key: "userRemoved", values: { email: target.email } };
-  return null;
-}
-
 /**
  * Blocks a User. The caller must already have checked that `admin` is the
  * App Admin. The database mark goes first, so the next request is refused
@@ -40,9 +24,9 @@ function refusal(target: Target | null, admin: Pick<User, "id">): UserErrorInfo 
  * be pressed again).
  */
 export async function blockUser(userId: string, admin: Pick<User, "id">, now: Date = new Date()): Promise<BlockResult> {
-  const target = await findTarget(userId);
-  const refused = refusal(target, admin);
-  if (refused || !target) return { ok: false, error: refused ?? { key: "userGone" } };
+  const loaded = await loadManagedUser(userId, admin);
+  if (!loaded.ok) return loaded;
+  const target = loaded.user;
 
   if (!target.blockedAt) {
     await prisma.user.update({ where: { id: target.id }, data: { blockedAt: now } });
@@ -57,9 +41,9 @@ export async function blockUser(userId: string, admin: Pick<User, "id">, now: Da
  * them still blocked rather than half let in.
  */
 export async function unblockUser(userId: string, admin: Pick<User, "id">): Promise<BlockResult> {
-  const target = await findTarget(userId);
-  const refused = refusal(target, admin);
-  if (refused || !target) return { ok: false, error: refused ?? { key: "userGone" } };
+  const loaded = await loadManagedUser(userId, admin);
+  if (!loaded.ok) return loaded;
+  const target = loaded.user;
 
   const { error } = await createAdminClient().auth.admin.updateUserById(target.id, { ban_duration: "none" });
   if (error) throw new Error(`Failed to lift the auth user's ban: ${error.message}`);

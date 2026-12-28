@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAppAdmin } from "@/lib/appAdminAccess";
 import { blockUser, unblockUser } from "@/lib/userBlocking";
+import { removeUser } from "@/lib/accountRemoval";
 import type { InlineActionError } from "@/lib/userErrorInfo";
 
 const USERS_PATH = "/manage/users";
@@ -22,6 +23,17 @@ export async function blockUserAction(formData: FormData): Promise<UserActionRes
 export async function unblockUserAction(formData: FormData): Promise<UserActionResult> {
   const admin = await requireAppAdmin();
   const result = await unblockUser(String(formData.get("userId") ?? ""), admin);
+  revalidatePath(USERS_PATH);
+  return result.ok ? {} : { error: result.error };
+}
+
+/**
+ * Removes a User's account (#361, ADR 0036), App Admin only: the same as
+ * their own "Delete your account", and it can't be undone.
+ */
+export async function removeUserAction(formData: FormData): Promise<UserActionResult> {
+  const admin = await requireAppAdmin();
+  const result = await removeUser(String(formData.get("userId") ?? ""), admin);
   revalidatePath(USERS_PATH);
   return result.ok ? {} : { error: result.error };
 }
