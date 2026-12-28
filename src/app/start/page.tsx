@@ -12,7 +12,8 @@ import { startFirstBudget } from "./actions";
 /**
  * Where a User with no accessible Budget lands (#331): one small question,
  * language and currency, filled in from the browser. Anyone who can
- * already reach a Budget goes straight to it.
+ * already reach a Budget goes straight to it, unless the App Admin started
+ * them over (#362).
  */
 export default async function StartPage() {
   const user = await getCurrentUser();
@@ -20,7 +21,8 @@ export default async function StartPage() {
     where: { deleted: false, ...accessibleBudgetWhere(user.id) },
     select: { id: true },
   });
-  if (existing) redirect("/budget");
+  // Someone the App Admin started over answers again (ADR 0037).
+  if (existing && !user.startOverAt) redirect("/budget");
 
   const [t, headerList] = await Promise.all([getTranslations(), headers()]);
   const defaults = firstBudgetDefaults({

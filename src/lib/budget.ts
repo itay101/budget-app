@@ -84,6 +84,9 @@ export const FIRST_BUDGET_PATH = "/start";
  *    language and currency and makes their first Budget (#331,
  *    src/lib/firstBudget.ts). Nothing is made silently any more.
  *
+ * A User the App Admin started over (`User.startOverAt`, ADR 0037) goes
+ * to /start before any of these, until they answer it again.
+ *
  * Step 3 skips a Fresh Start's archive while a budget that isn't one
  * exists (ADR 0030), so an archive is only landed on when it's all that's
  * left. Steps 1 and 2 only count while that budget is still accessible and not
@@ -98,6 +101,9 @@ export const OLDEST_ACTIVE_FIRST: Prisma.BudgetOrderByWithRelationInput[] = [
 
 export async function getCurrentBudget() {
   const user = await getCurrentUser();
+  // Started over by the App Admin (#362, ADR 0037): the start question
+  // comes first, whatever Budgets are still in reach.
+  if (user.startOverAt) redirect(FIRST_BUDGET_PATH);
   const where = accessibleBudgetWhere(user.id);
   const selectedId = (await cookies()).get(CURRENT_BUDGET_COOKIE)?.value;
 
