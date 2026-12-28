@@ -7,7 +7,7 @@ import { requireAppAdmin } from "@/lib/appAdminAccess";
 import { cancelAppInvite, resendAppInvite, sendAppInvite } from "@/lib/appInvites";
 import type { InlineActionError } from "@/lib/userErrorInfo";
 
-const INVITES_PATH = "/invites";
+const INVITES_PATH = "/manage/invites";
 
 /** What Send and Resend answer: the one-time link to copy, or why not. */
 export type AppInviteActionResult = { link?: string; email?: string; error?: InlineActionError };
