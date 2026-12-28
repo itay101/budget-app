@@ -34,7 +34,7 @@
     "deleteAccountWarning": "הפעולה מוחקת לצמיתות את פרטי ההתחברות שלך, ולא תהיה לך אפשרות להתחבר שוב. כדי לאשר, יש להקליד <strong>{email}</strong>.",
     "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש",
     "connectedApps": "אפליקציות מחוברות",
-    "appInvites": "הזמנות",
+    "manage": "ניהול",
     "settings": "הגדרות"
   },
   "accountTypes": {
@@ -1311,8 +1311,41 @@
       "pickUp": "להמשיך"
     }
   },
+  "manage": {
+    "title": "ניהול",
+    "tabs": {
+      "ariaLabel": "ניהול",
+      "users": "משתמשים",
+      "invites": "הזמנות"
+    },
+    "users": {
+      "intro": "כל מי שמשתמש באפליקציה. רואים רק פרטי חשבון, אף פעם לא את מה שיש בתקציבים שלהם.",
+      "empty": "עדיין אין משתמשים.",
+      "you": "החשבון שלך",
+      "removed": "הוסר",
+      "lastSignIn": "כניסה אחרונה",
+      "never": "אף פעם",
+      "joined": "תאריך הצטרפות",
+      "arrivedByLabel": "מקור",
+      "arrivedBy": {
+        "appInvite": "הזמנה לאפליקציה",
+        "sharedBudget": "תקציב משותף",
+        "other": "לפני ההזמנות"
+      },
+      "budgets": "תקציבים",
+      "owned": "{count, plural, =0 {אין בבעלות} one {# בבעלות} other {# בבעלות}}",
+      "shared": "{count, plural, one {# משותף} other {# משותפים}}",
+      "archived": "{count, plural, one {# בארכיון} other {# בארכיון}}",
+      "startLabel": "צעדים ראשונים",
+      "start": {
+        "noBudget": "עוד לא התחילו",
+        "done": "הושלם",
+        "hidden": "הוסתר אחרי {done} מתוך {total}",
+        "inProgress": "{done} מתוך {total} צעדים"
+      }
+    }
+  },
   "appInvites": {
-    "title": "הזמנות",
     "subtitle": "אפשר להזמין מישהו לפתוח תקציב משלו. הוא יקבל מייל, ואתם תקבלו קישור חד-פעמי לשלוח לו בעצמכם. הקישור עובד פעם אחת, במשך {days} ימים.",
     "emailLabel": "המייל של המוזמן",
     "send": "שליחת הזמנה",

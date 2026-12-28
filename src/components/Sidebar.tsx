@@ -172,14 +172,14 @@ export async function Sidebar() {
           <Icon name="hub" className="text-neutral-500" />
           {t("sidebar.connectedApps")}
         </Link>
-        {/* Only the App Admin sends App Invites (ADR 0026). */}
+        {/* Only the App Admin manages users and App Invites (ADR 0026, #358). */}
         {isAppAdminEmail(user.email) && (
           <Link
-            href="/invites"
+            href="/manage"
             className="flex min-h-9 items-center gap-3 rounded-lg px-3 text-body text-neutral-700 hover:bg-neutral-100"
           >
-            <Icon name="person_add" className="text-neutral-500" />
-            {t("sidebar.appInvites")}
+            <Icon name="manage_accounts" className="text-neutral-500" />
+            {t("sidebar.manage")}
           </Link>
         )}
         <details className="group">
