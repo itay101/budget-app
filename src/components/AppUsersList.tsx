@@ -14,20 +14,22 @@ type Action = (formData: FormData) => Promise<{ error?: InlineActionError }>;
 const badgeClass = "rounded-full px-2 py-0.5 text-small font-medium";
 
 /**
- * The Manage page's list of users (#359, #360, #361, ADR 0034): account facts
- * only, and each row's actions. The App Admin's own row and removed
- * accounts have no actions.
+ * The Manage page's list of users (#359-#362, ADR 0034): account facts
+ * only, and each row's actions. Removed accounts have none; the App
+ * Admin's own row has only Start over.
  */
 export function AppUsersList({
   users,
   blockUser,
   unblockUser,
   removeUser,
+  startOverUser,
 }: {
   users: readonly AppUserView[];
   blockUser: Action;
   unblockUser: Action;
   removeUser: Action;
+  startOverUser: Action;
 }) {
   const t = useTranslations("manage.users");
 
@@ -62,14 +64,17 @@ export function AppUsersList({
                 <span className={`${badgeClass} bg-danger/10 text-danger`}>{t("blocked")}</span>
               )}
             </div>
-            {!user.isYou && user.status !== "removed" && (
+            {user.status !== "removed" && (
               <UserRowActions
                 userId={user.id}
                 email={user.email}
                 status={user.status}
+                isYou={user.isYou}
+                ownedBudgets={user.ownedBudgets}
                 blockUser={blockUser}
                 unblockUser={unblockUser}
                 removeUser={removeUser}
+                startOverUser={startOverUser}
               />
             )}
           </div>

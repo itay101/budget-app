@@ -483,6 +483,12 @@ model User {
   // Supabase Auth also bans the account, so its sign-in and token
   // refresh fail too. Not Budget data, so no AuditEntry.
   blockedAt       DateTime?
+  // When the App Admin started this User over from the Manage page (#362,
+  // ADR 0037): every Budget they owned became an archive, and until they
+  // answer the start question again (/start), getCurrentBudget sends them
+  // there, even though archives or shared Budgets are still in reach.
+  // Cleared when /start makes their new Budget.
+  startOverAt     DateTime?
   // The Budget this User lands on when there's no current-budget cookie
   // (#189): after signing out, or on a new device. A per-user preference,
   // not budget data, so setting it writes no AuditEntry. Read through

@@ -67,6 +67,9 @@ Can **block** a User (they can't sign in until unblocked, nothing lost):
 [ADR 0035](docs/adr/0035-blocking-a-user-marks-the-account-and-bans-it-in-supabase.md).
 Can **remove** a User, the way they'd delete their own account:
 [ADR 0036](docs/adr/0036-the-app-admin-removes-a-user-the-way-they-would-delete-their-own-account.md).
+Can **start a User over**, their own account included: their Budgets become
+archives and they answer the start question again:
+[ADR 0037](docs/adr/0037-starting-a-user-over-archives-their-budgets-and-asks-the-start-question-again.md).
 _Avoid_: Admin of a Budget (that's the Owner), superuser.
 
 **App Invite**:

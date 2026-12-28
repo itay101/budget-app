@@ -45,14 +45,20 @@ export function firstBudgetDefaults({
 /**
  * Makes the User's first Budget, unless they can already reach one (a
  * double submit, or a Collaborator Invite accepted meanwhile): then that
- * Budget is returned and nothing is made.
+ * Budget is returned and nothing is made. A User the App Admin started
+ * over (`startingOver`, ADR 0037) still reaches their archives and
+ * shared Budgets, so for them only a Budget of their own that isn't an
+ * archive counts.
  */
 export async function createFirstBudget(
   userId: string,
   { locale, currency }: FirstBudgetDefaults,
+  { startingOver = false }: { startingOver?: boolean } = {},
 ): Promise<Budget> {
   if (!isCurrencyCode(currency)) throw new Error(`Unknown currency: ${currency}`);
-  const where = { deleted: false, ...accessibleBudgetWhere(userId) };
+  const where = startingOver
+    ? { deleted: false, archivedAt: null, ownerId: userId }
+    : { deleted: false, ...accessibleBudgetWhere(userId) };
   const existing = await prisma.budget.findFirst({ where, orderBy: { createdAt: "asc" } });
   if (existing) return existing;
 

@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAppAdmin } from "@/lib/appAdminAccess";
 import { blockUser, unblockUser } from "@/lib/userBlocking";
 import { removeUser } from "@/lib/accountRemoval";
+import { FIRST_BUDGET_PATH } from "@/lib/budget";
+import { startOverUser } from "@/lib/startOver";
 import type { InlineActionError } from "@/lib/userErrorInfo";
 
 const USERS_PATH = "/manage/users";
@@ -36,4 +39,19 @@ export async function removeUserAction(formData: FormData): Promise<UserActionRe
   const result = await removeUser(String(formData.get("userId") ?? ""), admin);
   revalidatePath(USERS_PATH);
   return result.ok ? {} : { error: result.error };
+}
+
+/**
+ * Starts a User over (#362, ADR 0037), App Admin only: their Budgets
+ * become archives and their next page is the start question. On the App
+ * Admin's own account that page comes right away.
+ */
+export async function startOverUserAction(formData: FormData): Promise<UserActionResult> {
+  const admin = await requireAppAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const result = await startOverUser(userId, admin);
+  revalidatePath(USERS_PATH);
+  if (!result.ok) return { error: result.error };
+  if (userId === admin.id) redirect(FIRST_BUDGET_PATH);
+  return {};
 }

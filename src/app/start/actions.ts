@@ -23,7 +23,11 @@ export async function startFirstBudget(formData: FormData) {
 
   const user = await getCurrentUser();
   await prisma.user.update({ where: { id: user.id }, data: { locale } });
-  const budget = await createFirstBudget(user.id, { locale, currency });
+  const budget = await createFirstBudget(user.id, { locale, currency }, { startingOver: user.startOverAt !== null });
+  // Answered again after the App Admin started them over (ADR 0037).
+  if (user.startOverAt) {
+    await prisma.user.update({ where: { id: user.id }, data: { startOverAt: null, defaultBudgetId: budget.id } });
+  }
 
   const jar = await cookies();
   jar.set(LOCALE_COOKIE, locale, LOCALE_COOKIE_OPTIONS);

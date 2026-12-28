@@ -109,55 +109,59 @@ function ConfirmButton({
 }
 
 /**
- * A user row's actions on the Manage page's Users tab (#360, #361). Block
- * asks for a second press that names the email; Unblock needs none, since
- * it only gives back what blocking took. Remove can't be undone, so its
- * second press also waits for the email to be typed.
+ * A user row's actions on the Manage page's Users tab (#360, #361, #362).
+ * Block asks for a second press that names the email; Unblock needs none,
+ * since it only gives back what blocking took. Remove can't be undone, so
+ * its second press also waits for the email to be typed. Start over
+ * archives and deletes nothing, so a second press that says how many
+ * budgets move is enough; it's the one action on the App Admin's own row.
  */
 export function UserRowActions({
   userId,
   email,
   status,
+  isYou,
+  ownedBudgets,
   blockUser,
   unblockUser,
   removeUser,
+  startOverUser,
 }: {
   userId: string;
   email: string;
   status: "active" | "blocked";
+  isYou: boolean;
+  ownedBudgets: number;
   blockUser: Action;
   unblockUser: Action;
   removeUser: Action;
+  startOverUser: Action;
 }) {
   const t = useTranslations("manage.users.actions");
   const { pending, error, run } = useUserAction(userId);
+  const working = pending ? t("working") : null;
 
   return (
     <div className="flex flex-col items-end gap-100">
       <div className="flex flex-wrap items-start justify-end gap-200">
-        {status === "blocked" ? (
-          <button type="button" disabled={pending} onClick={() => void run(unblockUser)} className={buttonClass}>
-            {pending ? t("working") : t("unblock")}
-          </button>
-        ) : (
-          <ConfirmButton
-            label={t("block")}
-            confirmLabel={pending ? t("working") : t("blockConfirm", { email })}
-            hint={t("blockHint")}
-            keepLabel={t("keep")}
+        <ConfirmButton
+          label={t("startOver")}
+          confirmLabel={working ?? (isYou ? t("startOverYourselfConfirm") : t("startOverConfirm", { email }))}
+          hint={isYou ? t("startOverYourselfHint", { count: ownedBudgets }) : t("startOverHint", { count: ownedBudgets })}
+          keepLabel={t("cancel")}
+          pending={pending}
+          onConfirm={() => run(startOverUser)}
+        />
+        {!isYou && (
+          <AccessActions
+            email={email}
+            status={status}
             pending={pending}
-            onConfirm={() => run(blockUser)}
+            onBlock={() => run(blockUser)}
+            onUnblock={() => run(unblockUser)}
+            onRemove={() => run(removeUser)}
           />
         )}
-        <ConfirmButton
-          label={t("remove")}
-          confirmLabel={pending ? t("working") : t("removeConfirm", { email })}
-          hint={t("removeHint")}
-          keepLabel={t("keep")}
-          pending={pending}
-          typeToConfirm={{ label: t("typeEmail"), expected: email }}
-          onConfirm={() => run(removeUser)}
-        />
       </div>
       {error && (
         <p role="alert" className="text-small text-danger">
@@ -165,5 +169,52 @@ export function UserRowActions({
         </p>
       )}
     </div>
+  );
+}
+
+/** Block or Unblock, and Remove: never on the App Admin's own row. */
+function AccessActions({
+  email,
+  status,
+  pending,
+  onBlock,
+  onUnblock,
+  onRemove,
+}: {
+  email: string;
+  status: "active" | "blocked";
+  pending: boolean;
+  onBlock: () => Promise<boolean>;
+  onUnblock: () => Promise<boolean>;
+  onRemove: () => Promise<boolean>;
+}) {
+  const t = useTranslations("manage.users.actions");
+  const working = pending ? t("working") : null;
+  return (
+    <>
+      {status === "blocked" ? (
+        <button type="button" disabled={pending} onClick={() => void onUnblock()} className={buttonClass}>
+          {working ?? t("unblock")}
+        </button>
+      ) : (
+        <ConfirmButton
+          label={t("block")}
+          confirmLabel={working ?? t("blockConfirm", { email })}
+          hint={t("blockHint")}
+          keepLabel={t("keep")}
+          pending={pending}
+          onConfirm={onBlock}
+        />
+      )}
+      <ConfirmButton
+        label={t("remove")}
+        confirmLabel={working ?? t("removeConfirm", { email })}
+        hint={t("removeHint")}
+        keepLabel={t("cancel")}
+        pending={pending}
+        typeToConfirm={{ label: t("typeEmail"), expected: email }}
+        onConfirm={onRemove}
+      />
+    </>
   );
 }

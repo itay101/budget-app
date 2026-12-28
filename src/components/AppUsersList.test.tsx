@@ -1,10 +1,11 @@
 /**
  * @jest-environment jsdom
  *
- * Covers #359, #360 and #361: the Manage page's list of users shows
- * account facts only, puts actions on everyone but the App Admin and
- * removed accounts, Block takes a second press that names the email, and
- * Remove also waits for the email to be typed.
+ * Covers #359-#362: the Manage page's list of users shows account facts
+ * only, puts no actions on removed accounts and only Start over on the App
+ * Admin's own row, Block takes a second press that names the email,
+ * Remove also waits for the email to be typed, and Start over says how
+ * many budgets move to the archive.
  * Rendered with a react-dom client root + act, like the other component
  * tests.
  */
@@ -45,13 +46,22 @@ function view(overrides: Partial<AppUserView>): AppUserView {
 const blockUser = jest.fn(async () => ({}));
 const unblockUser = jest.fn(async () => ({}));
 const removeUser = jest.fn(async () => ({}));
+const startOverUser = jest.fn(async () => ({}));
 
 function render(users: AppUserView[]) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
     root = createRoot(container);
-    root.render(<AppUsersList users={users} blockUser={blockUser} unblockUser={unblockUser} removeUser={removeUser} />);
+    root.render(
+      <AppUsersList
+        users={users}
+        blockUser={blockUser}
+        unblockUser={unblockUser}
+        removeUser={removeUser}
+        startOverUser={startOverUser}
+      />,
+    );
   });
 }
 
@@ -96,13 +106,13 @@ it("says when someone never signed in and has no budget of their own", () => {
   expect(text).toContain("Not started");
 });
 
-it("puts no actions on the App Admin's own row or a removed account", () => {
+it("puts only Start over on the App Admin's own row, and nothing on a removed account", () => {
   render([
     view({ id: "me", email: "me@example.com", isYou: true }),
     view({ id: "gone", email: "gone@example.com", status: "removed" }),
   ]);
   expect(row("me@example.com").textContent).toContain("You");
-  expect(row("me@example.com").querySelectorAll("button")).toHaveLength(0);
+  expect([...row("me@example.com").querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Start over"]);
   expect(row("gone@example.com").textContent).toContain("Removed");
   expect(row("gone@example.com").querySelectorAll("button")).toHaveLength(0);
 });
@@ -171,4 +181,22 @@ it("removes only once the email is typed on the second press", async () => {
 it("offers Remove on a blocked user too", () => {
   render([view({ email: "blocked@example.com", status: "blocked" })]);
   expect(button(row("blocked@example.com"), "Remove")).toBeTruthy();
+});
+
+it("starts a user over after a second press that says how many budgets move", async () => {
+  render([view({ id: "user-4", email: "again@example.com", ownedBudgets: 2 })]);
+  const item = row("again@example.com");
+  act(() => button(item, "Start over").click());
+  expect(item.textContent).toContain("Their 2 budgets move to the archive, kept as they are.");
+  await act(async () => button(item, "Start again@example.com over").click());
+  expect(startOverUser).toHaveBeenCalledTimes(1);
+  expect((startOverUser.mock.calls[0] as unknown as [FormData])[0].get("userId")).toBe("user-4");
+});
+
+it("words Start over for the App Admin's own account", () => {
+  render([view({ id: "me", email: "me@example.com", isYou: true, ownedBudgets: 1 })]);
+  const item = row("me@example.com");
+  act(() => button(item, "Start over").click());
+  expect(item.textContent).toContain("Your 1 budget moves to the archive, kept as it is.");
+  expect(button(item, "Start my account over")).toBeTruthy();
 });
