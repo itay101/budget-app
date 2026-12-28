@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { softDeleteBudget } from "@/lib/budget";
 import { revokeInvite } from "@/lib/invites";
 import { diffFields, recordAuditEntries } from "@/lib/audit";
+import { loadManagedUser } from "@/lib/managedUser";
+import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
 export type DeactivateResult = { ok: true } | { ok: false; blockingBudgetName: string };
 
@@ -75,5 +77,21 @@ export async function deactivateUser(
   if (error) {
     throw new Error(`Failed to delete account credentials: ${error.message}`);
   }
+  return { ok: true };
+}
+
+export type RemoveResult = { ok: true } | { ok: false; error: UserErrorInfo };
+
+/**
+ * The App Admin's Remove on the Manage page (#361, ADR 0036): the same
+ * removal as "Delete your account", acted on another User. The refusal for
+ * a Budget with Collaborators names no Budget, since the App Admin sees no
+ * Budget names (ADR 0034).
+ */
+export async function removeUser(userId: string, admin: Pick<User, "id">): Promise<RemoveResult> {
+  const loaded = await loadManagedUser(userId, admin);
+  if (!loaded.ok) return loaded;
+  const result = await deactivateUser(loaded.user, admin.id);
+  if (!result.ok) return { ok: false, error: { key: "userOwnsSharedBudget", values: { email: loaded.user.email } } };
   return { ok: true };
 }

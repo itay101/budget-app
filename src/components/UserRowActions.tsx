@@ -48,6 +48,7 @@ function ConfirmButton({
   hint,
   keepLabel,
   pending,
+  typeToConfirm,
   onConfirm,
 }: {
   label: string;
@@ -55,9 +56,13 @@ function ConfirmButton({
   hint: string;
   keepLabel: string;
   pending: boolean;
+  /** For what can't be undone: the second press waits until this text is typed. */
+  typeToConfirm?: { label: string; expected: string };
   onConfirm: () => Promise<boolean>;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState("");
+  const typedMatches = !typeToConfirm || typed.trim().toLowerCase() === typeToConfirm.expected.toLowerCase();
   if (!confirming) {
     return (
       <button type="button" disabled={pending} onClick={() => setConfirming(true)} className={buttonClass}>
@@ -67,28 +72,47 @@ function ConfirmButton({
   }
   return (
     <div className="flex flex-col items-end gap-100">
+      <p className="max-w-sm text-end text-small text-neutral-600">{hint}</p>
+      {typeToConfirm && (
+        <input
+          type="email"
+          dir="ltr"
+          aria-label={typeToConfirm.label}
+          placeholder={typeToConfirm.expected}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          className="w-64 rounded-sm border border-neutral-300 px-3 py-1.5 text-small"
+        />
+      )}
       <div className="flex flex-wrap items-center gap-200">
-        <button type="button" onClick={() => setConfirming(false)} className={buttonClass}>
+        <button
+          type="button"
+          onClick={() => {
+            setConfirming(false);
+            setTyped("");
+          }}
+          className={buttonClass}
+        >
           {keepLabel}
         </button>
         <button
           type="button"
-          disabled={pending}
+          disabled={pending || !typedMatches}
           onClick={() => void onConfirm().then(() => setConfirming(false))}
           className="rounded-sm bg-danger px-3 py-1.5 text-small font-medium text-neutral-0 disabled:opacity-60"
         >
           {confirmLabel}
         </button>
       </div>
-      <p className="text-small text-neutral-600">{hint}</p>
     </div>
   );
 }
 
 /**
- * A user row's actions on the Manage page's Users tab (#360). Block asks
- * for a second press that names the email; Unblock needs none, since it
- * only gives back what blocking took.
+ * A user row's actions on the Manage page's Users tab (#360, #361). Block
+ * asks for a second press that names the email; Unblock needs none, since
+ * it only gives back what blocking took. Remove can't be undone, so its
+ * second press also waits for the email to be typed.
  */
 export function UserRowActions({
   userId,
@@ -96,32 +120,45 @@ export function UserRowActions({
   status,
   blockUser,
   unblockUser,
+  removeUser,
 }: {
   userId: string;
   email: string;
   status: "active" | "blocked";
   blockUser: Action;
   unblockUser: Action;
+  removeUser: Action;
 }) {
   const t = useTranslations("manage.users.actions");
   const { pending, error, run } = useUserAction(userId);
 
   return (
     <div className="flex flex-col items-end gap-100">
-      {status === "blocked" ? (
-        <button type="button" disabled={pending} onClick={() => void run(unblockUser)} className={buttonClass}>
-          {pending ? t("working") : t("unblock")}
-        </button>
-      ) : (
+      <div className="flex flex-wrap items-start justify-end gap-200">
+        {status === "blocked" ? (
+          <button type="button" disabled={pending} onClick={() => void run(unblockUser)} className={buttonClass}>
+            {pending ? t("working") : t("unblock")}
+          </button>
+        ) : (
+          <ConfirmButton
+            label={t("block")}
+            confirmLabel={pending ? t("working") : t("blockConfirm", { email })}
+            hint={t("blockHint")}
+            keepLabel={t("keep")}
+            pending={pending}
+            onConfirm={() => run(blockUser)}
+          />
+        )}
         <ConfirmButton
-          label={t("block")}
-          confirmLabel={pending ? t("working") : t("blockConfirm", { email })}
-          hint={t("blockHint")}
+          label={t("remove")}
+          confirmLabel={pending ? t("working") : t("removeConfirm", { email })}
+          hint={t("removeHint")}
           keepLabel={t("keep")}
           pending={pending}
-          onConfirm={() => run(blockUser)}
+          typeToConfirm={{ label: t("typeEmail"), expected: email }}
+          onConfirm={() => run(removeUser)}
         />
-      )}
+      </div>
       {error && (
         <p role="alert" className="text-small text-danger">
           {error}

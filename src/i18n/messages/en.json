@@ -879,7 +879,8 @@
     "statementAnalysisInvalid": "The analysis couldn't be saved. Try again",
     "userGone": "That user no longer exists.",
     "cantManageYourself": "You can't do that to your own account from here.",
-    "userRemoved": "{email} was already removed."
+    "userRemoved": "{email} was already removed.",
+    "userOwnsSharedBudget": "{email} owns a budget that other people share. They need to hand it over or remove its collaborators before the account can be removed."
   },
   "reflect": {
     "tabs": {
@@ -1354,7 +1355,11 @@
         "blockHint": "They can't sign in until you unblock them. Nothing is deleted.",
         "unblock": "Unblock",
         "keep": "Keep access",
-        "working": "Working…"
+        "working": "Working…",
+        "remove": "Remove",
+        "removeConfirm": "Remove {email}",
+        "removeHint": "This deletes their sign-in for good, and the budgets only they use. It can't be undone. Type their email to confirm.",
+        "typeEmail": "Their email"
       }
     }
   },

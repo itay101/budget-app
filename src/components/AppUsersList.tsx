@@ -14,7 +14,7 @@ type Action = (formData: FormData) => Promise<{ error?: InlineActionError }>;
 const badgeClass = "rounded-full px-2 py-0.5 text-small font-medium";
 
 /**
- * The Manage page's list of users (#359, #360, ADR 0034): account facts
+ * The Manage page's list of users (#359, #360, #361, ADR 0034): account facts
  * only, and each row's actions. The App Admin's own row and removed
  * accounts have no actions.
  */
@@ -22,10 +22,12 @@ export function AppUsersList({
   users,
   blockUser,
   unblockUser,
+  removeUser,
 }: {
   users: readonly AppUserView[];
   blockUser: Action;
   unblockUser: Action;
+  removeUser: Action;
 }) {
   const t = useTranslations("manage.users");
 
@@ -67,6 +69,7 @@ export function AppUsersList({
                 status={user.status}
                 blockUser={blockUser}
                 unblockUser={unblockUser}
+                removeUser={removeUser}
               />
             )}
           </div>
