@@ -3,7 +3,7 @@ import { requireAppAdmin } from "@/lib/appAdminAccess";
 import { listAppUsers } from "@/lib/appUsers";
 import { AppUsersList } from "@/components/AppUsersList";
 import { ManageHeader } from "@/components/ManageHeader";
-import { blockUserAction, removeUserAction, unblockUserAction } from "./actions";
+import { blockUserAction, removeUserAction, startOverUserAction, unblockUserAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +36,7 @@ export default async function ManageUsersPage() {
         blockUser={blockUserAction}
         unblockUser={unblockUserAction}
         removeUser={removeUserAction}
+        startOverUser={startOverUserAction}
       />
     </div>
   );

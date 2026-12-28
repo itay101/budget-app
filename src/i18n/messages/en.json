@@ -1359,7 +1359,12 @@
         "remove": "Remove",
         "removeConfirm": "Remove {email}",
         "removeHint": "This deletes their sign-in for good, and the budgets only they use. It can't be undone. Type their email to confirm.",
-        "typeEmail": "Their email"
+        "typeEmail": "Their email",
+        "startOver": "Start over",
+        "startOverConfirm": "Start {email} over",
+        "startOverHint": "{count, plural, =0 {They own no budget now.} one {Their # budget moves to the archive, kept as it is.} other {Their # budgets move to the archive, kept as they are.}} On their next visit they answer the language and currency question and get a new budget with Getting started.",
+        "startOverYourselfConfirm": "Start my account over",
+        "startOverYourselfHint": "{count, plural, =0 {You own no budget now.} one {Your # budget moves to the archive, kept as it is.} other {Your # budgets move to the archive, kept as they are.}} Next you answer the language and currency question and get a new budget with Getting started."
       }
     }
   },
