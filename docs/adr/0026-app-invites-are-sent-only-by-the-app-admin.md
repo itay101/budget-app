@@ -34,3 +34,7 @@ anyone's Budget.
   invite that was already used only removes the row; the person keeps their
   account.
 - App Invites are not Budget data, so they write no AuditEntry.
+
+Widened by [ADR 0034](0034-the-app-admin-sees-account-facts-of-every-user.md):
+the App Admin now also sees account facts of every User, still nothing
+inside anyone's Budget.
