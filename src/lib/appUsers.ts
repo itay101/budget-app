@@ -28,7 +28,7 @@ export type StartProgress =
   /** The checklist is showing, with `done` of GETTING_STARTED_STEPS steps ticked. */
   | { kind: "inProgress"; done: number };
 
-export type AppUserStatus = "active" | "removed";
+export type AppUserStatus = "active" | "blocked" | "removed";
 
 /** The Getting started steps (src/lib/gettingStarted.ts): budget, account, assigned. */
 const GETTING_STARTED_STEPS = 3;
@@ -93,6 +93,13 @@ export function startProgress(ownedBudgets: readonly OwnedBudgetFacts[]): StartP
   return { kind: "inProgress", done };
 }
 
+/** A removed account reads as removed even if it was blocked first. */
+export function appUserStatus(user: { deactivatedAt: Date | null; blockedAt: Date | null }): AppUserStatus {
+  if (user.deactivatedAt) return "removed";
+  if (user.blockedAt) return "blocked";
+  return "active";
+}
+
 /** The `manage.users.start.*` message for a user's progress, and its values. */
 export function startMessage(start: StartProgress): { key: StartProgress["kind"]; values: Record<string, number> } {
   if (start.kind === "hidden" || start.kind === "inProgress") {
@@ -138,6 +145,7 @@ export async function listAppUsers(adminId: string): Promise<AppUserRow[]> {
         email: true,
         createdAt: true,
         deactivatedAt: true,
+        blockedAt: true,
         ownedBudgets: {
           where: { deleted: false },
           select: {
@@ -174,7 +182,7 @@ export async function listAppUsers(adminId: string): Promise<AppUserRow[]> {
         archivedBudgets: user.ownedBudgets.filter((budget) => budget.archivedAt !== null).length,
         sharedBudgets: user.memberships.length,
         start: startProgress(user.ownedBudgets),
-        status: removed ? "removed" : "active",
+        status: appUserStatus(user),
         isYou: user.id === adminId,
       };
     })

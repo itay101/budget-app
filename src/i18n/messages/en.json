@@ -876,7 +876,10 @@
     "statementCardsInvalid": "Check the card names and amounts and try again",
     "budgetArchived": "This budget is an archive. Make a Fresh Start from the budget you use now.",
     "statementPlanInvalid": "Check the categories and targets and try again",
-    "statementAnalysisInvalid": "The analysis couldn't be saved. Try again"
+    "statementAnalysisInvalid": "The analysis couldn't be saved. Try again",
+    "userGone": "That user no longer exists.",
+    "cantManageYourself": "You can't do that to your own account from here.",
+    "userRemoved": "{email} was already removed."
   },
   "reflect": {
     "tabs": {
@@ -1343,6 +1346,15 @@
         "done": "Done",
         "hidden": "Hidden at {done} of {total}",
         "inProgress": "{done} of {total} steps"
+      },
+      "blocked": "Blocked",
+      "actions": {
+        "block": "Block",
+        "blockConfirm": "Block {email}",
+        "blockHint": "They can't sign in until you unblock them. Nothing is deleted.",
+        "unblock": "Unblock",
+        "keep": "Keep access",
+        "working": "Working…"
       }
     }
   },
