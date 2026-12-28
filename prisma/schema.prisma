@@ -477,6 +477,12 @@ model User {
   // permanently resolvable, forever. See the "prevent orphaning" trigger
   // below for the backstop this implies.
   deactivatedAt   DateTime?
+  // When the App Admin blocked this User from the Manage page (#360,
+  // ADR 0035): they can't sign in, and a session they already have stops
+  // on its next request. Null when not blocked; unblocking clears it.
+  // Supabase Auth also bans the account, so its sign-in and token
+  // refresh fail too. Not Budget data, so no AuditEntry.
+  blockedAt       DateTime?
   // The Budget this User lands on when there's no current-budget cookie
   // (#189): after signing out, or on a new device. A per-user preference,
   // not budget data, so setting it writes no AuditEntry. Read through

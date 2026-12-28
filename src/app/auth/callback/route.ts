@@ -76,6 +76,33 @@ async function refuseUninvited(
 }
 
 /**
+ * The rest of a sign-in that passed the invite-only gate: a blocked User
+ * (#360, ADR 0035) is signed straight back out (Supabase's ban usually
+ * refuses the sign-in before this; this covers a link or code issued
+ * before the block). Anyone else has their waiting Invites accepted and
+ * goes on to `destination`.
+ */
+async function finishSignIn(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  destination: string,
+  origin: string,
+): Promise<NextResponse> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (user?.blockedAt) {
+    await supabase.auth.signOut().catch(() => {});
+    const signInUrl = new URL("/sign-in", origin);
+    signInUrl.searchParams.set("error", "blocked" satisfies SignInErrorCode);
+    return NextResponse.redirect(signInUrl);
+  }
+  if (user) {
+    await acceptPendingInvites(user);
+    await markAppInviteUsed(user);
+  }
+  return withSavedLocale(NextResponse.redirect(destination), user);
+}
+
+/**
  * Where Supabase's magic-link email *and* the "Continue with Google"
  * button (src/app/sign-in/actions.ts's signInWithGoogle) both point.
  * Exchanges the `code` query param for a real session (setting the
@@ -111,14 +138,7 @@ export async function GET(request: Request) {
       const refused = await refuseUninvited(supabase, data.user, origin);
       if (refused) return refused;
 
-      const user = await prisma.user.findUnique({
-        where: { id: data.user.id },
-      });
-      if (user) {
-        await acceptPendingInvites(user);
-        await markAppInviteUsed(user);
-      }
-      return withSavedLocale(NextResponse.redirect(`${origin}${next}`), user);
+      return finishSignIn(supabase, data.user.id, `${origin}${next}`, origin);
     }
   }
 

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
+  appUserStatus,
   arrivedBy,
   compareAppUsers,
   listAppUsers,
@@ -99,6 +100,14 @@ describe("startProgress", () => {
   });
 });
 
+describe("appUserStatus", () => {
+  it("reads removed over blocked, and active when neither is set", () => {
+    expect(appUserStatus({ deactivatedAt: new Date(), blockedAt: new Date() })).toBe("removed");
+    expect(appUserStatus({ deactivatedAt: null, blockedAt: new Date() })).toBe("blocked");
+    expect(appUserStatus({ deactivatedAt: null, blockedAt: null })).toBe("active");
+  });
+});
+
 describe("startMessage", () => {
   it("gives the step counts only where the message shows them", () => {
     expect(startMessage({ kind: "inProgress", done: 2 })).toEqual({ key: "inProgress", values: { done: 2, total: 3 } });
@@ -139,6 +148,7 @@ describe("listAppUsers", () => {
         email: "New@Example.com",
         createdAt: new Date("2026-12-20T00:00:00Z"),
         deactivatedAt: null,
+        blockedAt: new Date("2026-12-27T09:00:00Z"),
         ownedBudgets: [budget({ gettingStartedAccountAt: new Date() })],
         memberships: [{ id: "m1" }],
       },
@@ -189,6 +199,7 @@ describe("listAppUsers", () => {
       ownedBudgets: 1,
       sharedBudgets: 1,
       start: { kind: "inProgress", done: 2 },
+      status: "blocked",
     });
     expect(users[2]).toMatchObject({ status: "removed", lastSignInAt: null, start: { kind: "noBudget" } });
   });

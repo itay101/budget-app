@@ -54,7 +54,8 @@ export async function authenticateApiRequest(request: Request): Promise<ApiCalle
     where: { userId_clientId: { userId, clientId } },
     include: { user: true },
   });
-  if (!grant || grant.user.deactivatedAt) throw unauthorized();
+  // A blocked User's grants stop at once (#360, ADR 0035), as a removed one's do.
+  if (!grant || grant.user.deactivatedAt || grant.user.blockedAt) throw unauthorized();
 
   await countApiRequest(grant.id);
 
