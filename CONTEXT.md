@@ -63,6 +63,8 @@ account facts of every User (sign-ins, Budget counts, Getting started
 progress), but not a role inside any Budget: no view of what's in, and no
 rights in, anyone else's Budget. See [ADR 0026](docs/adr/0026-app-invites-are-sent-only-by-the-app-admin.md)
 and [ADR 0034](docs/adr/0034-the-app-admin-sees-account-facts-of-every-user.md).
+Can **block** a User (they can't sign in until unblocked, nothing lost):
+[ADR 0035](docs/adr/0035-blocking-a-user-marks-the-account-and-bans-it-in-supabase.md).
 _Avoid_: Admin of a Budget (that's the Owner), superuser.
 
 **App Invite**:
