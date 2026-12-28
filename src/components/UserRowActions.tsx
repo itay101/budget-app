@@ -148,7 +148,7 @@ export function UserRowActions({
           label={t("startOver")}
           confirmLabel={working ?? (isYou ? t("startOverYourselfConfirm") : t("startOverConfirm", { email }))}
           hint={isYou ? t("startOverYourselfHint", { count: ownedBudgets }) : t("startOverHint", { count: ownedBudgets })}
-          keepLabel={t("keep")}
+          keepLabel={t("cancel")}
           pending={pending}
           onConfirm={() => run(startOverUser)}
         />
@@ -210,7 +210,7 @@ function AccessActions({
         label={t("remove")}
         confirmLabel={working ?? t("removeConfirm", { email })}
         hint={t("removeHint")}
-        keepLabel={t("keep")}
+        keepLabel={t("cancel")}
         pending={pending}
         typeToConfirm={{ label: t("typeEmail"), expected: email }}
         onConfirm={onRemove}
