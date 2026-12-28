@@ -103,6 +103,12 @@ describe("authenticateApiRequest", () => {
     await expect(authenticateApiRequest(request("Bearer tok"))).rejects.toMatchObject({ status: 401 });
   });
 
+  it("refuses a blocked user", async () => {
+    mockGetClaims.mockResolvedValue(claims());
+    mockFindUnique.mockResolvedValue({ ...grantRow, user: { ...user, blockedAt: new Date() } } as never);
+    await expect(authenticateApiRequest(request("Bearer tok"))).rejects.toMatchObject({ status: 401 });
+  });
+
   it("counts a request that passes against its grant's hourly allowance", async () => {
     mockGetClaims.mockResolvedValue(claims());
     mockFindUnique.mockResolvedValue({ ...grantRow, user } as never);
