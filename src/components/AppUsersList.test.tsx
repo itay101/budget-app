@@ -1,9 +1,10 @@
 /**
  * @jest-environment jsdom
  *
- * Covers #359 and #360: the Manage page's list of users shows account
- * facts only, puts actions on everyone but the App Admin and removed
- * accounts, and Block takes a second press that names the email.
+ * Covers #359, #360 and #361: the Manage page's list of users shows
+ * account facts only, puts actions on everyone but the App Admin and
+ * removed accounts, Block takes a second press that names the email, and
+ * Remove also waits for the email to be typed.
  * Rendered with a react-dom client root + act, like the other component
  * tests.
  */
@@ -43,13 +44,14 @@ function view(overrides: Partial<AppUserView>): AppUserView {
 
 const blockUser = jest.fn(async () => ({}));
 const unblockUser = jest.fn(async () => ({}));
+const removeUser = jest.fn(async () => ({}));
 
 function render(users: AppUserView[]) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
     root = createRoot(container);
-    root.render(<AppUsersList users={users} blockUser={blockUser} unblockUser={unblockUser} />);
+    root.render(<AppUsersList users={users} blockUser={blockUser} unblockUser={unblockUser} removeUser={removeUser} />);
   });
 }
 
@@ -140,4 +142,33 @@ it("shows a refusal inline", async () => {
   act(() => button(item, "Block").click());
   await act(async () => button(item, "Block someone@example.com").click());
   expect(item.querySelector("[role=alert]")?.textContent).toBe("That user no longer exists.");
+});
+
+function typeInto(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  setter?.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+it("removes only once the email is typed on the second press", async () => {
+  render([view({ id: "user-3", email: "leaving@example.com" })]);
+  const item = row("leaving@example.com");
+  act(() => button(item, "Remove").click());
+  expect(item.textContent).toContain("It can't be undone.");
+  const confirm = button(item, "Remove leaving@example.com");
+  expect(confirm.disabled).toBe(true);
+  const input = item.querySelector<HTMLInputElement>('input[aria-label="Their email"]');
+  if (!input) throw new Error("No email box");
+  act(() => typeInto(input, "someone-else@example.com"));
+  expect(confirm.disabled).toBe(true);
+  act(() => typeInto(input, " Leaving@Example.com "));
+  expect(button(item, "Remove leaving@example.com").disabled).toBe(false);
+  await act(async () => button(item, "Remove leaving@example.com").click());
+  expect(removeUser).toHaveBeenCalledTimes(1);
+  expect((removeUser.mock.calls[0] as unknown as [FormData])[0].get("userId")).toBe("user-3");
+});
+
+it("offers Remove on a blocked user too", () => {
+  render([view({ email: "blocked@example.com", status: "blocked" })]);
+  expect(button(row("blocked@example.com"), "Remove")).toBeTruthy();
 });
