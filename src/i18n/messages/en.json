@@ -1317,6 +1317,32 @@
       "ariaLabel": "Manage",
       "users": "Users",
       "invites": "Invites"
+    },
+    "users": {
+      "intro": "Everyone who uses the app. You see account facts only, never what is in their budgets.",
+      "empty": "No users yet.",
+      "you": "You",
+      "removed": "Removed",
+      "lastSignIn": "Last sign-in",
+      "never": "Never",
+      "joined": "Joined",
+      "arrivedByLabel": "Came by",
+      "arrivedBy": {
+        "appInvite": "App Invite",
+        "sharedBudget": "Shared budget",
+        "other": "Earlier"
+      },
+      "budgets": "Budgets",
+      "owned": "{count, plural, =0 {None of their own} one {# of their own} other {# of their own}}",
+      "shared": "{count, plural, one {# shared} other {# shared}}",
+      "archived": "{count, plural, one {# archived} other {# archived}}",
+      "startLabel": "Getting started",
+      "start": {
+        "noBudget": "Not started",
+        "done": "Done",
+        "hidden": "Hidden at {done} of {total}",
+        "inProgress": "{done} of {total} steps"
+      }
     }
   },
   "appInvites": {

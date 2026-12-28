@@ -1317,6 +1317,32 @@
       "ariaLabel": "ניהול",
       "users": "משתמשים",
       "invites": "הזמנות"
+    },
+    "users": {
+      "intro": "כל מי שמשתמש באפליקציה. רואים רק פרטי חשבון, אף פעם לא את מה שיש בתקציבים שלהם.",
+      "empty": "עדיין אין משתמשים.",
+      "you": "החשבון שלך",
+      "removed": "הוסר",
+      "lastSignIn": "כניסה אחרונה",
+      "never": "אף פעם",
+      "joined": "תאריך הצטרפות",
+      "arrivedByLabel": "מקור",
+      "arrivedBy": {
+        "appInvite": "הזמנה לאפליקציה",
+        "sharedBudget": "תקציב משותף",
+        "other": "לפני ההזמנות"
+      },
+      "budgets": "תקציבים",
+      "owned": "{count, plural, =0 {אין בבעלות} one {# בבעלות} other {# בבעלות}}",
+      "shared": "{count, plural, one {# משותף} other {# משותפים}}",
+      "archived": "{count, plural, one {# בארכיון} other {# בארכיון}}",
+      "startLabel": "צעדים ראשונים",
+      "start": {
+        "noBudget": "עוד לא התחילו",
+        "done": "הושלם",
+        "hidden": "הוסתר אחרי {done} מתוך {total}",
+        "inProgress": "{done} מתוך {total} צעדים"
+      }
     }
   },
   "appInvites": {
