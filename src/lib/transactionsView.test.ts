@@ -216,7 +216,12 @@ describe("loadTransactionsView", () => {
 
       expect(mockFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { accountId: "account-1", categoryId: null, splitLines: { none: {} } },
+          where: {
+            accountId: "account-1",
+            categoryId: null,
+            AND: [{ account: { onBudget: true } }],
+            splitLines: { none: {} },
+          },
         }),
       );
     });
