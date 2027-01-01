@@ -348,6 +348,10 @@
     "reorder": {
       "moveUp": "Move up",
       "moveDown": "Move down"
+    },
+    "firstAccount": {
+      "title": "Add your first account",
+      "hint": "Your months, Ready to Assign and categories show up here once the budget has an account."
     }
   },
   "accounts": {
