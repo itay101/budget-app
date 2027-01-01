@@ -3,12 +3,15 @@ import { auditedCreate } from "@/lib/audit";
 import { isDebtAccountType, type AccountType } from "@/lib/accountTypes";
 import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import { readyToAssignCategoryId } from "@/lib/systemCategories";
+import { currentBudgetMonth } from "@/lib/budgetMonth";
 import { ensurePaymentCategory, startingBalanceCategoryId } from "@/lib/paymentCategories";
+import { upsertTargetRow } from "@/lib/targetRowWrite";
 import { findOrCreatePayee } from "./ledger";
 
 /**
  * Creates an Account with its Starting Balance row (and, for a card or line
- * of credit, its Payment Category, ADR 0010), audited (ADR 0002), on the
+ * of credit, its Payment Category, ADR 0010, with a target for any debt it
+ * starts with, ADR 0042), audited (ADR 0002), on the
  * caller's `tx`. Shared by createAccount and the statement tool's
  * openStatementCards (#342). Not a server action: callers resolve and
  * authorize `budgetId` and the actor first.
@@ -77,11 +80,22 @@ export async function createAccountRecord(
   });
 
   if (isDebtAccountType(type)) {
-    await ensurePaymentCategory(tx, {
+    const payment = await ensurePaymentCategory(tx, {
       budgetId,
       actorId,
       account: { id: account.id, name, closed: false },
     });
+    // The debt it starts with stays outside the budget math (ADR 0010), so
+    // a target for it keeps it in view: underfunded until money is assigned
+    // to pay it (ADR 0042).
+    if (balance < 0) {
+      await upsertTargetRow(
+        tx,
+        { budgetId, actorId, categoryId: payment.id, month: currentBudgetMonth() },
+        { kind: "BALANCE", cadence: null, amount: -balance, weekday: null, dueDay: null, dueDate: null },
+        null,
+      );
+    }
   }
 
   return account.id;
