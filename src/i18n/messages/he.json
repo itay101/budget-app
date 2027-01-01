@@ -98,6 +98,7 @@
       "breakdown": "פירוט",
       "leftOver": "יתרה מ{month}",
       "inflow": "הכנסה: מוכן להקצאה ב{month}",
+      "debtInflow": "הכנסה מחשבונות אשראי ב{month}",
       "cashOverspending": "חריגה במזומן ב{month}",
       "assigned": "הוקצה ב{month}",
       "assignedFuture": "הוקצה לחודשים הבאים",

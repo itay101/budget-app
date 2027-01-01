@@ -98,6 +98,7 @@
       "breakdown": "Breakdown",
       "leftOver": "Left over from {month}",
       "inflow": "Inflow: Ready to Assign in {month}",
+      "debtInflow": "Inflow from debt accounts in {month}",
       "cashOverspending": "Cash overspending in {month}",
       "assigned": "Assigned in {month}",
       "assignedFuture": "Assigned in future months",

@@ -788,6 +788,14 @@ function BreakdownList({
           amount={breakdown.inflow}
           currency={currency}
         />
+        {breakdown.debtInflow !== undefined && (
+          <BreakdownLine
+            label={t("debtInflow", { month: monthName })}
+            sign="+"
+            amount={breakdown.debtInflow}
+            currency={currency}
+          />
+        )}
         <BreakdownLine
           label={t("cashOverspending", { month: previousMonthName })}
           sign="−"
