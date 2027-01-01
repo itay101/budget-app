@@ -45,7 +45,7 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn(),
       count: jest.fn(),
     },
-    category: { findUnique: jest.fn() },
+    category: { findUnique: jest.fn(), update: jest.fn() },
     scheduledTransaction: { count: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
@@ -348,6 +348,25 @@ describe("updateAccount and Scheduled Transactions (#243 / ADR 0015)", () => {
 
     expect(prisma.scheduledTransaction.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["own"] } },
+    });
+  });
+});
+
+describe("updateAccount: closing a loan (ADR 0054)", () => {
+  it("unpairs the loan's category as the loan closes, and leaves the category in place", async () => {
+    accountFindUnique.mockResolvedValue({ name: "Home", type: "MORTGAGE", onBudget: false, closed: false } as never);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([] as never);
+    jest.mocked(prisma.category.findUnique).mockResolvedValue({ id: "cat-home" } as never);
+
+    await updateAccount(form({ accountId: "home", closed: "true" }));
+
+    expect(prisma.category.findUnique).toHaveBeenCalledWith({
+      where: { loanForAccountId: "home" },
+      select: { id: true },
+    });
+    expect(prisma.category.update).toHaveBeenCalledWith({
+      where: { id: "cat-home" },
+      data: { loanForAccountId: null },
     });
   });
 });
