@@ -35,7 +35,8 @@ makes it negative, which is ordinary cash overspending.
 A card's own balance plays no part. Unlike YNAB, spending on a card that is
 in credit is treated like any other card spending. A negative card Starting
 Balance has no category and stays outside the budget math, so the Payment
-Category starts at zero while the card owes money. A positive one is
+Category starts at zero while the card owes money. What the card owes shows
+as Underfunded instead ([ADR 0042](0042-a-payment-category-with-no-target-is-underfunded-by-what-its-card-owes.md)). A positive one is
 categorized Inflow: Ready to Assign ([ADR 0008](0008-ready-to-assign-income-is-a-system-category.md)).
 
 We chose monthly aggregates over row order so the read path keeps working
