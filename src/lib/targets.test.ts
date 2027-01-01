@@ -85,6 +85,17 @@ describe("needFor", () => {
         needed: 0,
       });
     });
+
+    it("asks for the full amount in a future month, whatever is carried in (ADR 0048)", () => {
+      expect(needFor(monthlyRefill, { carriedIn: $(500), assigned: $(100), future: true }, oct)).toMatchObject({
+        ask: $(400),
+        needed: $(300),
+      });
+    });
+
+    it("leaves a Set aside unchanged in a future month", () => {
+      expect(needFor(monthlySetAside, { carriedIn: $(500), assigned: 0, future: true }, oct).ask).toBe($(400));
+    });
   });
 
   describe("weekly", () => {
@@ -131,6 +142,14 @@ describe("needFor", () => {
 
     it("asks for the whole remainder in the due month", () => {
       expect(needFor(yearly, { carriedIn: $(3000), assigned: 0 }, utc(2027, 3)).ask).toBe($(600));
+    });
+
+    it("counts nothing carried in toward the amount in a future month (ADR 0048)", () => {
+      // Oct..Mar = 6 months; the whole $3,600 -> $600 a month.
+      expect(needFor(yearly, { carriedIn: $(1800), assigned: 0, future: true }, oct)).toMatchObject({
+        ask: $(600),
+        goal: { have: 0, amount: $(3600) },
+      });
     });
 
     it("starts the next cycle the month after the due date", () => {
@@ -488,6 +507,12 @@ describe("overfundedBy", () => {
   it("for a monthly Refill or an undated balance, is what's funded over the amount", () => {
     expect(overfundedBy({ ...base, kind: "REFILL", cadence: "MONTHLY" }, need(0), { carriedIn: 40_000, assigned: 30_000 }, november)).toBe(20_000);
     expect(overfundedBy({ ...base, kind: "BALANCE", cadence: null }, need(0), { carriedIn: 45_000, assigned: 10_000 }, november)).toBe(5_000);
+  });
+
+  it("for a Refill in a future month, counts only what's assigned (ADR 0048)", () => {
+    const refill = { ...base, kind: "REFILL", cadence: "MONTHLY" } as const;
+    expect(overfundedBy(refill, need(50_000), { carriedIn: 40_000, assigned: 60_000, future: true }, november)).toBe(10_000);
+    expect(overfundedBy(refill, need(50_000), { carriedIn: 40_000, assigned: 30_000, future: true }, november)).toBe(0);
   });
 
   it("is 0 without a target or when nothing is over", () => {
