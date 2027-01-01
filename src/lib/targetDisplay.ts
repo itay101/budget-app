@@ -15,6 +15,7 @@ import type { useTranslations } from "next-intl";
 import { addMonths, monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
 import {
   matchesQuickFilter,
+  nextDue,
   recurringAmount,
   type QuickFilter,
   type Target,
@@ -85,11 +86,29 @@ export function describeTarget(target: Target | null, fmt: Fmt, { t, intlLocale 
       return target.dueDate
         ? t("describe.yearly", { kind, amount, due: dayAndMonth(target.dueDate, intlLocale) })
         : t("describe.yearlyNoDate", { kind, amount });
+    case "CUSTOM":
+      return describeCustom(target, kind, amount, { t, intlLocale });
     default:
+      if (target.dueDay === LAST_DAY) return t("describe.monthlyLastDay", { kind, amount });
       return target.dueDay
         ? t("describe.monthlyBy", { kind, amount, day: target.dueDay })
         : t("describe.monthly", { kind, amount });
   }
+}
+
+/** A monthly due day that means the month's last day (the editor's "Last
+ * day of the month"). */
+const LAST_DAY = 31;
+
+/** "Set aside $300 every 6 months, first due Mar 15, 2027", or "Fill up
+ * to $300 by Mar 15, 2027" for one that doesn't repeat (ADR 0049). */
+function describeCustom(target: Target, kind: "setAside" | "refill", amount: string, { t, intlLocale }: TargetText): string {
+  const due = target.dueDate ? shortDate(target.dueDate, intlLocale) : "";
+  const every = target.repeatMonths ?? 0;
+  if (every <= 0) return t("describe.customOnce", { kind, amount, due });
+  return every % 12 === 0
+    ? t("describe.customYears", { kind, amount, due, every: every / 12 })
+    : t("describe.customMonths", { kind, amount, due, every });
 }
 
 /** When the target is due, as the bar's caption shows it in `month`. A
@@ -103,7 +122,12 @@ export function dueLabel(target: Target, month: Date, { t, intlLocale }: TargetT
       return t("due.weekly", { weekday: weekdayNames(intlLocale)[target.weekday ?? 0] });
     case "YEARLY":
       return target.dueDate ? t("due.yearly", { date: shortDate(nextYearlyDueDate(target.dueDate, month), intlLocale) }) : "";
+    case "CUSTOM": {
+      const due = nextDue(target, month);
+      return due ? t("due.yearly", { date: shortDate(new Date(`${due}T00:00:00Z`), intlLocale) }) : "";
+    }
     default:
+      if (target.dueDay === LAST_DAY) return t("due.lastDay");
       return target.dueDay ? t("due.byDay", { day: Math.min(target.dueDay, daysInMonth(month)) }) : t("due.thisMonth");
   }
 }
@@ -130,7 +154,7 @@ export interface TargetProgress {
  * - monthly or weekly Set aside: assigned of the month's amount
  * - monthly or weekly Refill, and an undated balance: carry-in plus
  *   assigned of the amount
- * - yearly and dated balance: assigned of this month's ask, or the whole
+ * - yearly, custom and dated balance: assigned of this month's ask, or the whole
  *   target's progress once this month asks for nothing
  * - a Payment Category with no target: Available of what the card owes
  */
@@ -145,7 +169,12 @@ export function targetProgress(row: TargetRowNumbers, month: Date): TargetProgre
   let of: number;
   if (target.kind === "BALANCE" && !target.dueDate) {
     [have, of] = [funded, target.amount];
-  } else if (target.kind === "BALANCE" || target.kind === "PAY_OFF" || target.cadence === "YEARLY") {
+  } else if (
+    target.kind === "BALANCE" ||
+    target.kind === "PAY_OFF" ||
+    target.cadence === "YEARLY" ||
+    target.cadence === "CUSTOM"
+  ) {
     [have, of] = need.ask > 0 || !need.goal ? [row.budgeted, need.ask] : [need.goal.have, need.goal.amount];
   } else {
     [have, of] = [target.kind === "REFILL" ? funded : row.budgeted, recurringAmount(target, month)];
