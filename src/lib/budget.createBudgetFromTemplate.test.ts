@@ -79,8 +79,9 @@ describe("createBudgetFromTemplate", () => {
     });
     expect(tx.categoryGroup.createManyAndReturn).not.toHaveBeenCalled();
     expect(tx.category.createManyAndReturn).not.toHaveBeenCalled();
-    // One batch of audit entries: the system group and its category.
-    expect(tx.auditEntry.createMany).toHaveBeenCalledTimes(1);
+    // Two batches of audit entries: the Inflow group and its category, then
+    // the Credit Card Interest group and its category (ADR 0046).
+    expect(tx.auditEntry.createMany).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an unknown template before writing anything", async () => {
