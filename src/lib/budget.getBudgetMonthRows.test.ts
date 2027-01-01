@@ -41,6 +41,8 @@ const current = month;
 const mockCardTransfers = jest.fn();
 // Transfers from a card into a cash account, by month (ADR 0044).
 const mockDebtInflows = jest.fn();
+// Each card's rows in order, for the in-credit rule (ADR 0045).
+const mockCardRows = jest.fn();
 // Each card's balance at the end of the month (ADR 0042), read only from
 // the current month on and only when the budget has a Payment Category.
 const mockCardBalances = jest.fn();
@@ -54,6 +56,7 @@ beforeEach(() => {
   mockReadyToAssignRows.mockResolvedValue([]);
   mockCardTransfers.mockResolvedValue([]);
   mockDebtInflows.mockResolvedValue([]);
+  mockCardRows.mockResolvedValue([]);
   mockCardBalances.mockResolvedValue([]);
   mockUncategorizedCount.mockResolvedValue(0);
   jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) => {
@@ -61,6 +64,7 @@ beforeEach(() => {
     if (text.includes('"kind"')) return mockReadyToAssignRows(sql, ...values);
     if (text.includes("otherAccount")) return mockCardTransfers(sql, ...values);
     if (text.includes('"debtInflow"')) return mockDebtInflows(sql, ...values);
+    if (text.includes('"parentId"')) return mockCardRows(sql, ...values);
     if (text.includes('"balance"')) return mockCardBalances(sql, ...values);
     return mockActivityByMonth(sql, ...values);
   }) as never);
@@ -784,6 +788,95 @@ describe("getBudgetMonthRows cash advances and card-to-card transfers (ADR 0044)
     expect(result.readyToAssign).toMatchObject({ leftOver: 20_000, inflow: 100_000, debtInflow: 50_000, total: 170_000 });
     const sql = (mockDebtInflows.mock.calls[0][0] as TemplateStringsArray).join("");
     expect(sql).toContain(`sourceAccount."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')`);
+  });
+});
+
+describe("getBudgetMonthRows for a card in credit (ADR 0045)", () => {
+  const groups = [
+    {
+      id: "group-1",
+      name: "Everyday Expenses",
+      systemKind: null,
+      categories: [
+        {
+          id: "groceries",
+          name: "Groceries",
+          hidden: false,
+          paymentForAccountId: null,
+          months: [],
+          transactions: [{ amount: -50_000 }],
+          targets: [],
+          targetSnoozes: [],
+        },
+      ],
+    },
+    {
+      id: "cc",
+      name: "Credit Card Payments",
+      systemKind: "CREDIT_CARD_PAYMENTS",
+      categories: [
+        {
+          id: "pay-visa",
+          name: "Visa",
+          hidden: false,
+          paymentForAccountId: "visa",
+          months: [],
+          transactions: [],
+          targets: [],
+          targetSnoozes: [],
+        },
+      ],
+    },
+  ];
+  const record = (partial: Record<string, unknown>) => ({
+    parentId: null,
+    accountId: "visa",
+    month: "2026-03",
+    categoryId: null,
+    categoryKind: null,
+    payeeName: null,
+    isTransfer: false,
+    otherType: null,
+    otherOnBudget: null,
+    ...partial,
+  });
+
+  it("spends the card's positive balance as cash and the rest as card spending", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockActivityByMonth.mockResolvedValue([
+      { categoryId: "groceries", accountId: "visa", accountType: "CREDIT_CARD", month: "2026-03", amount: BigInt(-50_000) },
+    ]);
+    // A 30 overpayment from checking put the card in credit, then a 50 purchase.
+    mockCardTransfers.mockResolvedValue([{ accountId: "visa", month: "2026-03", amount: BigInt(30_000) }]);
+    mockCardRows.mockResolvedValue([
+      record({ id: "pay", amount: 30_000, isTransfer: true, otherType: "CHECKING", otherOnBudget: true }),
+      record({ id: "buy", amount: -50_000, categoryId: "groceries" }),
+    ]);
+    mockReadyToAssignRows.mockResolvedValue([{ kind: "income", month: "2026-03", amount: BigInt(100_000), accountType: "" }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    // 30 of the purchase came from the card's own money: cash overspending, red.
+    expect(result.groups[0].categories[0]).toMatchObject({
+      activity: -50_000,
+      available: -50_000,
+      overspending: 30_000,
+      creditOverspending: 20_000,
+      status: "overspent",
+    });
+    // The overpayment makes the Payment Category red, and its surplus is an inflow from a debt account.
+    expect(result.groups[1].categories[0]).toMatchObject({ activity: -30_000, available: -30_000 });
+    expect(result.readyToAssign).toMatchObject({ inflow: 100_000, debtInflow: 30_000, total: 130_000 });
+  });
+
+  it("reads the card rows in date order through the month after the loaded months", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+
+    await getBudgetMonthRows("budget-1", month, current);
+
+    const [sql, ...values] = mockCardRows.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    expect(sql.join("")).toContain(`ORDER BY t."accountId", t."date", t."createdAt", t.id`);
+    expect(values).toEqual(expect.arrayContaining(["budget-1", "2026-05-01"]));
   });
 });
 
