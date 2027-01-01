@@ -687,9 +687,10 @@ function transferKind(row: CardRowRecord): CardRowKind {
   return row.amount > 0 ? "payment" : "advance";
 }
 
-/** Income and an uncategorized Starting Balance only move the balance. */
+/** Income (or any other system category) and an uncategorized Starting
+ * Balance only move the balance. */
 function movesBalanceOnly(row: CardRowRecord, hasLines: boolean): boolean {
-  if (row.categoryKind === "READY_TO_ASSIGN") return true;
+  if (row.categoryKind !== null) return true;
   return !hasLines && row.categoryId == null && row.payeeName === STARTING_BALANCE_PAYEE;
 }
 
@@ -702,8 +703,9 @@ function cardRowKind(row: CardRowRecord, hasLines: boolean): CardRowKind {
 /**
  * Every on-budget card's rows before `until`, in date order, as the
  * in-credit rule reads them (ADR 0045): a split's lines become its
- * spending lines, and a line with no category is Uncategorized. Lines
- * categorized Inflow: Ready to Assign are income and left out.
+ * spending lines, and a line with no category is Uncategorized. Lines in
+ * a system category (Inflow: Ready to Assign) aren't spending and are left
+ * out.
  */
 async function loadCardRows(budgetId: string, until: Date): Promise<CardRow[]> {
   const records = await prisma.$queryRaw<(Omit<CardRowRecord, "amount"> & { amount: number | bigint })[]>`
@@ -732,7 +734,7 @@ async function loadCardRows(budgetId: string, until: Date): Promise<CardRow[]> {
   `;
   const lines = new Map<string, { categoryId: string; amount: number }[]>();
   for (const record of records) {
-    if (!record.parentId || record.categoryKind === "READY_TO_ASSIGN") continue;
+    if (!record.parentId || record.categoryKind !== null) continue;
     const list = lines.get(record.parentId) ?? [];
     list.push({ categoryId: record.categoryId ?? UNCATEGORIZED, amount: Number(record.amount) });
     lines.set(record.parentId, list);
