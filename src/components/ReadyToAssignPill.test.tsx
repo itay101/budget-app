@@ -124,7 +124,7 @@ describe("ReadyToAssignPill", () => {
 
     const lines = [...drawer.querySelectorAll("dl > div")].map((row) => row.textContent);
     expect(lines).toEqual([
-      "Left over from October 2026+$20.00",
+      "Unassigned from October 2026+$20.00",
       "Inflow: Ready to Assign in November 2026+$100.00",
       "Cash overspending in October 2026−$5.00",
       "Assigned in November 2026−$90.00",
@@ -138,7 +138,7 @@ describe("ReadyToAssignPill", () => {
     const drawer = openDrawer(render(breakdown({ leftOver: -20_000, total: -20_000, state: "negative" }), true));
 
     const lines = [...drawer.querySelectorAll("dl > div")].map((row) => row.textContent);
-    expect(lines[0]).toBe("Left over from October 2026−$20.00");
+    expect(lines[0]).toBe("Unassigned from October 2026−$20.00");
     expect(lines.some((line) => line?.startsWith("Assigned in future months"))).toBe(false);
   });
 
@@ -275,7 +275,7 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
   it("lists the lines in order below the Breakdown, outside its description list", () => {
     const section = summarySection(summary);
     expect(lines(section)).toEqual([
-      "Carried Over$20.00",
+      "Left in categories from October 2026$20.00",
       "Assigned$50.00",
       "Activity-$80.00",
       "Available-$10.00",
@@ -293,7 +293,7 @@ describe("ReadyToAssignPill's Month summary (#227)", () => {
   it("hides both overspending lines at $0 and next month's line when it isn't higher", () => {
     const section = summarySection({ ...summary, cashOverspending: 0, creditOverspending: 0, nextMonthCostToBeMe: null });
     const labels = lines(section).map((line) => line?.replace(/-?\$[\d,.]+$/, ""));
-    expect(labels).toEqual(["Carried Over", "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]);
+    expect(labels).toEqual(["Left in categories from October 2026", "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]);
   });
 
   it("starts folded, like the Breakdown, so the drawer opens short", () => {

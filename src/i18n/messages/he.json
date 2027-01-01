@@ -96,7 +96,7 @@
         }
       },
       "breakdown": "פירוט",
-      "leftOver": "יתרה מ{month}",
+      "leftOver": "לא הוקצה מ{month}",
       "inflow": "הכנסה: מוכן להקצאה ב{month}",
       "debtInflow": "הכנסה מחשבונות אשראי ב{month}",
       "cashOverspending": "חריגה במזומן ב{month}",
@@ -109,7 +109,7 @@
     },
     "monthSummary": {
       "title": "סיכום החודש",
-      "carriedOver": "הועבר מהחודש הקודם",
+      "carriedOver": "נשאר בקטגוריות מ{month}",
       "assigned": "הוקצה",
       "activity": "פעילות",
       "available": "זמין",
@@ -292,6 +292,7 @@
         "range": "{from} – {to}",
         "onwards": "מ{from} והלאה"
       },
+      "cardOwes": "חוב הכרטיס",
       "haveOf": "{have} מתוך {of}",
       "add": "הוספת יעד",
       "editLabel": "עריכת היעד: {status}",
@@ -1473,8 +1474,7 @@
     "balance": "היתרה היום",
     "balanceHint": "הזינו את היתרה שהבנק מציג היום. בכרטיס אשראי, הזינו את החוב כמספר שלילי.",
     "addAccount": "הוספת חשבון",
-    "statementResumeHint": "יש לכם ניתוח שמור. אפשר להמשיך מאיפה שעצרתם.",
-    "statementResume": "להמשיך את הניתוח",
+    "statementResumeHint": "יש לכם ניתוח שמור. אפשר להמשיך ממנו לבחירת הקטגוריות והמטרות.",
     "assignTitle": {
       "shekel": "שיבוץ כל שקל",
       "dollar": "שיבוץ כל דולר",
@@ -1488,6 +1488,8 @@
     "assignAfterAccount": "אחרי שתוסיפו חשבון, הכסף שבו יופיע במוכן לשיבוץ, מוכן לחלוקה בין הקטגוריות.",
     "statementUpload": "העלאת דף בנק",
     "accountByHand": "מעדיפים להוסיף חשבון לבד?",
-    "statementContinueHint": "ניתוח דף הבנק שמור."
+    "statementLaterHint": "אפשר לקבל קטגוריות ויעדים גם מדף הבנק.",
+    "statementLater": "הצעה מדף הבנק שלי",
+    "statementResume": "להמשיך את הניתוח"
   }
 }

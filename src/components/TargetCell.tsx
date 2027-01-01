@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import { formatMilliunitsLtr } from "@/lib/money";
 import { parseBudgetMonth } from "@/lib/budgetMonth";
-import { dueLabel, overspendBar, targetProgress, type TargetRowNumbers } from "@/lib/targetDisplay";
+import { dueLabel, overspendBar, targetProgress, type TargetRowNumbers, type TargetText } from "@/lib/targetDisplay";
 import type { TargetStatus } from "@/lib/targets";
 import { Icon } from "@/components/Icon";
 import { TargetProgressBar } from "@/components/TargetProgressBar";
@@ -19,6 +19,13 @@ function TargetStatusChip({ status, children }: { status: TargetStatus; children
       <span className="truncate">{children ?? t(`status.${status}`)}</span>
     </span>
   );
+}
+
+/** The line under the bar: when the target is due, or "What the card owes"
+ * for a Payment Category with no target (ADR 0042). */
+function scheduleLabel(row: TargetRowNumbers, month: Date | null, text: TargetText): string {
+  if (row.target) return month ? dueLabel(row.target, month, text) : "";
+  return row.need ? text.t("cardOwes") : "";
 }
 
 /** "Add target" stays out of the way on wide screens until its row is
@@ -61,7 +68,8 @@ export function TargetCell({
   const progress = month && targetProgress(row, month);
   const placement = "order-3 col-span-2 min-w-0 sm:order-none sm:col-span-4 sm:row-start-2 lg:col-span-1 lg:row-start-auto";
 
-  if (!row.target && !overspend) {
+  // A Payment Category with no target still shows what its card owes (ADR 0042).
+  if (!row.target && !overspend && !row.need) {
     return (
       <div className={placement}>
         <button
@@ -77,7 +85,7 @@ export function TargetCell({
   }
 
   const caption = progress && progress.of > 0 ? t("haveOf", { have: fmt(progress.have), of: fmt(progress.of) }) : "";
-  const detail = overspend?.excessLabel ?? (row.target && month ? dueLabel(row.target, month, text) : "");
+  const detail = overspend?.excessLabel ?? scheduleLabel(row, month, text);
 
   return (
     <div className={placement}>

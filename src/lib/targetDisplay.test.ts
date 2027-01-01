@@ -270,3 +270,16 @@ describe("hasNoOwnCategories", () => {
     expect(hasNoOwnCategories("snoozed", [], [])).toBe(false);
   });
 });
+
+describe("targetProgress for a Payment Category with no target (ADR 0042)", () => {
+  it("is Available of what the card owes", () => {
+    const row = {
+      target: null,
+      need: { ask: 300_000, needed: 200_000, goal: { have: 100_000, amount: 300_000 } },
+      carriedIn: 0,
+      budgeted: 0,
+      available: 100_000,
+    };
+    expect(targetProgress(row, new Date(Date.UTC(2026, 9, 1)))).toEqual({ have: 100_000, of: 300_000, fraction: 1 / 3 });
+  });
+});

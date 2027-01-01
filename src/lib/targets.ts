@@ -209,7 +209,8 @@ export type TargetStatus =
 
 /** The status shown on a category row (#148). Overspending wins over any
  * target state. Cash overspending stays red; credit overspending is its
- * own amber status (ADR 0010). When a month has both, cash wins. */
+ * own amber status (ADR 0010). When a month has both, cash wins. A need
+ * without a target is a Payment Category's card balance (ADR 0042). */
 export function targetStatus(
   target: Target | null,
   need: TargetNeed | null,
@@ -220,16 +221,20 @@ export function targetStatus(
   if (cash > 0) return "overspent";
   if (credit > 0) return "credit_overspent";
   if (funding.available < 0) return "overspent";
-  if (!target || !need) return "none";
+  if (!need) return "none";
   if (funding.snoozed) return "snoozed";
   if (need.needed > 0) return "underfunded";
+  // A Payment Category with no target still needs what its card owes
+  // (ADR 0042); once that's covered it's funded, never overfunded.
+  if (!target) return "funded";
   if (funding.assigned > need.ask || (need.goal && need.goal.have > need.goal.amount)) return "overfunded";
   if (need.goal && need.goal.have < need.goal.amount) return "on_track";
   return "funded";
 }
 
 export interface PlanTotals {
-  /** What targets still need this month, hidden categories included. */
+  /** What targets still need this month, hidden categories included, and
+   * what cards owe beyond their Payment Categories (ADR 0042). */
   needed: number;
   /** Cash overspending to cover this month. */
   overspending: number;
@@ -247,8 +252,11 @@ export function planTotals(
     // `overspending` is the cash shortfall. Credit overspending leaves
     // Available negative without adding to the cash to cover (ADR 0010).
     totals.overspending += row.overspending ?? Math.max(0, -row.available);
-    if (!row.target || !row.need) continue;
+    if (!row.need) continue;
     totals.needed += row.need.needed;
+    // A Payment Category with no target needs its card balance (ADR 0042),
+    // but Cost to Be Me counts only targets, as in YNAB.
+    if (!row.target) continue;
     const undatedBalance = row.target.kind === "BALANCE" && !row.target.dueDate;
     if (!undatedBalance) totals.costToBeMe += row.need.ask;
   }

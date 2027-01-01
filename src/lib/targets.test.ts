@@ -494,3 +494,25 @@ describe("overfundedBy", () => {
     expect(overfundedBy({ ...base, kind: "SET_ASIDE", cadence: "MONTHLY" }, need(50_000), { carriedIn: 0, assigned: 40_000 }, november)).toBe(0);
   });
 });
+
+describe("a Payment Category with no target (ADR 0042)", () => {
+  const need = { ask: 300_000, needed: 200_000, goal: { have: 100_000, amount: 300_000 } };
+
+  it("is underfunded while Available is below what the card owes, and funded once it covers it", () => {
+    expect(targetStatus(null, need, { carriedIn: 0, assigned: 0, available: 100_000 })).toBe("underfunded");
+    expect(targetStatus(null, { ...need, needed: 0 }, { carriedIn: 0, assigned: 300_000, available: 300_000 })).toBe("funded");
+  });
+
+  it("still shows overspending first", () => {
+    expect(targetStatus(null, need, { carriedIn: 0, assigned: 0, available: -10_000 })).toBe("overspent");
+  });
+
+  it("counts toward Needed but not Cost to Be Me", () => {
+    expect(planTotals([{ target: null, need, available: 100_000 }])).toEqual({
+      needed: 200_000,
+      overspending: 0,
+      underfunded: 200_000,
+      costToBeMe: 0,
+    });
+  });
+});

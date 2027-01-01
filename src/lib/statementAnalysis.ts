@@ -24,6 +24,8 @@ export type SavedAnalysis = {
   goals: GoalDraft[];
   /** The bank account's average month (#379); missing on an analysis saved before it. */
   cashFlow?: CashFlow;
+  /** Set once the plan was added to the budget (#382); a later save from the tool drops it, reopening the analysis. */
+  applied?: true;
 };
 
 /** The most payees an analysis keeps. */
@@ -123,5 +125,6 @@ export function parseSavedAnalysis(raw: unknown): SavedAnalysis | null {
     sorted: raw.sorted === true,
     goals,
     ...(cashFlow ? { cashFlow } : {}),
+    ...(raw.applied === true ? { applied: true as const } : {}),
   };
 }

@@ -117,13 +117,54 @@ function savedOnLabel(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
-/** What to save for the stage: nothing before the spending step. */
+/**
+ * The spending worked out from the files, as the spending step starts it:
+ * the card files added so far, the goal the bank account's income and
+ * spending point to (#379), nothing sorted yet.
+ */
+function spendingAnalysis(bankRows: StatementRow[], cards: CardForSpending[], cardRows: StatementRow[]): Analysis {
+  const months = spendingMonths(bankRows);
+  const cashFlow = bankCashFlow(bankRows);
+  return {
+    payees: buildSpending({ bankRows, cards, cardRows }),
+    months,
+    groups: {},
+    sorted: false,
+    drafts: startingGoals(cashFlow, months, new Date()),
+    cashFlow,
+  };
+}
+
+const savedFrom = (step: SavedAnalysis["step"], a: Analysis): SavedAnalysis => ({
+  version: 1,
+  step,
+  months: a.months,
+  payees: a.payees,
+  groups: a.groups,
+  sorted: a.sorted,
+  goals: a.drafts,
+  ...(a.cashFlow ? { cashFlow: a.cashFlow } : {}),
+});
+
+/**
+ * What to save for the stage: nothing before the cards step is done. Once
+ * the accounts are opened (or skipped) the analysis is saved as it would
+ * start the spending step, the cards counted as their monthly charges, so
+ * leaving the page then (the browser's Back, say) loses nothing (#382).
+ */
 function toSaved(stage: Stage): SavedAnalysis | null {
-  const step = stage.step === "review" ? "review" : stage.step;
-  const analysis = stage.step === "review" ? stage.back : stage;
-  if (step !== "spending" && step !== "goals" && step !== "review") return null;
-  const { payees, months, groups, sorted, drafts, cashFlow } = analysis as Analysis;
-  return { version: 1, step, months, payees, groups, sorted, goals: drafts, ...(cashFlow ? { cashFlow } : {}) };
+  switch (stage.step) {
+    case "opened":
+    case "cardFiles":
+      return savedFrom("spending", spendingAnalysis(stage.bankRows, stage.cards.map((c) => ({ ...c, hasStatement: false })), []));
+    case "spending":
+    case "goals":
+      return savedFrom(stage.step, stage);
+    case "review":
+      return savedFrom("review", stage.back);
+    default:
+      return null;
+  }
 }
 
 /** The goals and the suggested plan's review (#344). */
@@ -274,19 +315,8 @@ function useToolStage(savedAnalysis: SavedAnalysis | null, planInput: PlanInput)
   const [offer, setOffer] = useState(savedAnalysis);
   const [resumed, setResumed] = useState(false);
 
-  const toSpending = (bankRows: StatementRow[], cards: CardForSpending[], cardRows: StatementRow[]) => {
-    const months = spendingMonths(bankRows);
-    const cashFlow = bankCashFlow(bankRows);
-    setStage({
-      step: "spending",
-      payees: buildSpending({ bankRows, cards, cardRows }),
-      months,
-      groups: {},
-      sorted: false,
-      drafts: startingGoals(cashFlow, months, new Date()),
-      cashFlow,
-    });
-  };
+  const toSpending = (bankRows: StatementRow[], cards: CardForSpending[], cardRows: StatementRow[]) =>
+    setStage({ step: "spending", ...spendingAnalysis(bankRows, cards, cardRows) });
   const startOver = () => {
     setResumed(false);
     setOffer(null);

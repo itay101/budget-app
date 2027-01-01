@@ -96,7 +96,7 @@
         }
       },
       "breakdown": "Breakdown",
-      "leftOver": "Left over from {month}",
+      "leftOver": "Unassigned from {month}",
       "inflow": "Inflow: Ready to Assign in {month}",
       "debtInflow": "Inflow from debt accounts in {month}",
       "cashOverspending": "Cash overspending in {month}",
@@ -109,7 +109,7 @@
     },
     "monthSummary": {
       "title": "Month summary",
-      "carriedOver": "Carried Over",
+      "carriedOver": "Left in categories from {month}",
       "assigned": "Assigned",
       "activity": "Activity",
       "available": "Available",
@@ -292,6 +292,7 @@
         "range": "{from} – {to}",
         "onwards": "{from} onwards"
       },
+      "cardOwes": "What the card owes",
       "haveOf": "{have} of {of}",
       "add": "Add target",
       "editLabel": "Edit target: {status}",
@@ -1473,8 +1474,7 @@
     "balance": "Today's balance",
     "balanceHint": "Use the balance your bank shows today. For a credit card, enter what you owe as a negative number.",
     "addAccount": "Add account",
-    "statementResumeHint": "You have an analysis saved. Pick it up where you left off.",
-    "statementResume": "Pick up the analysis",
+    "statementResumeHint": "You have an analysis saved. Pick it up to choose your categories and goals.",
     "assignTitle": {
       "shekel": "Assign every shekel",
       "dollar": "Assign every dollar",
@@ -1488,6 +1488,8 @@
     "assignAfterAccount": "Once you add an account, its money shows in Ready to Assign, ready to split across your categories.",
     "statementUpload": "Upload bank statement",
     "accountByHand": "Rather add an account yourself?",
-    "statementContinueHint": "Your statement analysis is saved."
+    "statementLaterHint": "Categories and targets can come from your bank statement too.",
+    "statementLater": "Suggest from my statement",
+    "statementResume": "Pick up the analysis"
   }
 }

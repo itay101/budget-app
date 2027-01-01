@@ -31,7 +31,7 @@ afterEach(() => {
   container.remove();
 });
 
-function render(statement: StatementStep, account = false) {
+function render(statement: StatementStep, account = false, hasAccount = account) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
@@ -43,7 +43,7 @@ function render(statement: StatementStep, account = false) {
         statement={statement}
         setup={{ name: "My budget", currency: "USD", locale: "en", summary: "In US dollars, with the app in English." }}
         options={{ currencies: [], locales: [] }}
-        canChangeCurrency
+        canChangeCurrency={!hasAccount}
         createAccount={jest.fn()}
         updateSetup={jest.fn()}
         hide={jest.fn()}
@@ -78,11 +78,24 @@ describe("GettingStartedChecklist's statement step", () => {
     render("resume");
     expect(container.textContent).toContain("You have an analysis saved.");
     expect(statementLink()?.textContent).toBe("Pick up the analysis");
+    // The statement path is under way: no adding an account by hand here.
+    expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Add account")).toBe(false);
   });
 
-  it("still offers the saved analysis once the account is open", () => {
-    render("resume", true);
+  it("asks to assign the money of the accounts opened while the analysis waits", () => {
+    render("resume", false, true);
+    expect(container.textContent).not.toContain("Once you add an account");
+    expect(container.textContent).toContain("Pick up the analysis");
+  });
+
+  it("offers the statement tool under a done step when no analysis is saved", () => {
+    render("start", true);
     expect(container.textContent).toContain("2 of 3 steps to a working budget");
-    expect(statementLink()?.textContent).toBe("Pick up the analysis");
+    expect(statementLink()?.textContent).toBe("Suggest from my statement");
+  });
+
+  it("offers nothing more once the analysis's plan is applied", () => {
+    render("applied", true);
+    expect(statementLink()).toBeUndefined();
   });
 });
