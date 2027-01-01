@@ -228,17 +228,6 @@
     "addCategory": {
       "title": "הוספת קטגוריה"
     },
-    "underfunded": {
-      "allFunded": "כל היעדים ממומנים החודש.",
-      "needed": "עוד חסרים <strong>{amount}</strong> ב{count, plural, one {קטגוריה אחת} other {־# קטגוריות}}",
-      "overspending": "<strong>{amount}</strong> של חריגה לכיסוי",
-      "plusOverspending": ", ועוד <strong>{amount}</strong> של חריגה לכיסוי",
-      "end": ".",
-      "hiddenIncluded": "כולל {count} מוסתרות.",
-      "snoozedNotCounted": "{count} מושהות לא נספרו.",
-      "showAll": "הצגת הכול",
-      "showOnlyThese": "הצגת אלה בלבד"
-    },
     "quickFilters": {
       "label": "סינון מהיר",
       "all": "הכול",

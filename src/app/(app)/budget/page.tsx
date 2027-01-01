@@ -20,7 +20,6 @@ import {
   hasNoOwnCategories,
   parseQuickFilter,
   quickFilterCounts,
-  underfundedBanner,
 } from "@/lib/targetDisplay";
 import { MonthHeader } from "@/components/MonthHeader";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
@@ -31,7 +30,7 @@ import { CategoryGroupSection } from "@/components/CategoryGroupSection";
 import { HiddenCategoriesSection } from "@/components/HiddenCategoriesSection";
 import { CategoryDeleteProvider } from "@/components/DeleteCategoryDialog";
 import { UncategorizedNotice } from "@/components/UncategorizedNotice";
-import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
+import { QuickFilterBar } from "@/components/BudgetQuickFilters";
 import {
   createCategory,
   createCategoryGroup,
@@ -127,7 +126,6 @@ export default async function BudgetPage({
     groups,
     categoryOptions,
     hiddenCategories,
-    totals,
     readyToAssign,
     nextMonthWarning,
     autoAssignCategories,
@@ -257,13 +255,6 @@ export default async function BudgetPage({
               {/* Uncategorized money, as a notice rather than a table group
                   (#292). Shown under every quick filter. */}
               <UncategorizedNotice row={uncategorized} month={monthKey} currency={budget.currency} />
-              <UnderfundedBanner
-                totals={totals}
-                counts={underfundedBanner(allRows)}
-                month={monthKey}
-                filter={filter}
-                currency={budget.currency}
-              />
               <QuickFilterBar counts={quickFilterCounts(allRows)} month={monthKey} filter={filter} />
             </div>
 
