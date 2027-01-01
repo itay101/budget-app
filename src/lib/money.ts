@@ -44,6 +44,23 @@ export function formatMilliunitsLtr(milliunits: number, currency: string = "USD"
 }
 
 /**
+ * What a money input holds ("9425.09", "-40", "1.234") written the way the
+ * app shows amounts: "₪9,425.09", "-$40.00", "$1.234" (#402). An empty or
+ * unparsable value gives "", so the field simply looks empty.
+ */
+export function formatInputAmount(raw: string, currency: string = "USD"): string {
+  if (raw.trim() === "") return "";
+  const amount = Number(raw);
+  if (!Number.isFinite(amount)) return "";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 3,
+  }).format(amount);
+}
+
+/**
  * Just the symbol for a currency code (e.g. "USD" → "$", "ILS" → "₪") —
  * for compact display like a budget header ("My main budget (₪)") where
  * spelling out the full formatted amount would be noise. Derived from
