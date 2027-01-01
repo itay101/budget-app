@@ -143,6 +143,18 @@ describe("nextMonthCostToBeMe", () => {
     expect(total).toBe(50_000 + 20_000 + 25_000);
   });
 
+  it("asks for a refill's full amount when next month is still ahead (ADR 0048)", () => {
+    const total = nextMonthCostToBeMe(
+      [
+        { targets: [from(month, monthly(50_000))], available: 20_000, assignedByMonth: undefined },
+        { targets: [from(month, monthly(30_000, "REFILL"))], available: 10_000, assignedByMonth: undefined },
+      ],
+      nextMonth,
+      true,
+    );
+    expect(total).toBe(50_000 + 30_000);
+  });
+
   it("uses a target that only starts next month, and drops one removed from next month", () => {
     const none: Target = { ...monthly(0), kind: "NONE", cadence: null };
     const total = nextMonthCostToBeMe(

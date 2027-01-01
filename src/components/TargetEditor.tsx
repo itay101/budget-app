@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { addMonths, formatBudgetMonth, monthLabel, parseBudgetMonth } from "@/lib/budgetMonth";
-import { formatMilliunitsLtr } from "@/lib/money";
+import { formatMilliunitsLtr, numberToMilliunits } from "@/lib/money";
 import {
   describeTarget,
   dueLabel,
@@ -17,7 +17,20 @@ import {
   type TargetRowNumbers,
   type TargetText,
 } from "@/lib/targetDisplay";
-import { draftFrom, editorKinds, isRecurring, targetFields, type TargetDraft } from "@/lib/targetForm";
+import {
+  behaviorChoices,
+  behaviorLabel,
+  draftFrom,
+  EDITOR_CADENCES,
+  LAST_DAY,
+  paymentEditorKinds,
+  targetFields,
+  withCadence,
+  withRepeat,
+  type EditorKind,
+  type RepeatUnit,
+  type TargetDraft,
+} from "@/lib/targetForm";
 import type { TargetCadence } from "@/lib/targets";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -187,74 +200,90 @@ function EditorButtons({
 
 type DraftProps = { draft: TargetDraft; onChange: (update: (draft: TargetDraft) => TargetDraft) => void };
 
+const segmentClass = (selected: boolean) =>
+  "flex-1 rounded-sm px-2 py-1 text-small " +
+  (selected ? "bg-neutral-0 font-semibold text-brand-700 shadow-sm" : "text-neutral-600 hover:text-neutral-900");
+
+/** The top of the editor: YNAB's Weekly / Monthly / Yearly / Custom tabs
+ * (ADR 0049), or a Payment Category's two card targets (ADR 0043). */
 function KindPicker({ payment, draft, onChange }: DraftProps & { payment?: boolean }) {
   const t = useTranslations("budget.targetEditor");
+  if (payment) {
+    return (
+      <div role="group" aria-label={t("kindLabel")} className="flex gap-1 rounded-sm bg-neutral-200 p-0.5">
+        {paymentEditorKinds().map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={draft.kind === kind}
+            onClick={() => onChange((d) => ({ ...d, kind }))}
+            className={segmentClass(draft.kind === kind)}
+          >
+            {t(`kinds.${kind as "PAY_MONTHLY" | "PAY_OFF"}`)}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const tabLabel = (cadence: TargetCadence) =>
+    cadence === "WEEKLY" ? t("weekly") : cadence === "MONTHLY" ? t("monthly") : cadence === "YEARLY" ? t("yearly") : t("custom");
   return (
-    <div role="group" aria-label={t("kindLabel")} className="flex flex-wrap gap-1">
-      {editorKinds(payment).map((kind) => (
+    <div role="group" aria-label={t("cadenceLabel")} className="flex gap-1 rounded-sm bg-neutral-200 p-0.5">
+      {EDITOR_CADENCES.map((cadence) => (
         <button
-          key={kind}
+          key={cadence}
           type="button"
-          aria-pressed={draft.kind === kind}
-          onClick={() => onChange((d) => ({ ...d, kind }))}
-          className={
-            "rounded-sm border bg-neutral-0 px-2 py-1 text-small " +
-            (draft.kind === kind
-              ? "border-brand-700 font-semibold text-brand-700"
-              : "border-neutral-200 text-neutral-600 hover:border-neutral-600")
-          }
+          aria-pressed={draft.cadence === cadence}
+          onClick={() => onChange((d) => withCadence(d, cadence))}
+          className={segmentClass(draft.cadence === cadence)}
         >
-          {t(`kinds.${kind}`)}
+          {tabLabel(cadence)}
         </button>
       ))}
     </div>
   );
 }
 
-/** Amount, plus the schedule fields the kind and cadence use. */
+/** Amount, the date field the tab uses, a custom target's repeat, and what
+ * to do next time. */
 function ScheduleFields({ draft, currency, onChange, intlLocale }: DraftProps & { currency: string; intlLocale: string }) {
   const t = useTranslations("budget.targetEditor");
   const set = (patch: Partial<TargetDraft>) => onChange((d) => ({ ...d, ...patch }));
-  const recurring = isRecurring(draft);
   // Pay off balance by date takes its amount from what the card owes (ADR 0043).
   const payOff = draft.kind === "PAY_OFF";
+  const card = payOff || draft.kind === "PAY_MONTHLY";
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-      {!payOff && (
-        <label className="block">
-          <span className={labelClass}>{t("amount")}</span>
-          <MoneyInput
-            currency={currency}
-            min="0.01"
-            required
-            value={draft.amount}
-            onChange={(e) => set({ amount: e.target.value })}
-            className={fieldClass}
-          />
-        </label>
-      )}
-      {recurring && (
-        <label className="block">
-          <span className={labelClass}>{t("repeats")}</span>
-          <select value={draft.cadence} onChange={(e) => set({ cadence: e.target.value as TargetCadence })} className={fieldClass}>
-            <option value="WEEKLY">{t("weekly")}</option>
-            <option value="MONTHLY">{t("monthly")}</option>
-            <option value="YEARLY">{t("yearly")}</option>
-          </select>
-        </label>
-      )}
-      {(recurring || draft.kind === "PAY_MONTHLY") && <CadenceField draft={draft} set={set} intlLocale={intlLocale} />}
-      {(draft.kind === "BALANCE_DATED" || payOff) && (
-        <label className="block">
-          <span className={labelClass}>{payOff ? t("payOffBy") : t("byMonth")}</span>
-          <input type="month" required value={draft.dueMonth} onChange={(e) => set({ dueMonth: e.target.value })} className={fieldClass} />
-        </label>
-      )}
+    <div className="space-y-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+        {!payOff && (
+          <label className="block">
+            <span className={labelClass}>{t("amount")}</span>
+            <MoneyInput
+              currency={currency}
+              min="0.01"
+              required
+              value={draft.amount}
+              onChange={(e) => set({ amount: e.target.value })}
+              className={fieldClass}
+            />
+          </label>
+        )}
+        {payOff ? (
+          <label className="block">
+            <span className={labelClass}>{t("payOffBy")}</span>
+            <input type="month" required value={draft.dueMonth} onChange={(e) => set({ dueMonth: e.target.value })} className={fieldClass} />
+          </label>
+        ) : (
+          <CadenceField draft={draft} set={set} intlLocale={intlLocale} />
+        )}
+      </div>
+      {!card && draft.cadence === "CUSTOM" && <RepeatField draft={draft} onChange={onChange} />}
+      {!card && <BehaviorField draft={draft} currency={currency} set={set} />}
     </div>
   );
 }
 
-/** Weekday, due day or due date, by cadence. */
+/** Weekday, due day or due date, by tab. */
 function CadenceField({
   draft,
   set,
@@ -265,7 +294,9 @@ function CadenceField({
   intlLocale: string;
 }) {
   const t = useTranslations("budget.targetEditor");
-  switch (draft.cadence) {
+  // A Payment Category's monthly payment keeps a monthly due day.
+  const cadence = draft.kind === "PAY_MONTHLY" ? "MONTHLY" : draft.cadence;
+  switch (cadence) {
     case "WEEKLY":
       return (
         <label className="block">
@@ -282,27 +313,114 @@ function CadenceField({
     case "YEARLY":
       return (
         <label className="block">
-          <span className={labelClass}>{t("dueDate")}</span>
+          <span className={labelClass}>{t("by")}</span>
           <input type="date" required value={draft.dueDate} onChange={(e) => set({ dueDate: e.target.value })} className={fieldClass} />
         </label>
       );
-    default:
+    case "CUSTOM": {
+      // Have a balance of may go without a date, as in YNAB.
+      const optional = draft.kind === "BALANCE";
       return (
         <label className="block">
-          <span className={labelClass}>{t("dueDay")}</span>
+          <span className={labelClass}>{optional ? t("dueOnOptional") : t("dueOn")}</span>
           <input
-            type="number"
-            min={1}
-            max={31}
-            inputMode="numeric"
-            value={draft.dueDay}
-            onChange={(e) => set({ dueDay: e.target.value })}
-            placeholder={t("dueDayPlaceholder")}
+            type="date"
+            required={!optional}
+            value={draft.dueDate}
+            onChange={(e) => set({ dueDate: e.target.value })}
             className={fieldClass}
           />
         </label>
       );
+    }
+    default:
+      return (
+        <label className="block">
+          <span className={labelClass}>{t("by")}</span>
+          <select value={draft.dueDay || LAST_DAY} onChange={(e) => set({ dueDay: e.target.value })} className={fieldClass}>
+            {Array.from({ length: 30 }, (_, i) => (
+              <option key={i + 1} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+            <option value={LAST_DAY}>{t("lastDay")}</option>
+          </select>
+        </label>
+      );
   }
+}
+
+/** A custom target's Repeat switch and "every N months or years". */
+function RepeatField({ draft, onChange }: DraftProps) {
+  const t = useTranslations("budget.targetEditor");
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="inline-flex items-center gap-1.5 py-1 text-body">
+        <input
+          type="checkbox"
+          checked={draft.repeat}
+          onChange={(e) => onChange((d) => withRepeat(d, e.target.checked))}
+          className="accent-brand-700"
+        />
+        {t("repeat")}
+      </label>
+      {draft.repeat && (
+        <>
+          <label className="block w-20">
+            <span className={labelClass}>{t("repeatEvery")}</span>
+            <input
+              type="number"
+              min={1}
+              max={12}
+              required
+              inputMode="numeric"
+              value={draft.repeatEvery}
+              onChange={(e) => onChange((d) => ({ ...d, repeatEvery: e.target.value }))}
+              className={fieldClass}
+            />
+          </label>
+          <label className="block w-28">
+            <span className="sr-only">{t("repeatEvery")}</span>
+            <select
+              value={draft.repeatUnit}
+              onChange={(e) => onChange((d) => ({ ...d, repeatUnit: e.target.value as RepeatUnit }))}
+              className={fieldClass}
+            >
+              <option value="MONTHS">{t("repeatUnits.MONTHS")}</option>
+              <option value="YEARS">{t("repeatUnits.YEARS")}</option>
+            </select>
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "Next month I want to: Set aside another ₪410.00 / Refill up to …". */
+function BehaviorField({
+  draft,
+  currency,
+  set,
+}: {
+  draft: TargetDraft;
+  currency: string;
+  set: (patch: Partial<TargetDraft>) => void;
+}) {
+  const t = useTranslations("budget.targetEditor");
+  const parsed = Number(draft.amount);
+  const amount = formatMilliunitsLtr(Number.isFinite(parsed) ? numberToMilliunits(parsed) : 0, currency);
+  return (
+    <label className="block">
+      <span className={labelClass}>{t(`behaviorLabel.${behaviorLabel(draft)}`)}</span>
+      <select value={draft.kind} onChange={(e) => set({ kind: e.target.value as EditorKind })} className={fieldClass}>
+        {behaviorChoices(draft).map((choice) => (
+          <option key={choice.kind} value={choice.kind}>
+            {t(`behaviors.${choice.message}`, { amount })}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /** "Applies from October 2026 onwards. September 2026 and earlier keep: …" */

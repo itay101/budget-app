@@ -275,7 +275,11 @@
         "yearly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every year, due {due}",
         "yearlyNoDate": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every year, due yearly",
         "monthly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month",
-        "monthlyBy": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+        "monthlyBy": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+        "monthlyLastDay": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the last day",
+        "customMonths": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} {every, plural, one {every month} other {every # months}}, first due {due}",
+        "customYears": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} {every, plural, one {every year} other {every # years}}, first due {due}",
+        "customOnce": "{kind, select, setAside {Set aside} other {Fill up to}} {amount} by {due}"
       },
       "due": {
         "byMonth": "by {month}",
@@ -283,7 +287,8 @@
         "weekly": "every {weekday}",
         "yearly": "due {date}",
         "byDay": "by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
-        "thisMonth": "this month"
+        "thisMonth": "this month",
+        "lastDay": "by the last day"
       },
       "history": {
         "range": "{from} – {to}",
@@ -315,24 +320,16 @@
       "remove": "Remove",
       "kindLabel": "Target type",
       "kinds": {
-        "SET_ASIDE": "Set aside",
-        "REFILL": "Refill up to",
-        "BALANCE_DATED": "Balance by date",
         "PAY_OFF": "Pay off balance by date",
-        "PAY_MONTHLY": "Pay specific amount monthly",
-        "BALANCE": "Balance with no date"
+        "PAY_MONTHLY": "Pay specific amount monthly"
       },
       "amount": "Amount",
-      "repeats": "Repeats",
       "weekly": "Weekly",
       "monthly": "Monthly",
       "yearly": "Yearly",
-      "byMonth": "By month",
       "payOffBy": "Pay off by",
       "every": "Every",
       "dueDate": "Due date",
-      "dueDay": "Due day (optional)",
-      "dueDayPlaceholder": "e.g. 15",
       "appliesOnwards": "Applies from <strong>{from}</strong> onwards.",
       "appliesUntil": "Applies from <strong>{from}</strong> until {until}.",
       "earlierKeep": "{month} and earlier keep: {target}.",
@@ -346,7 +343,33 @@
       "needed": "Needed",
       "fundedSoFar": "Funded so far",
       "due": "Due",
-      "wholeTarget": "Whole target"
+      "wholeTarget": "Whole target",
+      "cadenceLabel": "How often",
+      "custom": "Custom",
+      "by": "By",
+      "lastDay": "Last day of the month",
+      "dueOn": "Due on",
+      "dueOnOptional": "Due on (optional)",
+      "repeat": "Repeat",
+      "repeatEvery": "Repeat every",
+      "repeatUnits": {
+        "MONTHS": "months",
+        "YEARS": "years"
+      },
+      "behaviorLabel": {
+        "WEEKLY": "Next week I want to",
+        "MONTHLY": "Next month I want to",
+        "YEARLY": "Next year I want to",
+        "REPEAT": "Next time I want to",
+        "ONCE": "I want to"
+      },
+      "behaviors": {
+        "setAsideAnother": "Set aside another {amount}",
+        "refillUpTo": "Refill up to {amount}",
+        "setAside": "Set aside {amount}",
+        "fillUpTo": "Fill up to {amount}",
+        "haveBalance": "Have a balance of {amount}"
+      }
     },
     "reorder": {
       "moveUp": "Move up",
@@ -838,6 +861,9 @@
     "weeklyTargetNeedsWeekday": "A weekly target needs a day of the week",
     "dueDayRange": "Due day must be between 1 and 31",
     "yearlyTargetNeedsDate": "A yearly target needs a due date",
+    "customTargetNeedsDate": "A custom target needs a due date",
+    "repeatEveryRange": "A custom target repeats every 1 to 12 months or years",
+    "chooseRepeatUnit": "Choose months or years for the repeat",
     "expectedIncomeNegative": "Expected Income must be an amount of 0 or more",
     "accountNameRequired": "Account name is required",
     "dateRequired": "Date is required",

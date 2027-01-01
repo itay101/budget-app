@@ -128,9 +128,14 @@ export interface NextMonthTargetInput {
  * Next month's Cost to Be Me: the sum of every target's ask in `nextMonth`,
  * undated Have a balance targets left out as planTotals does. An ask
  * doesn't depend on that month's assigned amount or snooze, so nothing
- * past this month needs loading.
+ * past this month needs loading. When `nextMonth` is still ahead, a Refill
+ * up to asks for its full amount (ADR 0048).
  */
-export function nextMonthCostToBeMe(categories: readonly NextMonthTargetInput[], nextMonth: Date): number {
+export function nextMonthCostToBeMe(
+  categories: readonly NextMonthTargetInput[],
+  nextMonth: Date,
+  future = false,
+): number {
   let total = 0;
   for (const category of categories) {
     const target = effectiveTarget(category.targets, nextMonth);
@@ -139,6 +144,7 @@ export function nextMonthCostToBeMe(categories: readonly NextMonthTargetInput[],
       carriedIn: Math.max(0, category.available),
       assigned: 0,
       assignedByMonth: category.assignedByMonth,
+      future,
     };
     total += needFor(target, funding, nextMonth).ask;
   }
