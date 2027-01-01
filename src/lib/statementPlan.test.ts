@@ -77,6 +77,29 @@ describe("suggestPlan", () => {
     expect(plan.groups[3].categories[0].target).toMatchObject({ kind: "BALANCE", amount: 5_000_000 });
   });
 
+  it("trims only the wants toward a monthly shortfall, at most 20% each", () => {
+    const spend = [regular("housing", 4_000_000), regular("dining", 1_000_000), regular("shopping", 1_000_000)];
+    const byKey = (shortfall: number) =>
+      new Map(
+        suggestPlan({ spend, months: 6, goals: [], locale: "en", today, labels, shortfall })
+          .groups.flatMap((g) => g.categories)
+          .map((c) => [c.key, c]),
+      );
+
+    // A ₪200 gap: each want drops 10%, rent stays.
+    const small = byKey(200_000);
+    expect(small.get("spending:dining")).toMatchObject({ target: { amount: 900_000 }, trimmedFrom: 1_000_000 });
+    expect(small.get("spending:shopping")).toMatchObject({ target: { amount: 900_000 }, trimmedFrom: 1_000_000 });
+    expect(small.get("spending:housing")!.target.amount).toBe(4_000_000);
+    expect(small.get("spending:housing")!.trimmedFrom).toBeUndefined();
+
+    // A ₪2,000 gap: capped at 20%; the debt goal covers the rest.
+    expect(byKey(2_000_000).get("spending:dining")).toMatchObject({ target: { amount: 800_000 }, trimmedFrom: 1_000_000 });
+
+    // No gap: nothing trimmed.
+    expect(byKey(0).get("spending:dining")!.trimmedFrom).toBeUndefined();
+  });
+
   it("uses the template's names in the user's language", () => {
     const plan = suggestPlan({ spend: [regular("groceries", 400_000)], months: 6, goals: [], locale: "he", today, labels });
     expect(plan.groups[0].categories[0].name).toBe("🛒 מכולת");
