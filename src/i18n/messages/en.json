@@ -1160,10 +1160,19 @@
   },
   "start": {
     "title": "Let’s set up your budget",
-    "intro": "Pick your language and currency. We’ll make a budget with a few simple categories to start from.",
+    "intro": "Pick your language and currency, then how you’d like to start.",
     "currency": "Currency",
-    "changeLater": "You can rename the categories and change these later.",
-    "submit": "Create my budget"
+    "changeLater": "You can change these later.",
+    "submit": "Create my budget",
+    "howLabel": "How do you want to start?",
+    "wizard": {
+      "title": "Set up from my bank statement",
+      "hint": "Upload your bank statement and the app opens your accounts and suggests categories and targets."
+    },
+    "blank": {
+      "title": "Start blank",
+      "hint": "An empty budget with no categories. Add your accounts and pick categories yourself."
+    }
   },
   "statements": {
     "title": "Suggest from statements",
