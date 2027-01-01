@@ -11,25 +11,33 @@ import { AddFormPopover } from "@/components/AddFormPopover";
  * pattern as MoveMoneyPopover) with the create-account form, instead of
  * navigating to the Accounts page. Once the account is created it opens
  * that account's page (#195); a failed create keeps the popover open with
- * its error and stays put.
+ * its error and stays put. With `stayOnPage` (the budget page's first
+ * account prompt, #369) it refreshes the page it's on instead.
  */
+const SIDEBAR_TRIGGER =
+  "mt-0.5 flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-start text-body font-medium text-brand-700 hover:bg-brand-50";
+
 export function AddAccountPopover({
   createAccount,
   currency,
+  stayOnPage = false,
+  triggerClassName = SIDEBAR_TRIGGER,
 }: {
   createAccount: (formData: FormData) => Promise<{ id: string }>;
   currency: string;
+  stayOnPage?: boolean;
+  triggerClassName?: string;
 }) {
   const router = useRouter();
   const t = useTranslations();
   return (
     <AddFormPopover
       triggerLabel={t("sidebar.addAccount")}
-      triggerClassName="mt-0.5 flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-start text-body font-medium text-brand-700 hover:bg-brand-50"
+      triggerClassName={triggerClassName}
       title={t("sidebar.addAccount")}
       submitLabel={t("sidebar.addAccount")}
       onSubmit={createAccount}
-      onSuccess={({ id }) => router.push(`/accounts/${id}`)}
+      onSuccess={({ id }) => (stayOnPage ? router.refresh() : router.push(`/accounts/${id}`))}
     >
       <div>
         <label
