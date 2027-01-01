@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { isLocale, DEFAULT_LOCALE, type Locale } from "@/lib/locale";
 import type { StatementRow } from "@/lib/statementCards";
+import type { StatementAccount } from "@/lib/statementBank";
 import { cardsForSpending, type CardDraft } from "@/lib/statementReading";
 import { buildSpending, groupSpend, spendingMonths, type CardForSpending, type PayeeSpend } from "@/lib/statementSpending";
 import { suggestPlan, type ExistingCategory, type PlanLabels, type SuggestedPlan } from "@/lib/statementPlan";
@@ -38,7 +39,7 @@ type Analysis = {
 
 type Stage =
   | { step: "bank" }
-  | { step: "cards"; bankRows: StatementRow[] }
+  | { step: "cards"; bankRows: StatementRow[]; account: StatementAccount }
   | { step: "opened"; bankRows: StatementRow[]; result: OpenedCards; cards: Card[] }
   | { step: "cardFiles"; bankRows: StatementRow[]; cards: Card[] }
   | ({ step: "spending" } & Analysis)
@@ -191,7 +192,7 @@ function FileSteps({ stage, budgetId, currency, locale, accountNames, columnDete
           continueLabel={t("mapping.continue")}
           columnDetection={columnDetection}
           detectStatementColumns={detectStatementColumns}
-          onRows={(bankRows) => onStage({ step: "cards", bankRows })}
+          onRows={(bankRows, _fileName, account) => onStage({ step: "cards", bankRows, account })}
         />
       );
     case "cards":
@@ -199,6 +200,7 @@ function FileSteps({ stage, budgetId, currency, locale, accountNames, columnDete
         <StatementCardsStep
           budgetId={budgetId}
           rows={stage.bankRows}
+          account={stage.account}
           locale={locale}
           currency={currency}
           accountNames={accountNames}

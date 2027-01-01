@@ -1201,7 +1201,10 @@
       "intro": "Choose a CSV or Excel file of your bank account's last {months} months.",
       "privacy": "The file is read here in your browser, and it isn't saved.",
       "fileLabel": "Bank statement file",
-      "unreadable": "That file couldn't be read. Try a CSV or .xlsx export from your bank."
+      "unreadable": "That file couldn't be read. Try a CSV or .xlsx export from your bank.",
+      "drop": "Drag the file here",
+      "choose": "Choose a file",
+      "types": "A CSV or Excel file"
     },
     "detecting": "Reading the columns of {name}…",
     "detectingMasked": "Only a masked sample of the first rows is sent to find the columns: every number and letter in it is hidden.",

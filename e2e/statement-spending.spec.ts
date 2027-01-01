@@ -32,7 +32,7 @@ test("sorts a card statement's spending into groups", async ({ page }) => {
 
   await expect(page.getByTestId("card-file")).toHaveCount(1);
   await page.getByRole("button", { name: "Add its statement" }).click();
-  await page.getByLabel("Statement file for Isracard 4321").setInputFiles({
+  await page.getByLabel("Statement file for Isracard - 4321").setInputFiles({
     name: "card.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(CARD),
