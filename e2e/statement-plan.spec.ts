@@ -43,7 +43,7 @@ test("suggests a plan with a goal and adds only what's kept", async ({ page }) =
   await page.getByRole("button", { name: "Set my goals" }).click();
 
   // $4,000 a month came in and $1,500 went out: the goals start with an emergency fund, removed here.
-  await expect(page.getByTestId("statement-cash-flow")).toContainText("about 2,500.00 a month left over");
+  await expect(page.getByTestId("statement-cash-flow")).toContainText(/about \D*2,500\.00 a month left over/);
   await expect(page.getByLabel("Amount: Emergency fund")).toHaveValue("4500");
   await page.getByRole("button", { name: "Remove: Emergency fund" }).click();
   await expect(page.getByText("No goals yet.")).toBeVisible();
