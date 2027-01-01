@@ -78,11 +78,18 @@ describe("GettingStartedChecklist's statement step", () => {
     render("resume");
     expect(container.textContent).toContain("You have an analysis saved.");
     expect(statementLink()?.textContent).toBe("Pick up the analysis");
+    // The statement path is under way: no adding an account by hand here.
+    expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Add account")).toBe(false);
   });
 
-  it("still offers the saved analysis once the account is open", () => {
-    render("resume", true);
+  it("offers the statement tool under a done step when no analysis is saved", () => {
+    render("start", true);
     expect(container.textContent).toContain("2 of 3 steps to a working budget");
-    expect(statementLink()?.textContent).toBe("Pick up the analysis");
+    expect(statementLink()?.textContent).toBe("Suggest from my statement");
+  });
+
+  it("offers nothing more once the analysis's plan is applied", () => {
+    render("applied", true);
+    expect(statementLink()).toBeUndefined();
   });
 });

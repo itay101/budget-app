@@ -1,12 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import {
+  accountStepDone,
   countAllAccounts,
   countOpenAccounts,
   gettingStartedState,
   hideGettingStarted,
   recordGettingStartedProgress,
   savedGettingStarted,
-  savedStatementAnalysisAt,
+  markStatementAnalysisApplied,
+  savedStatementAnalysis,
   statementStep,
 } from "./gettingStarted";
 
@@ -14,7 +16,7 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     budget: { updateMany: jest.fn() },
     account: { count: jest.fn() },
-    statementAnalysis: { findUnique: jest.fn() },
+    statementAnalysis: { findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
@@ -156,23 +158,53 @@ describe("statementStep", () => {
     expect(statementStep(null)).toBe("start");
   });
 
-  it("offers to pick up the analysis when one is saved", () => {
-    expect(statementStep(earlier)).toBe("resume");
+  it("offers to pick up an analysis that isn't applied yet", () => {
+    expect(statementStep({ applied: false })).toBe("resume");
+  });
+
+  it("is applied once the analysis's plan was added to the budget", () => {
+    expect(statementStep({ applied: true })).toBe("applied");
   });
 });
 
-describe("savedStatementAnalysisAt", () => {
-  it("reads when the Budget's analysis was last saved", async () => {
-    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue({ updatedAt: earlier } as never);
-    await expect(savedStatementAnalysisAt("budget-1")).resolves.toEqual(earlier);
-    expect(prisma.statementAnalysis.findUnique).toHaveBeenCalledWith({
-      where: { budgetId: "budget-1" },
-      select: { updatedAt: true },
-    });
+describe("accountStepDone", () => {
+  it("waits for the categories and goals while an analysis is in progress, even with an account", () => {
+    expect(accountStepDone(true, "resume")).toBe(false);
+    expect(accountStepDone(true, "applied")).toBe(true);
+    expect(accountStepDone(true, "start")).toBe(true);
+    expect(accountStepDone(false, "start")).toBe(false);
+  });
+});
+
+describe("savedStatementAnalysis", () => {
+  it("reads whether the Budget's saved analysis was applied", async () => {
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue({ data: { version: 1, applied: true } } as never);
+    await expect(savedStatementAnalysis("budget-1")).resolves.toEqual({ applied: true });
+    expect(prisma.statementAnalysis.findUnique).toHaveBeenCalledWith({ where: { budgetId: "budget-1" }, select: { data: true } });
+
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue({ data: { version: 1 } } as never);
+    await expect(savedStatementAnalysis("budget-1")).resolves.toEqual({ applied: false });
   });
 
   it("is null when the Budget has no saved analysis", async () => {
     jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue(null);
-    await expect(savedStatementAnalysisAt("budget-1")).resolves.toBeNull();
+    await expect(savedStatementAnalysis("budget-1")).resolves.toBeNull();
+  });
+});
+
+describe("markStatementAnalysisApplied", () => {
+  it("marks the saved analysis applied, keeping the rest of it", async () => {
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue({ data: { version: 1, step: "review" } } as never);
+    await markStatementAnalysisApplied("budget-1");
+    expect(prisma.statementAnalysis.update).toHaveBeenCalledWith({
+      where: { budgetId: "budget-1" },
+      data: { data: { version: 1, step: "review", applied: true } },
+    });
+  });
+
+  it("does nothing when no analysis is saved", async () => {
+    jest.mocked(prisma.statementAnalysis.findUnique).mockResolvedValue(null);
+    await markStatementAnalysisApplied("budget-1");
+    expect(prisma.statementAnalysis.update).not.toHaveBeenCalled();
   });
 });
