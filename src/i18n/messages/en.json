@@ -353,6 +353,12 @@
       "title": "Add your first account",
       "hint": "Your months, Ready to Assign and categories show up here once the budget has an account.",
       "fromStatement": "Set up from a bank statement"
+    },
+    "blankCategories": {
+      "title": "No categories yet",
+      "hint": "Pick a ready-made set from the gallery, or add your own groups with “Add” above.",
+      "open": "Choose from the gallery",
+      "dialogTitle": "Choose categories for your budget"
     }
   },
   "accounts": {
@@ -885,7 +891,8 @@
     "userGone": "That user no longer exists.",
     "cantManageYourself": "You can't do that to your own account from here.",
     "userRemoved": "{email} was already removed.",
-    "userOwnsSharedBudget": "{email} owns a budget that other people share. They need to hand it over or remove its collaborators before the account can be removed."
+    "userOwnsSharedBudget": "{email} owns a budget that other people share. They need to hand it over or remove its collaborators before the account can be removed.",
+    "budgetNotBlank": "This budget already has categories. Add to them on the budget page."
   },
   "reflect": {
     "tabs": {

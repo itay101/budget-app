@@ -3,6 +3,7 @@ import {
   dueLabel,
   filterRows,
   budgetTable,
+  hasNoOwnCategories,
   historyRanges,
   nextChangeAfter,
   overspendBar,
@@ -254,5 +255,18 @@ describe("budgetTable", () => {
   it("says when nothing shows", () => {
     expect(budgetTable("snoozed", groups, hidden).emptyMessage).toBe("noMatches");
     expect(budgetTable("all", [], []).emptyMessage).toBe("noGroups");
+  });
+});
+
+describe("hasNoOwnCategories", () => {
+  it("is true for a budget with no groups, or only the locked Credit Card Payments group", () => {
+    expect(hasNoOwnCategories("all", [], [])).toBe(true);
+    expect(hasNoOwnCategories("all", [{ locked: true }], [])).toBe(true);
+  });
+
+  it("is false once the budget has a group or a hidden category of its own, or under another filter", () => {
+    expect(hasNoOwnCategories("all", [{ locked: true }, { locked: false }], [])).toBe(false);
+    expect(hasNoOwnCategories("all", [], [{}])).toBe(false);
+    expect(hasNoOwnCategories("snoozed", [], [])).toBe(false);
   });
 });

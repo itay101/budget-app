@@ -39,16 +39,9 @@ export function BudgetTemplateDialog({
   createBudget: (formData: FormData) => Promise<void>;
   onClose: () => void;
 }) {
-  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
-  const selected = getBudgetTemplate(templateId) ?? GALLERY[0];
   const { run, pending, error } = useServerAction(createBudget);
   const t = useTranslations("templateDialog");
-  const tc = useTranslations("common");
-  const tt = useTranslations("templates");
-  const templateName = (id: string) => tt(`${id as TemplateId}.name`);
-  const selectedName = templateName(selected.id);
   const locale = useLocale() as Locale;
-  const selectedGroups = localizeTemplateGroups(selected.groups, locale);
 
   async function pick(template: string) {
     try {
@@ -58,6 +51,49 @@ export function BudgetTemplateDialog({
       // error is surfaced via `error`, in the footer
     }
   }
+
+  return (
+    <TemplateGalleryDialog
+      title={t("title", { name: budget.name })}
+      pending={pending}
+      error={error}
+      onPick={pick}
+      onBlank={() => pick(BLANK_TEMPLATE_ID)}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * The template gallery itself: tiles on one side, the selected template's
+ * groups and categories on the other, "Pick <template>" and, where the
+ * caller offers it, "Start Blank" in the footer. Used to start a new
+ * budget (BudgetTemplateDialog) and to fill a blank one (#371).
+ */
+export function TemplateGalleryDialog({
+  title,
+  pending,
+  error,
+  onPick,
+  onBlank,
+  onClose,
+}: {
+  title: string;
+  pending: boolean;
+  error: string | null;
+  onPick: (templateId: string) => void;
+  onBlank?: () => void;
+  onClose: () => void;
+}) {
+  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  const selected = getBudgetTemplate(templateId) ?? GALLERY[0];
+  const t = useTranslations("templateDialog");
+  const tc = useTranslations("common");
+  const tt = useTranslations("templates");
+  const templateName = (id: string) => tt(`${id as TemplateId}.name`);
+  const selectedName = templateName(selected.id);
+  const locale = useLocale() as Locale;
+  const selectedGroups = localizeTemplateGroups(selected.groups, locale);
 
   useEscapeKey(onClose, !pending);
 
@@ -71,7 +107,7 @@ export function BudgetTemplateDialog({
       >
         <div className="flex items-center justify-between border-b border-neutral-200 px-300 py-200">
           <h2 id="budget-template-title" className="text-h3 font-semibold text-neutral-800">
-            {t("title", { name: budget.name })}
+            {title}
           </h2>
           <button
             type="button"
@@ -144,17 +180,19 @@ export function BudgetTemplateDialog({
               {error}
             </p>
           )}
+          {onBlank && (
+            <button
+              type="button"
+              onClick={onBlank}
+              disabled={pending}
+              className="rounded-sm border border-neutral-200 px-3 py-1.5 text-small font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+            >
+              {t("startBlank")}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => pick(BLANK_TEMPLATE_ID)}
-            disabled={pending}
-            className="rounded-sm border border-neutral-200 px-3 py-1.5 text-small font-medium text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
-          >
-            {t("startBlank")}
-          </button>
-          <button
-            type="button"
-            onClick={() => pick(selected.id)}
+            onClick={() => onPick(selected.id)}
             disabled={pending}
             className="rounded-sm bg-brand-700 px-3 py-1.5 text-small font-medium text-white hover:bg-brand-800 disabled:opacity-50"
           >

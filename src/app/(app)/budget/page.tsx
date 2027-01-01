@@ -17,6 +17,7 @@ import {
 } from "@/lib/budgetMonth";
 import {
   budgetTable,
+  hasNoOwnCategories,
   parseQuickFilter,
   quickFilterCounts,
   underfundedBanner,
@@ -55,6 +56,8 @@ import { enterDueScheduledTransactions } from "../accounts/scheduledEntry";
 import { createAccount } from "../accounts/actions";
 import { GettingStartedChecklist } from "@/components/GettingStartedChecklist";
 import { FirstAccountPrompt } from "@/components/FirstAccountPrompt";
+import { BlankCategoriesPrompt } from "@/components/BlankCategoriesPrompt";
+import { applyBudgetTemplate } from "./templateActions";
 import {
   countAllAccounts,
   countOpenAccounts,
@@ -303,11 +306,12 @@ export default async function BudgetPage({
                   />
                 ))}
 
-                {table.emptyMessage && (
-                  <div className="px-200 py-300 text-body text-neutral-600">
-                    {tTable(table.emptyMessage, { month: monthLabel(month, "long", formatLocale) })}
-                  </div>
-                )}
+                <CategoryTableEmpty
+                  blank={hasNoOwnCategories(filter, groups, hiddenCategories)}
+                  emptyMessage={table.emptyMessage}
+                  month={monthLabel(month, "long", formatLocale)}
+                  budgetId={budget.id}
+                />
 
                 {table.hiddenSection.length > 0 && (
                   <HiddenCategoriesSection
@@ -329,4 +333,26 @@ export default async function BudgetPage({
       </ReadyToAssignProvider>
     </div>
   );
+}
+
+/**
+ * What the category table shows when it has no rows: on a budget with no
+ * categories of its own, the template gallery (#371, ADR 0040); otherwise
+ * the table's own empty line, if the filter left nothing.
+ */
+async function CategoryTableEmpty({
+  blank,
+  emptyMessage,
+  month,
+  budgetId,
+}: {
+  blank: boolean;
+  emptyMessage: "noGroups" | "noMatches" | null;
+  month: string;
+  budgetId: string;
+}) {
+  if (blank) return <BlankCategoriesPrompt budgetId={budgetId} applyBudgetTemplate={applyBudgetTemplate} />;
+  if (!emptyMessage) return null;
+  const tTable = await getTranslations("budget.table");
+  return <div className="px-200 py-300 text-body text-neutral-600">{tTable(emptyMessage, { month })}</div>;
 }
