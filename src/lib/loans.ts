@@ -85,3 +85,43 @@ export function parseLoanDetails(type: LoanAccountType, input: LoanDetailsInput)
 export function loanStartingBalance(owed: number): number {
   return -Math.abs(owed);
 }
+
+/** Thousandths of a percent a year, over twelve months: the divisor for a month's interest. */
+const MONTHLY_RATE_DIVISOR = 100 * RATE_SCALE * 12;
+
+/**
+ * A month's interest on what's owed (ADR 0051): the yearly rate over
+ * twelve, rounded to the cent like a lender's statement. `owed` is a
+ * positive amount in milliunits; nothing is owed, nothing is charged.
+ */
+export function monthlyInterest(owed: number, interestRate: number): number {
+  if (owed <= 0 || interestRate <= 0) return 0;
+  const milliunits = (owed * interestRate) / MONTHLY_RATE_DIVISOR;
+  return Math.round(milliunits / 10) * 10;
+}
+
+function firstOfMonthUTC(date: Date): Date {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+}
+
+/**
+ * The months whose interest is due on a loan, each as its first day
+ * (ADR 0051): every month after `chargedThrough` up to and including the
+ * month of `today`. A loan is charged from the month after it opened, so
+ * `chargedThrough` starts at its first month.
+ */
+export function loanChargeMonths(chargedThrough: Date, today: Date): Date[] {
+  const months: Date[] = [];
+  const last = firstOfMonthUTC(today);
+  let month = firstOfMonthUTC(chargedThrough);
+  for (;;) {
+    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1));
+    if (month > last) return months;
+    months.push(month);
+  }
+}
+
+/** The month a new loan's charges start after: the month it opened (ADR 0051). */
+export function loanChargesStartAfter(openedOn: Date): Date {
+  return firstOfMonthUTC(openedOn);
+}
