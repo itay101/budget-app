@@ -3,6 +3,7 @@ import {
   assertNotSystem,
   categoryUsableError,
   readyToAssignCategoryId,
+  seedCreditCardInterest,
   seedSystemCategories,
 } from "@/lib/systemCategories";
 
@@ -143,5 +144,45 @@ describe("assertCategoryUsable", () => {
     db.category.findUnique.mockResolvedValue(null);
     db.account.findUniqueOrThrow.mockResolvedValue({ onBudget: true });
     await expect(assertCategoryUsable(db as never, "missing", where)).rejects.toThrow("Category not found");
+  });
+});
+
+describe("Credit Card Interest (ADR 0046)", () => {
+  const interest = { budgetId: "budget-1", systemKind: "CREDIT_CARD_INTEREST" as const };
+
+  it("seeds its own group, last in the pickers, with its one category, and audits both", async () => {
+    const db = stubDb();
+
+    await seedCreditCardInterest(db as never, { budgetId: "budget-1", actorId: "user-1" });
+
+    expect(db.categoryGroup.create).toHaveBeenCalledWith({
+      data: { budgetId: "budget-1", name: "Credit Card Interest", sortOrder: 100_000, systemKind: "CREDIT_CARD_INTEREST" },
+    });
+    expect(db.category.create).toHaveBeenCalledWith({
+      data: { categoryGroupId: "group-inflow", name: "Credit Card Interest", sortOrder: 0, systemKind: "CREDIT_CARD_INTEREST" },
+    });
+    expect(db.auditEntry.createMany.mock.calls[0][0].data).toHaveLength(2);
+  });
+
+  it("is allowed only on an on-budget card or line of credit", () => {
+    expect(categoryUsableError(interest, { ...onBudget, accountType: "CREDIT_CARD" })).toBeNull();
+    expect(categoryUsableError(interest, { ...onBudget, accountType: "LINE_OF_CREDIT" })).toBeNull();
+    expect(categoryUsableError(interest, { ...onBudget, accountType: "CHECKING" })).toEqual({ key: "interestOnCardsOnly" });
+    expect(categoryUsableError(interest, { ...offBudget, accountType: "CREDIT_CARD" })).toEqual({ key: "interestOnCardsOnly" });
+  });
+
+  it("reads the account's type before allowing it on a transaction", async () => {
+    const db = stubDb();
+    db.category.findUnique.mockResolvedValue({ systemKind: "CREDIT_CARD_INTEREST", categoryGroup: { budgetId: "budget-1" } });
+    db.account.findUniqueOrThrow.mockImplementation(({ select }) =>
+      Promise.resolve(select.type ? { type: "CHECKING" } : { onBudget: true }),
+    );
+    await expect(
+      assertCategoryUsable(db as never, "interest", { budgetId: "budget-1", accountId: "account-1" }),
+    ).rejects.toThrow("Credit Card Interest can only be used on an on-budget credit card or line of credit");
+  });
+
+  it("can't be edited like the other system rows", () => {
+    expect(() => assertNotSystem("CREDIT_CARD_INTEREST")).toThrow("Credit Card Interest can't be changed");
   });
 });
