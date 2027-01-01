@@ -73,6 +73,7 @@ export function BudgetCategoryRow({
       {editing && (
         <TargetEditor
           categoryId={category.id}
+          payment={category.payment}
           row={category}
           history={category.history}
           snoozed={category.snoozed}
