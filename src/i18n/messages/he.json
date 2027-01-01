@@ -298,6 +298,7 @@
       "add": "הוספת יעד",
       "editLabel": "עריכת היעד: {status}",
       "more": "עוד {amount}",
+      "assignNeeded": "הקצאת {amount} לקטגוריה הזו",
       "status": {
         "funded": "ממומן",
         "overfunded": "מימון עודף",

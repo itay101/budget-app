@@ -985,6 +985,8 @@ function NextMonthWarningCallout({
                 groups={categoryOptions}
                 transferAvailable={transferAvailable}
                 defaultDirection="in"
+                lockDirection
+                defaultAmount={category.overspending}
               >
                 <bdi>{category.name}</bdi> {amount}
               </MoveMoneyPopover>

@@ -210,7 +210,8 @@ test.describe("Next-Month Warning", () => {
     // Escape closes the Move Money popover opened from the callout, not the drawer.
     await callout.getByRole("button", { name: /Utilities/ }).click();
     const popover = page.getByRole("dialog", { name: "Move money for Utilities" });
-    await expect(popover.getByRole("radio", { name: /^Into/ })).toHaveAttribute("aria-checked", "true");
+    await expect(popover.getByRole("radiogroup")).toHaveCount(0);
+    await expect(popover.getByLabel("From")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(popover).toHaveCount(0);
     await expect(drawer).toBeVisible();

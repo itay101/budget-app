@@ -102,8 +102,20 @@ export function CategoryAmountCells({
           creditOverspending={category.creditOverspending}
           groups={categoryOptions}
           transferAvailable={transferAvailable}
+          {...moveOrCover(category.available)}
         />
       </div>
     </>
   );
+}
+
+/**
+ * Like YNAB, the Available amount's popover follows its sign (#399): money
+ * in the category moves out ("To"); an overspent category is covered from
+ * elsewhere ("From"), with the overspent amount filled in.
+ */
+function moveOrCover(available: number): { defaultDirection: "out" | "in"; lockDirection: true; defaultAmount?: number } {
+  return available < 0
+    ? { defaultDirection: "in", lockDirection: true, defaultAmount: -available }
+    : { defaultDirection: "out", lockDirection: true };
 }

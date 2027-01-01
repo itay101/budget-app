@@ -60,6 +60,13 @@ export function BudgetCategoryRow({
           currency={currency}
           open={editing}
           onToggle={() => setEditing((open) => !open)}
+          assign={{
+            categoryId: category.id,
+            categoryName: category.name,
+            available: category.available,
+            groups: categoryOptions,
+            transferAvailable,
+          }}
         />
         <CategoryAmountCells
           category={category}

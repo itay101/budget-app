@@ -58,23 +58,24 @@ test.describe("Move Money with Ready to Assign", () => {
     expect(await available(page, "Groceries")).toBe(groceriesBefore + 1_250);
   });
 
-  test("a category can pull money in from Ready to Assign, and move it back", async ({ page }) => {
+  test("money assigned to a category can move back to Ready to Assign from its Available amount", async ({ page }) => {
     const [rtaBefore, utilitiesBefore] = [await readyToAssign(page), await available(page, "Utilities")];
 
-    // Into Utilities, from Ready to Assign.
-    await availableButton(page, "Utilities").click();
-    let popover = page.getByRole("dialog", { name: "Move money for Utilities" });
-    await popover.getByRole("radio", { name: /^Into/ }).click();
-    await popover.getByLabel("Amount").fill("8");
-    await popover.getByLabel("From").selectOption(READY_TO_ASSIGN);
-    await popover.getByRole("button", { name: "Move" }).click();
-
+    // Assign $8 to Utilities from Ready to Assign, so its Available is positive.
+    await pill(page).click();
+    const form = page.getByRole("form", { name: "Assign money" });
+    await form.getByLabel("Amount").fill("8");
+    const to = form.getByLabel("To");
+    await to.selectOption((await to.locator("option", { hasText: "Utilities" }).getAttribute("value"))!);
+    await form.getByRole("button", { name: "Assign" }).click();
     await expect.poll(() => available(page, "Utilities")).toBe(utilitiesBefore + 800);
     expect(await readyToAssign(page)).toBe(rtaBefore - 800);
+    await page.reload();
 
-    // Out of Utilities, back to Ready to Assign: both figures return.
+    // A positive Available only moves money out, like YNAB: no Out of / Into switch.
     await availableButton(page, "Utilities").click();
-    popover = page.getByRole("dialog", { name: "Move money for Utilities" });
+    const popover = page.getByRole("dialog", { name: "Move money for Utilities" });
+    await expect(popover.getByRole("radiogroup")).toHaveCount(0);
     await popover.getByLabel("Amount").fill("8");
     await popover.getByLabel("To").selectOption(READY_TO_ASSIGN);
     await popover.getByRole("button", { name: "Move" }).click();
