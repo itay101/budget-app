@@ -6,7 +6,8 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { TargetCell } from "@/components/TargetCell";
+import { TargetCell, type TargetAssign } from "@/components/TargetCell";
+import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { needFor, targetStatus, type Target } from "@/lib/targets";
 import { cardBalanceNeed } from "@/lib/cardPayments";
 
@@ -23,7 +24,13 @@ afterEach(() => {
 const oct = new Date(Date.UTC(2026, 9, 1));
 const monthly: Target = { kind: "SET_ASIDE", cadence: "MONTHLY", amount: 400000, weekday: null, dueDay: 15, dueDate: null };
 
-function render(numbers: { target: Target | null; carriedIn?: number; budgeted?: number; activity?: number; snoozed?: boolean }) {
+const noop = jest.fn((_formData: FormData) => Promise.resolve({ applied: [], skipped: [] }));
+const autoAssign = { categories: [], limit: 0, run: noop, undo: noop };
+
+function render(
+  numbers: { target: Target | null; carriedIn?: number; budgeted?: number; activity?: number; snoozed?: boolean },
+  assign?: TargetAssign,
+) {
   const carriedIn = numbers.carriedIn ?? 0;
   const budgeted = numbers.budgeted ?? 0;
   const available = carriedIn + budgeted + (numbers.activity ?? 0);
@@ -36,14 +43,17 @@ function render(numbers: { target: Target | null; carriedIn?: number; budgeted?:
   act(() => {
     root = createRoot(container);
     root.render(
-      <TargetCell
-        row={row}
-        status={targetStatus(numbers.target, need, { ...funding, available })}
-        month="2026-10"
-        currency="USD"
-        open={false}
-        onToggle={onToggle}
-      />,
+      <ReadyToAssignProvider total={500_000} autoAssign={autoAssign}>
+        <TargetCell
+          row={row}
+          status={targetStatus(numbers.target, need, { ...funding, available })}
+          month="2026-10"
+          currency="USD"
+          open={false}
+          onToggle={onToggle}
+          assign={assign}
+        />
+      </ReadyToAssignProvider>,
     );
   });
   return { onToggle };
@@ -56,6 +66,36 @@ describe("TargetCell", () => {
     const { onToggle } = render({ target: null });
     const button = container.querySelector("button")!;
     expect(button.textContent).toContain("Add target");
+    act(() => button.click());
+    expect(onToggle).toHaveBeenCalled();
+  });
+
+  it("opens Move money into the category from the \"more\" chip, with what it still needs filled in (#399)", () => {
+    const assign: TargetAssign = {
+      categoryId: "rent",
+      categoryName: "Rent",
+      available: 250_000,
+      groups: [{ id: "g-1", name: "Bills", categories: [{ id: "power", name: "Power", available: 80_000 }] }],
+      transferAvailable: jest.fn(),
+    };
+    const { onToggle } = render({ target: monthly, budgeted: 250000 }, assign);
+    const chip = container.querySelector<HTMLButtonElement>('button[title="Assign $150.00 to this category"]')!;
+    expect(chip.textContent?.replace(/[⁦⁩]/g, "")).toContain("$150.00 more");
+    act(() => chip.click());
+
+    expect(onToggle).not.toHaveBeenCalled();
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.querySelector<HTMLInputElement>('input[name="amount"]')!.value).toBe("150.00");
+    const into = [...dialog.querySelectorAll('[role="radio"]')].find((b) => b.textContent?.startsWith("Into"))!;
+    expect(into.getAttribute("aria-checked")).toBe("true");
+    expect(dialog.querySelector<HTMLSelectElement>('select[name="other"]')!.options[0].textContent).toContain("Ready to Assign");
+  });
+
+  it("keeps the chip inside the editor button when it can't fund the category", () => {
+    const { onToggle } = render({ target: monthly, budgeted: 250000 });
+    expect(container.querySelector('button[title^="Assign"]')).toBeNull();
+    const button = container.querySelector<HTMLButtonElement>('button[aria-label="Edit target: Underfunded"]')!;
+    expect(button.textContent?.replace(/[⁦⁩]/g, "")).toContain("$150.00 more");
     act(() => button.click());
     expect(onToggle).toHaveBeenCalled();
   });
