@@ -134,10 +134,14 @@ model CategoryGroup {
 enum CategoryGroupSystemKind {
   INFLOW
   CREDIT_CARD_PAYMENTS
+  // Holds the one Credit Card Interest category (ADR 0046).
+  CREDIT_CARD_INTEREST
 }
 
 enum CategorySystemKind {
   READY_TO_ASSIGN
+  // Interest charges on cards and lines of credit (ADR 0046).
+  CREDIT_CARD_INTEREST
 }
 
 model Category {
