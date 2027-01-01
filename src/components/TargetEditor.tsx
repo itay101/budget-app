@@ -353,7 +353,6 @@ function CadenceField({
 /** A custom target's Repeat switch and "every N months or years". */
 function RepeatField({ draft, onChange }: DraftProps) {
   const t = useTranslations("budget.targetEditor");
-  const count = Number(draft.repeatEvery) || 1;
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="inline-flex items-center gap-1.5 py-1 text-body">
@@ -387,8 +386,8 @@ function RepeatField({ draft, onChange }: DraftProps) {
               onChange={(e) => onChange((d) => ({ ...d, repeatUnit: e.target.value as RepeatUnit }))}
               className={fieldClass}
             >
-              <option value="MONTHS">{t("repeatUnits.MONTHS", { count })}</option>
-              <option value="YEARS">{t("repeatUnits.YEARS", { count })}</option>
+              <option value="MONTHS">{t("repeatUnits.MONTHS")}</option>
+              <option value="YEARS">{t("repeatUnits.YEARS")}</option>
             </select>
           </label>
         </>

@@ -351,8 +351,8 @@
       "repeat": "חוזר",
       "repeatEvery": "חוזר כל",
       "repeatUnits": {
-        "MONTHS": "{count, plural, one {חודש} two {חודשיים} other {חודשים}}",
-        "YEARS": "{count, plural, one {שנה} two {שנתיים} other {שנים}}"
+        "MONTHS": "חודשים",
+        "YEARS": "שנים"
       },
       "behaviorLabel": {
         "WEEKLY": "בשבוע הבא אני רוצה",

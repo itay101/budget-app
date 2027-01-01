@@ -275,8 +275,8 @@
         "monthly": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month",
         "monthlyBy": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the {day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
         "monthlyLastDay": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} each month, by the last day",
-        "customMonths": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every {every, plural, one {month} other {# months}}, first due {due}",
-        "customYears": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} every {every, plural, one {year} other {# years}}, first due {due}",
+        "customMonths": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} {every, plural, one {every month} other {every # months}}, first due {due}",
+        "customYears": "{kind, select, setAside {Set aside} other {Refill up to}} {amount} {every, plural, one {every year} other {every # years}}, first due {due}",
         "customOnce": "{kind, select, setAside {Set aside} other {Fill up to}} {amount} by {due}"
       },
       "due": {
@@ -351,8 +351,8 @@
       "repeat": "Repeat",
       "repeatEvery": "Repeat every",
       "repeatUnits": {
-        "MONTHS": "{count, plural, one {Month} other {Months}}",
-        "YEARS": "{count, plural, one {Year} other {Years}}"
+        "MONTHS": "months",
+        "YEARS": "years"
       },
       "behaviorLabel": {
         "WEEKLY": "Next week I want to",
