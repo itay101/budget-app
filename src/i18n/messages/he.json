@@ -96,7 +96,7 @@
         }
       },
       "breakdown": "פירוט",
-      "leftOver": "יתרה מ{month}",
+      "leftOver": "לא הוקצה מ{month}",
       "inflow": "הכנסה: מוכן להקצאה ב{month}",
       "cashOverspending": "חריגה במזומן ב{month}",
       "assigned": "הוקצה ב{month}",
@@ -108,7 +108,7 @@
     },
     "monthSummary": {
       "title": "סיכום החודש",
-      "carriedOver": "הועבר מהחודש הקודם",
+      "carriedOver": "נשאר בקטגוריות מ{month}",
       "assigned": "הוקצה",
       "activity": "פעילות",
       "available": "זמין",
