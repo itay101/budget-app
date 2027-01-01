@@ -68,6 +68,16 @@ export interface TargetFunding {
   /** A Payment Category's card (ADR 0042): what it owes and the category's
    * Available. Only Pay off balance by date reads it. */
   card?: { owed: number; available: number };
+  /** The month is after the current one. A Refill up to target asks for
+   * its full amount there, because money left over doesn't count until
+   * the month starts, as in YNAB (ADR 0048). */
+  future?: boolean;
+}
+
+/** What a Refill up to target counts as already in the category: the
+ * Available carried in, or nothing in a future month (ADR 0048). */
+function refillCarriedIn(funding: Pick<TargetFunding, "carriedIn" | "future">): number {
+  return funding.future ? 0 : funding.carriedIn;
 }
 
 export interface TargetNeed {
@@ -149,7 +159,7 @@ function setAsideThisCycle(dueDate: Date, month: Date, byMonth: Map<string, numb
 function yearlyProgress(target: Target & { dueDate: Date }, funding: TargetFunding, month: Date): number {
   return target.kind === "SET_ASIDE"
     ? setAsideThisCycle(target.dueDate, month, funding.assignedByMonth)
-    : funding.carriedIn;
+    : refillCarriedIn(funding);
 }
 
 /** A monthly or weekly target's amount for `month`: weekly counts how
@@ -159,10 +169,10 @@ export function recurringAmount(target: Target, month: Date): number {
 }
 
 /** Monthly or weekly: the month's amount; a refill counts what was
- * carried in toward it. */
-function recurringAsk(target: Target, carriedIn: number, month: Date): number {
+ * carried in toward it, except in a future month. */
+function recurringAsk(target: Target, funding: TargetFunding, month: Date): number {
   const amount = recurringAmount(target, month);
-  return target.kind === "REFILL" ? Math.max(0, amount - carriedIn) : amount;
+  return target.kind === "REFILL" ? Math.max(0, amount - refillCarriedIn(funding)) : amount;
 }
 
 function isYearly(target: Target): target is Target & { dueDate: Date } {
@@ -187,7 +197,7 @@ function askFor(target: Target, funding: TargetFunding, month: Date): number {
     const remaining = Math.max(0, target.amount - yearlyProgress(target, funding, month));
     return yearlyAsk(target.dueDate, remaining, month);
   }
-  return recurringAsk(target, funding.carriedIn, month);
+  return recurringAsk(target, funding, month);
 }
 
 /** What a target asks for and still needs in `month`. A snoozed target
@@ -442,12 +452,13 @@ export function nextDue(target: Target | null, month: Date): string | null {
  * Overfunding (#147): a Refill (monthly or weekly) or undated balance
  * counts what's funded (carried in plus assigned) over its amount; Set
  * aside, yearly and dated targets count Assigned over this month's ask.
+ * In a future month a Refill counts only what's assigned (ADR 0048).
  * 0 without a target or when nothing is over.
  */
 export function overfundedBy(
   target: Target | null,
   need: TargetNeed | null,
-  funding: { carriedIn: number; assigned: number },
+  funding: { carriedIn: number; assigned: number; future?: boolean },
   month: Date,
 ): number {
   if (!target || !need || target.kind === "NONE") return 0;
@@ -455,7 +466,8 @@ export function overfundedBy(
   const undatedBalance = target.kind === "BALANCE" && !target.dueDate;
   if (refill || undatedBalance) {
     const amount = refill ? recurringAmount(target, month) : target.amount;
-    return Math.max(0, funding.carriedIn + funding.assigned - amount);
+    const carriedIn = refill ? refillCarriedIn(funding) : funding.carriedIn;
+    return Math.max(0, carriedIn + funding.assigned - amount);
   }
   return Math.max(0, funding.assigned - need.ask);
 }

@@ -112,6 +112,16 @@ describe("targetProgress", () => {
     expect(progressFor(t, { carriedIn: $(300), budgeted: $(50) })).toEqual({ have: $(350), of: $(400), fraction: 0.875 });
   });
 
+  it("counts only a Refill's assignment in a future month (ADR 0048)", () => {
+    const t = target({ kind: "REFILL", cadence: "MONTHLY", amount: $(400) });
+    const need = needFor(t, { carriedIn: $(500), assigned: $(100), future: true }, oct);
+    expect(targetProgress({ target: t, need, carriedIn: $(500), budgeted: $(100), available: $(600) }, oct)).toEqual({
+      have: $(100),
+      of: $(400),
+      fraction: 0.25,
+    });
+  });
+
   it("caps the fill at a full bar when overfunded", () => {
     const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(400) });
     expect(progressFor(t, { budgeted: $(500) })).toMatchObject({ have: $(500), fraction: 1 });
