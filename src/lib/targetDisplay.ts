@@ -129,7 +129,7 @@ export interface TargetProgress {
  * This month's progress, for the bar and its "$250 of $400" caption:
  * - monthly or weekly Set aside: assigned of the month's amount
  * - monthly or weekly Refill, and an undated balance: carry-in plus
- *   assigned of the amount
+ *   assigned of the amount (a Refill in a future month: assigned only)
  * - yearly and dated balance: assigned of this month's ask, or the whole
  *   target's progress once this month asks for nothing
  * - a Payment Category with no target: Available of what the card owes
@@ -148,7 +148,11 @@ export function targetProgress(row: TargetRowNumbers, month: Date): TargetProgre
   } else if (target.kind === "BALANCE" || target.kind === "PAY_OFF" || target.cadence === "YEARLY") {
     [have, of] = need.ask > 0 || !need.goal ? [row.budgeted, need.ask] : [need.goal.have, need.goal.amount];
   } else {
-    [have, of] = [target.kind === "REFILL" ? funded : row.budgeted, recurringAmount(target, month)];
+    const amount = recurringAmount(target, month);
+    // A Refill counts what's carried in, unless its ask is the whole amount
+    // (nothing carried in, or a future month, ADR 0048).
+    const countsCarryIn = target.kind === "REFILL" && need.ask < amount;
+    [have, of] = [countsCarryIn ? funded : row.budgeted, amount];
   }
   return progressOf(have, of);
 }
