@@ -38,16 +38,34 @@ export function heuristicMapping(headerRow: string[]): ColumnMapping {
  * flips the same way for a card account).
  */
 export function readStatementRows(table: string[][], settings: ReadingSettings, flipSign = false): StatementRow[] {
-  return buildImportPreview({
-    dataRows: table.slice(settings.headerRowIndex + 1),
-    mapping: settings.mapping,
-    dateOrder: settings.dateOrder,
-    flipSign,
-  })
+  const dataRows = table.slice(settings.headerRowIndex + 1);
+  return buildImportPreview({ dataRows, mapping: settings.mapping, dateOrder: settings.dateOrder, flipSign })
     .filter((r) => !r.error)
     // The preview's amounts are in currency units (File Import converts on
     // the server); the Statement Tool works in milliunits like the rest.
-    .map((r) => ({ date: r.date, payeeName: r.payeeName, memo: r.memo, amount: numberToMilliunits(r.amount) }));
+    .map((r) => {
+      const details = rowDetails(dataRows[r.rowIndex - 1] ?? [], settings.mapping);
+      const row: StatementRow = { date: r.date, payeeName: r.payeeName, memo: r.memo, amount: numberToMilliunits(r.amount) };
+      return details ? { ...row, details } : row;
+    });
+}
+
+/**
+ * A row's text cells outside its mapped columns, joined (#376): where a
+ * bank prints a card charge's digits in a column of its own. Only cells
+ * with a letter count, so a reference number, a balance or a date column
+ * isn't read as a card's digits.
+ */
+export function rowDetails(cells: readonly string[], mapping: ColumnMapping): string {
+  const mapped = new Set(
+    [mapping.date, mapping.payee, mapping.memo, mapping.amount, mapping.inflow, mapping.outflow].filter(
+      (i): i is number => i !== null,
+    ),
+  );
+  return cells
+    .filter((cell, i) => !mapped.has(i) && /\p{L}/u.test(cell))
+    .map((cell) => cell.trim())
+    .join(" ");
 }
 
 /** The first and last dates the rows cover (yyyy-mm-dd), or null with no rows. */
