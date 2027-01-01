@@ -291,6 +291,7 @@
         "range": "{from} – {to}",
         "onwards": "מ{from} והלאה"
       },
+      "cardOwes": "חוב הכרטיס",
       "haveOf": "{have} מתוך {of}",
       "add": "הוספת יעד",
       "editLabel": "עריכת היעד: {status}",

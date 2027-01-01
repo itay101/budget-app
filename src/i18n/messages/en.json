@@ -291,6 +291,7 @@
         "range": "{from} – {to}",
         "onwards": "{from} onwards"
       },
+      "cardOwes": "What the card owes",
       "haveOf": "{have} of {of}",
       "add": "Add target",
       "editLabel": "Edit target: {status}",
