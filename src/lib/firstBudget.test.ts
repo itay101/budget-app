@@ -2,10 +2,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createBudgetFromTemplate } from "@/lib/budget";
 import {
+  BLANK_TEMPLATE_ID,
   createFirstBudget,
   FIRST_BUDGET_NAMES,
   FIRST_BUDGET_TEMPLATE_ID,
   firstBudgetDefaults,
+  parseStartChoice,
 } from "./firstBudget";
 
 jest.mock("@/lib/prisma", () => ({
@@ -39,6 +41,15 @@ describe("firstBudgetDefaults", () => {
   });
 });
 
+describe("parseStartChoice", () => {
+  it("reads blank, and takes anything else as the preselected wizard", () => {
+    expect(parseStartChoice("blank")).toBe("blank");
+    expect(parseStartChoice("wizard")).toBe("wizard");
+    expect(parseStartChoice(null)).toBe("wizard");
+    expect(parseStartChoice("other")).toBe("wizard");
+  });
+});
+
 const txUpdate = jest.fn();
 const tx = { budget: { update: txUpdate } };
 
@@ -68,6 +79,23 @@ describe("createFirstBudget", () => {
     mockCreate.mockResolvedValue({ id: "new" } as never);
     await createFirstBudget("user-1", { locale: "en", currency: "USD" });
     expect(txUpdate).toHaveBeenCalledWith({ where: { id: "new" }, data: { gettingStartedHiddenAt: null } });
+  });
+
+  it("makes a blank start on the blank template, with the checklist left hidden", async () => {
+    mockFindFirst.mockResolvedValue(null);
+    mockCreate.mockResolvedValue({ id: "new" } as never);
+
+    await expect(createFirstBudget("user-1", { locale: "en", currency: "USD" }, { start: "blank" })).resolves.toEqual({
+      id: "new",
+    });
+    expect(mockCreate).toHaveBeenCalledWith(tx, {
+      name: FIRST_BUDGET_NAMES.en,
+      currency: "USD",
+      ownerId: "user-1",
+      templateId: BLANK_TEMPLATE_ID,
+      locale: "en",
+    });
+    expect(txUpdate).not.toHaveBeenCalled();
   });
 
   it("makes nothing when the User can already reach a budget", async () => {
