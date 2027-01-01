@@ -371,8 +371,8 @@ function historyFor(rows: TargetRow[]): TargetHistoryEntry[] {
 
 /** Just the Target fields of a stored row, so Prisma's ids and timestamps
  * don't travel to the client. */
-function pickTarget({ kind, cadence, amount, weekday, dueDay, dueDate }: Target): Target {
-  return { kind, cadence, amount, weekday, dueDay, dueDate };
+function pickTarget({ kind, cadence, amount, weekday, dueDay, dueDate, repeatMonths, startMonth }: Target): Target {
+  return { kind, cadence, amount, weekday, dueDay, dueDate, repeatMonths: repeatMonths ?? null, startMonth };
 }
 
 export type BudgetCategoryRow = CategoryRow &

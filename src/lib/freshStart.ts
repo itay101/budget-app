@@ -90,6 +90,7 @@ export interface FreshStartSource {
         weekday: number | null;
         dueDay: number | null;
         dueDate: Date | null;
+        repeatMonths: number | null;
       }[];
     }[];
   }[];
@@ -299,6 +300,7 @@ async function loadFreshStartSource(
                   weekday: true,
                   dueDay: true,
                   dueDate: true,
+                  repeatMonths: true,
                 },
               },
             },

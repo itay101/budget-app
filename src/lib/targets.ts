@@ -13,7 +13,7 @@ import { ceilDiv, numberToMilliunits } from "@/lib/money";
 import { UserError } from "@/lib/userError";
 
 export type TargetKind = "SET_ASIDE" | "REFILL" | "BALANCE" | "PAY_OFF" | "NONE";
-export type TargetCadence = "WEEKLY" | "MONTHLY" | "YEARLY";
+export type TargetCadence = "WEEKLY" | "MONTHLY" | "YEARLY" | "CUSTOM";
 
 export interface Target {
   kind: TargetKind;
@@ -24,8 +24,15 @@ export interface Target {
   weekday: number | null;
   /** MONTHLY, optional. Only orders Auto-Assign and shows on screen. */
   dueDay: number | null;
-  /** YEARLY: the due date, repeating yearly. Dated BALANCE: the due month. */
+  /** YEARLY: the due date, repeating yearly. CUSTOM: the first due date.
+   * Dated BALANCE: the due month. */
   dueDate: Date | null;
+  /** CUSTOM: months between due dates (every 2 years is 24), or null when
+   * it doesn't repeat (ADR 0049). Left out by callers that predate it. */
+  repeatMonths?: number | null;
+  /** The month the stored row took effect. A custom target's first period
+   * counts its Set aside money from here (ADR 0049). */
+  startMonth?: Date;
 }
 
 export interface TargetRow extends Target {
@@ -40,7 +47,7 @@ function isComplete(target: Target): boolean {
   if (target.kind === "NONE" || target.kind === "BALANCE") return true;
   if (target.kind === "PAY_OFF") return target.dueDate !== null;
   if (target.cadence === "WEEKLY") return target.weekday !== null;
-  if (target.cadence === "YEARLY") return target.dueDate !== null;
+  if (target.cadence === "YEARLY" || target.cadence === "CUSTOM") return target.dueDate !== null;
   return target.cadence === "MONTHLY";
 }
 
@@ -53,7 +60,16 @@ export function effectiveTarget(rows: TargetRow[], month: Date): Target | null {
     if (row.startMonth.getTime() > month.getTime()) continue;
     if (!latest || row.startMonth.getTime() > latest.startMonth.getTime()) latest = row;
   }
-  return latest && latest.kind !== "NONE" && isComplete(latest) ? latest : null;
+  if (!latest || latest.kind === "NONE" || !isComplete(latest)) return null;
+  // A custom target that doesn't repeat asks for nothing after its due
+  // month, like YNAB's, so there's no need to snooze or remove it.
+  if (isOneTimeCustom(latest) && monthIndex(month) > monthIndex(latest.dueDate!)) return null;
+  return latest;
+}
+
+/** A custom target with no repeat (ADR 0049). */
+function isOneTimeCustom(target: Target): boolean {
+  return target.cadence === "CUSTOM" && !target.repeatMonths;
 }
 
 export interface TargetFunding {
@@ -153,6 +169,48 @@ function setAsideThisCycle(dueDate: Date, month: Date, byMonth: Map<string, numb
   return total;
 }
 
+/** A custom target's current period (ADR 0049): the due month it's
+ * working toward in or after `month`, and the month its Set aside money
+ * starts counting from. Due months are dueDate, then every repeatMonths
+ * months after it. The first period runs from when the target started (or
+ * one period before the first due month, if that's earlier); later ones
+ * start the month after the previous due month. */
+function customPeriod(target: Target & { dueDate: Date }, month: Date): { due: number; start: number } {
+  const first = monthIndex(target.dueDate);
+  const every = target.repeatMonths ?? 0;
+  const now = monthIndex(month);
+  const started = target.startMonth ? monthIndex(target.startMonth) : now;
+  if (now <= first || every <= 0) {
+    return { due: first, start: every > 0 ? Math.min(started, first - every + 1) : started };
+  }
+  const due = first + Math.ceil((now - first) / every) * every;
+  return { due, start: due - every + 1 };
+}
+
+function assignedBetween(byMonth: Map<string, number> | undefined, from: number, to: number): number {
+  let total = 0;
+  for (let i = from; i < to; i++) total += byMonth?.get(monthKey(i)) ?? 0;
+  return total;
+}
+
+function isCustom(target: Target): target is Target & { dueDate: Date } {
+  return target.cadence === "CUSTOM" && target.dueDate !== null && target.kind !== "BALANCE";
+}
+
+/** A custom target's progress before this month's assignment: Set aside
+ * counts this period's assignments, Refill (Fill up to) the balance. */
+function customProgress(target: Target & { dueDate: Date }, funding: TargetFunding, month: Date): number {
+  if (target.kind !== "SET_ASIDE") return refillCarriedIn(funding);
+  return assignedBetween(funding.assignedByMonth, customPeriod(target, month).start, monthIndex(month));
+}
+
+/** A custom target's ask: what's still to fund this period, spread over
+ * the months left to its due month. */
+function customAsk(target: Target & { dueDate: Date }, funding: TargetFunding, month: Date): number {
+  const remaining = Math.max(0, target.amount - customProgress(target, funding, month));
+  return splitToCent(remaining, Math.max(1, customPeriod(target, month).due - monthIndex(month) + 1));
+}
+
 /** What a yearly target has toward its amount before this month's
  * assignment: Refill counts the balance; Set aside counts this cycle's
  * assignments. */
@@ -193,6 +251,7 @@ function askFor(target: Target, funding: TargetFunding, month: Date): number {
   if (target.kind === "NONE") return 0;
   if (target.kind === "PAY_OFF") return payOffAsk(target, funding, month);
   if (target.kind === "BALANCE") return balanceAsk(target, Math.max(0, target.amount - funding.carriedIn), month);
+  if (isCustom(target)) return customAsk(target, funding, month);
   if (isYearly(target)) {
     const remaining = Math.max(0, target.amount - yearlyProgress(target, funding, month));
     return yearlyAsk(target.dueDate, remaining, month);
@@ -212,6 +271,9 @@ export function needFor(target: Target, funding: TargetFunding, month: Date): Ta
  * amount: the balance, or for a yearly Set aside this cycle's assignments,
  * plus this month's. */
 function goalFor(target: Target, funding: TargetFunding, month: Date): Pick<TargetNeed, "goal"> {
+  if (isCustom(target)) {
+    return { goal: { have: customProgress(target, funding, month) + funding.assigned, amount: target.amount } };
+  }
   if (isYearly(target)) {
     return { goal: { have: yearlyProgress(target, funding, month) + funding.assigned, amount: target.amount } };
   }
@@ -316,11 +378,16 @@ export function matchesQuickFilter(
 
 /** A target form's fields, as strings straight from FormData. */
 export type TargetInput = Partial<
-  Record<"kind" | "cadence" | "amount" | "weekday" | "dueDay" | "dueDate" | "dated" | "dueMonth", string>
+  Record<
+    "kind" | "cadence" | "amount" | "weekday" | "dueDay" | "dueDate" | "dated" | "dueMonth" | "repeatEvery" | "repeatUnit",
+    string
+  >
 >;
 
 const INPUT_KINDS: readonly TargetKind[] = ["SET_ASIDE", "REFILL", "BALANCE", "PAY_OFF"];
-const CADENCES: readonly TargetCadence[] = ["WEEKLY", "MONTHLY", "YEARLY"];
+const CADENCES: readonly TargetCadence[] = ["WEEKLY", "MONTHLY", "YEARLY", "CUSTOM"];
+/** A custom target repeats every 1 to 12 months or years (ADR 0049). */
+const MAX_REPEAT_EVERY = 12;
 /** CategoryTarget.amount is a Postgres Int. */
 const MAX_AMOUNT = 2_147_483_647;
 
@@ -362,7 +429,7 @@ export function parseTargetInput(input: TargetInput): Target {
   };
 }
 
-type ScheduleFields = Partial<Pick<Target, "cadence" | "weekday" | "dueDay" | "dueDate">>;
+type ScheduleFields = Partial<Pick<Target, "cadence" | "weekday" | "dueDay" | "dueDate" | "repeatMonths">>;
 
 /** Pay off balance by date (ADR 0043): only a due month; the amount comes
  * from what the card owes. */
@@ -412,7 +479,23 @@ function cadenceFields(input: TargetInput): ScheduleFields {
       if (!dueDate) throw new UserError("yearlyTargetNeedsDate");
       return { cadence, dueDate };
     }
+    case "CUSTOM": {
+      const dueDate = parseIsoDate(input.dueDate);
+      if (!dueDate) throw new UserError("customTargetNeedsDate");
+      return { cadence, dueDate, repeatMonths: repeatMonthsFrom(input) };
+    }
   }
+}
+
+/** A custom target's repeat, in months: none when repeatEvery is empty,
+ * otherwise every 1-12 months or years (ADR 0049). */
+function repeatMonthsFrom(input: TargetInput): number | null {
+  if (!input.repeatEvery) return null;
+  const every = intInRange(input.repeatEvery, 1, MAX_REPEAT_EVERY);
+  if (every === null) throw new UserError("repeatEveryRange");
+  if (input.repeatUnit === "YEARS") return every * 12;
+  if (input.repeatUnit === "MONTHS") return every;
+  throw new UserError("chooseRepeatUnit");
 }
 
 function isoDay(year: number, month: number, day: number): string {
@@ -431,6 +514,13 @@ export function nextDue(target: Target | null, month: Date): string | null {
   const m = month.getUTCMonth();
   if (target.kind === "BALANCE" || target.kind === "PAY_OFF") {
     return target.dueDate ? target.dueDate.toISOString().slice(0, 10) : null;
+  }
+  if (isCustom(target)) {
+    const due = customPeriod(target, month).due;
+    const dueYear = Math.floor(due / 12);
+    const dueMonth = due % 12;
+    const lastDay = new Date(Date.UTC(dueYear, dueMonth + 1, 0)).getUTCDate();
+    return isoDay(dueYear, dueMonth, Math.min(target.dueDate.getUTCDate(), lastDay));
   }
   if (target.cadence === "YEARLY" && target.dueDate) {
     const due = nextYearlyDue(target.dueDate, month);
@@ -462,7 +552,7 @@ export function overfundedBy(
   month: Date,
 ): number {
   if (!target || !need || target.kind === "NONE") return 0;
-  const refill = target.kind === "REFILL" && target.cadence !== "YEARLY";
+  const refill = target.kind === "REFILL" && target.cadence !== "YEARLY" && target.cadence !== "CUSTOM";
   const undatedBalance = target.kind === "BALANCE" && !target.dueDate;
   if (refill || undatedBalance) {
     const amount = refill ? recurringAmount(target, month) : target.amount;
