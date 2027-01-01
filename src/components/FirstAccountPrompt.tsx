@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { AddAccountPopover } from "@/components/AddAccountPopover";
 import { Icon } from "@/components/Icon";
@@ -9,8 +10,9 @@ import { Icon } from "@/components/Icon";
  * the Getting started checklist isn't there to say so, as after a blank
  * start (#369, ADR 0038): there's nothing to budget yet, so instead of an
  * empty month, Ready to Assign and category table, one prompt to add the
- * first account. The new account stays on the budget page, which then
- * shows the month.
+ * first account: by hand, or from a bank statement through the statement
+ * tool, which opens the bank account and its cards (#370). The new account
+ * stays on the budget page, which then shows the month.
  */
 export function FirstAccountPrompt({
   createAccount,
@@ -34,12 +36,20 @@ export function FirstAccountPrompt({
         </h2>
         <p className="text-small text-neutral-600">{t("hint")}</p>
       </div>
-      <AddAccountPopover
-        createAccount={createAccount}
-        currency={currency}
-        stayOnPage
-        triggerClassName="rounded-sm bg-brand-700 px-3 py-1.5 text-small font-medium text-neutral-0 hover:bg-brand-800"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href="/statements"
+          className="rounded-sm bg-brand-700 px-3 py-1.5 text-small font-medium text-neutral-0 hover:bg-brand-800"
+        >
+          {t("fromStatement")}
+        </Link>
+        <AddAccountPopover
+          createAccount={createAccount}
+          currency={currency}
+          stayOnPage
+          triggerClassName="rounded-sm border border-neutral-300 px-3 py-1.5 text-small font-medium text-neutral-700 hover:bg-neutral-100"
+        />
+      </div>
     </section>
   );
 }

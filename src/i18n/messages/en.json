@@ -351,7 +351,8 @@
     },
     "firstAccount": {
       "title": "Add your first account",
-      "hint": "Your months, Ready to Assign and categories show up here once the budget has an account."
+      "hint": "Your months, Ready to Assign and categories show up here once the budget has an account.",
+      "fromStatement": "Set up from a bank statement"
     },
     "blankCategories": {
       "title": "No categories yet",
