@@ -307,3 +307,17 @@ export function budgetTable<G extends { id: string; categories: FilterableRow[] 
     emptyMessage: shown.length === 0 ? "noMatches" : null,
   };
 }
+
+/**
+ * Whether the budget has no categories of its own, as after a blank start
+ * (#371, ADR 0040): nothing under All but the locked Credit Card Payments
+ * group, and nothing hidden. The budget page then offers the template
+ * gallery in place of the table's empty line.
+ */
+export function hasNoOwnCategories(
+  filter: QuickFilter,
+  groups: readonly { locked: boolean }[],
+  hidden: readonly unknown[],
+): boolean {
+  return filter === "all" && hidden.length === 0 && groups.every((group) => group.locked);
+}
