@@ -14,6 +14,7 @@ export const TARGET_FIELDS = {
   weekday: true,
   dueDay: true,
   dueDate: true,
+  repeatMonths: true,
 } as const;
 
 export type TargetRowContext = { budgetId: string; actorId: string; categoryId: string; month: Date };
@@ -40,9 +41,14 @@ export function findTargetRow(
 export async function upsertTargetRow(
   tx: Prisma.TransactionClient,
   { budgetId, actorId, categoryId, month }: TargetRowContext,
-  target: Target,
+  input: Target,
   before: TargetRowBefore | null,
 ): Promise<void> {
+  // The row's own startMonth is `month`; an effective target's never rides along.
+  const { startMonth: _startMonth, repeatMonths, ...fields } = input;
+  // Only a custom target repeats (ADR 0049): a row that had a repeat has it
+  // cleared when the new target has none.
+  const target = repeatMonths || before?.repeatMonths ? { ...fields, repeatMonths: repeatMonths ?? null } : fields;
   const audit = { tx, budgetId, entityType: "CATEGORY_TARGET" as const, actorId };
   if (before) {
     const { id, ...beforeFields } = before;

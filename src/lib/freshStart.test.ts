@@ -18,7 +18,7 @@ function counter() {
 }
 
 function target(startMonth: Date, kind: "SET_ASIDE" | "NONE" = "SET_ASIDE", amount = 100_000) {
-  return { startMonth, kind, cadence: kind === "NONE" ? null : ("MONTHLY" as const), amount, weekday: null, dueDay: null, dueDate: null };
+  return { startMonth, kind, cadence: kind === "NONE" ? null : ("MONTHLY" as const), amount, weekday: null, dueDay: null, dueDate: null, repeatMonths: null };
 }
 
 function source(overrides: Partial<FreshStartSource> = {}): FreshStartSource {

@@ -52,10 +52,15 @@ describe("describeTarget", () => {
 
 describe("dueLabel", () => {
   it("clamps a monthly due day to the month's last day", () => {
-    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 31 });
-    expect(dueLabel(t, oct, text)).toBe("by the 31st");
+    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 30 });
+    expect(dueLabel(t, oct, text)).toBe("by the 30th");
     expect(dueLabel(t, utc(2026, 2), text)).toBe("by the 28th");
-    expect(dueLabel(t, utc(2026, 11), text)).toBe("by the 30th");
+  });
+
+  it("says 'by the last day' for the editor's Last day of the month (day 31, ADR 0049)", () => {
+    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 31 });
+    expect(dueLabel(t, oct, text)).toBe("by the last day");
+    expect(dueLabel(t, utc(2026, 2), text)).toBe("by the last day");
   });
 
   it("is 'this month' for a monthly target without a due day", () => {
@@ -120,6 +125,12 @@ describe("targetProgress", () => {
       of: $(400),
       fraction: 0.25,
     });
+  });
+
+  it("counts a custom target's assignment against this month's ask (ADR 0049)", () => {
+    // $300 every 6 months, first due Mar 2027: Oct..Mar = $50 a month.
+    const t = target({ kind: "SET_ASIDE", cadence: "CUSTOM", amount: $(300), dueDate: utc(2027, 3, 15), repeatMonths: 6 });
+    expect(progressFor(t, { budgeted: $(25) })).toEqual({ have: $(25), of: $(50), fraction: 0.5 });
   });
 
   it("caps the fill at a full bar when overfunded", () => {
