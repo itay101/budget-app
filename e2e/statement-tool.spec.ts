@@ -10,7 +10,7 @@ import { E2E_DATABASE_URL } from "../playwright.config";
  * group if that was the last card.
  */
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
-const CARD = "Isracard 1234";
+const CARD = "Isracard - 1234";
 
 // Made up: no real statement goes in this public repo.
 const STATEMENT = [
