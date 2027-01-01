@@ -549,7 +549,9 @@ async function loadMonthlyTotals(budgetId: string, categoryIds: string[], nextMo
         AND t."date" < ${bound}::timestamp
       GROUP BY 1, 2, 3, 4
     `,
-    // The card side of an on-budget transfer: a payment in, or a cash advance out.
+    // The card side of an on-budget payment: a transfer into the card from a
+    // cash account. A cash advance out of the card, or a transfer between two
+    // cards, moves no money between categories (ADR 0044).
     prisma.$queryRaw<{ accountId: string; month: string; amount: bigint }[]>`
       SELECT t."accountId" AS "accountId",
              to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
@@ -562,6 +564,8 @@ async function loadMonthlyTotals(budgetId: string, categoryIds: string[], nextMo
         AND a."onBudget" = true
         AND otherAccount."onBudget" = true
         AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+        AND otherAccount."type" NOT IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+        AND t."amount" > 0
         AND t."date" < ${bound}::timestamp
       GROUP BY 1, 2
     `,
@@ -639,7 +643,7 @@ async function loadReadyToAssignTotals(
   nextMonth: Date,
 ) {
   const incomeUntil = startOfNextMonth(nextMonth);
-  const [onBudget, later] = await Promise.all([
+  const [onBudget, later, debtInflowByMonth] = await Promise.all([
     prisma.$queryRaw<
       { kind: "income" | "uncategorized"; month: string; amount: bigint; accountType: string; accountId: string }[]
     >`
@@ -680,6 +684,7 @@ async function loadReadyToAssignTotals(
           where: { categoryId: { in: categoryIds }, month: { gte: nextMonth } },
           _sum: { budgeted: true },
         }),
+    loadDebtInflows(budgetId, incomeUntil),
   ]);
 
   const incomeByMonth = new Map<string, number>();
@@ -699,7 +704,33 @@ async function loadReadyToAssignTotals(
       });
     }
   }
-  return { incomeByMonth, uncategorizedRows, assignedAfter: later?._sum.budgeted ?? 0 };
+  return { incomeByMonth, debtInflowByMonth, uncategorizedRows, assignedAfter: later?._sum.budgeted ?? 0 };
+}
+
+/**
+ * YNAB's "Inflow from Debt Account" by month (ADR 0044): the cash side of
+ * every on-budget transfer from a card or line of credit into a cash
+ * account, such as a cash advance. It reads through the same month as
+ * income, for the Next-Month Warning.
+ */
+async function loadDebtInflows(budgetId: string, until: Date): Promise<Map<string, number>> {
+  const rows = await prisma.$queryRaw<{ month: string; debtInflow: bigint }[]>`
+    SELECT to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
+           SUM(t."amount")::bigint AS "debtInflow"
+    FROM "Transaction" t
+    JOIN "Account" a ON a.id = t."accountId"
+    JOIN "Transaction" source ON source.id = t."transferTransactionId"
+    JOIN "Account" sourceAccount ON sourceAccount.id = source."accountId"
+    WHERE a."budgetId" = ${budgetId}
+      AND a."onBudget" = true
+      AND a."type" NOT IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+      AND sourceAccount."onBudget" = true
+      AND sourceAccount."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+      AND t."amount" > 0
+      AND t."date" < ${`${formatBudgetMonth(until)}-01`}::timestamp
+    GROUP BY 1
+  `;
+  return new Map(rows.map((row) => [row.month, Number(row.debtInflow)]));
 }
 
 /**
@@ -958,6 +989,7 @@ export async function getBudgetMonthRows(
       month: m,
       current,
       incomeByMonth: readyToAssignTotals.incomeByMonth,
+      debtInflowByMonth: readyToAssignTotals.debtInflowByMonth,
       assignedByMonth,
       assignedAfter: readyToAssignTotals.assignedAfter,
       activityByMonth,
@@ -976,6 +1008,7 @@ export async function getBudgetMonthRows(
     uncategorizedCashOverspending: uncategorizedOverspend.cash,
     readyToAssign: readyToAssign.total,
     incomeByMonth: readyToAssignTotals.incomeByMonth,
+    debtInflowByMonth: readyToAssignTotals.debtInflowByMonth,
     nextMonth,
     isPast,
   });
@@ -1040,6 +1073,7 @@ function nextMonthWarningFor({
   uncategorizedCashOverspending,
   readyToAssign,
   incomeByMonth,
+  debtInflowByMonth,
   nextMonth,
   isPast,
 }: {
@@ -1047,10 +1081,13 @@ function nextMonthWarningFor({
   uncategorizedCashOverspending: number;
   readyToAssign: number;
   incomeByMonth: Map<string, number>;
+  /** Next month's cash advances add to its Ready to Assign too (ADR 0044). */
+  debtInflowByMonth: Map<string, number>;
   nextMonth: Date;
   isPast: boolean;
 }): NextMonthWarning | null {
-  const nextMonthIncome = incomeByMonth.get(formatBudgetMonth(nextMonth)) ?? 0;
+  const nextKey = formatBudgetMonth(nextMonth);
+  const nextMonthIncome = (incomeByMonth.get(nextKey) ?? 0) + (debtInflowByMonth.get(nextKey) ?? 0);
   const categories: NextMonthWarningCategory[] = rows
     .filter((row) => row.overspending > 0)
     .map((row) => ({ id: row.id, name: row.name, overspending: row.overspending }));

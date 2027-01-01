@@ -25,7 +25,10 @@ first: $100 covering $100 and $50 of card spending splits $66.67 / $33.33. A
 month where a card's net activity in a category is an inflow (a refund)
 moves that amount back out of the Payment Category. Payment Category
 Activity is the funded card spending, minus every on-budget Transfer into
-the card, plus every on-budget Transfer out of it (a cash advance). At the
+the card, plus every on-budget Transfer out of it (a cash advance). Amended
+by [ADR 0044](0044-cash-advances-and-card-to-card-transfers-move-no-money-between-categories.md):
+only payments from cash accounts count, and a cash advance adds to Ready to
+Assign instead. At the
 rollover the category resets to zero as in [ADR 0009](0009-category-available-resets-at-month-rollover-derived-from-full-history.md),
 and only `cashOverspend` comes out of Ready to Assign. Credit overspending
 stays as card debt that the Payment Category doesn't cover. The Uncategorized

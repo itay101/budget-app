@@ -55,6 +55,23 @@ describe("rollForward", () => {
 });
 
 describe("readyToAssignFor", () => {
+  it("adds inflows from debt accounts like income, as their own line (ADR 0044)", () => {
+    const result = readyToAssignFor({
+      month: feb,
+      current: feb,
+      incomeByMonth: byMonth({ "2026-02": 100_000 }),
+      debtInflowByMonth: byMonth({ "2026-01": 30_000, "2026-02": 50_000 }),
+      assignedByMonth: totals({ rent: { "2026-02": 60_000 } }),
+      assignedAfter: 0,
+      activityByMonth: new Map(),
+    });
+    expect(result).toMatchObject({ leftOver: 30_000, inflow: 100_000, debtInflow: 50_000, assigned: 60_000, total: 120_000 });
+  });
+
+  it("leaves the debt inflow line out when there's none", () => {
+    expect(rta({ month: jan, incomeByMonth: byMonth({ "2026-01": 100_000 }) })).not.toHaveProperty("debtInflow");
+  });
+
   it("is income minus what's assigned, in one month", () => {
     const result = rta({
       month: jan,

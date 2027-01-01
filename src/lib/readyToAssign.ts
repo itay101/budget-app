@@ -53,7 +53,7 @@ export type ReadyToAssignState = "positive" | "zero" | "negative";
  * it (#136), all in milliunits. Every line is a positive amount except
  * `leftOver`, which can be negative; the sign shown is the line's role:
  *
- *   total = leftOver + inflow − overspent − assigned − assignedFuture
+ *   total = leftOver + inflow + debtInflow − overspent − assigned − assignedFuture
  */
 export interface ReadyToAssignBreakdown {
   /** Last month's Ready to Assign before this month's and later months'
@@ -61,6 +61,10 @@ export interface ReadyToAssignBreakdown {
   leftOver: number;
   /** Inflow: Ready to Assign income dated this month. */
   inflow: number;
+  /** Money moved this month from a card or line of credit into a cash
+   * account, such as a cash advance (ADR 0044, YNAB's "Inflow from Debt
+   * Account"). Absent when there's none. */
+  debtInflow?: number;
   /** Cash overspending at the end of last month, across every category,
    * hidden ones and Uncategorized included. */
   overspent: number;
@@ -82,6 +86,9 @@ export interface ReadyToAssignInput {
    * `month` (the Next-Month Warning reads one month further, #226); only
    * `month` and earlier are read here. */
   incomeByMonth: ByMonth;
+  /** On-budget transfers from a card or line of credit into a cash account,
+   * by month (ADR 0044). They add to Ready to Assign like income. */
+  debtInflowByMonth?: ByMonth;
   /** Every ordinary category's assignments by month, through `month`. */
   assignedByMonth: MonthlyTotals;
   /** Everything assigned in months after `month`, across every category. */
@@ -102,6 +109,18 @@ function sumWhere(byMonth: ByMonth | undefined, keep: (key: string) => boolean):
   return total;
 }
 
+/** This month's income and debt inflows, everything before it, and the
+ * Breakdown's debt inflow line, left out when there's none (ADR 0044). */
+function incomeFor(incomeByMonth: ByMonth, debtInflowByMonth: ByMonth | undefined, key: string) {
+  const debtInflow = debtInflowByMonth?.get(key) ?? 0;
+  return {
+    inflow: incomeByMonth.get(key) ?? 0,
+    debtInflow,
+    incomeBefore: sumWhere(incomeByMonth, (k) => k < key) + sumWhere(debtInflowByMonth, (k) => k < key),
+    debtInflowLine: debtInflow !== 0 ? { debtInflow } : {},
+  };
+}
+
 /**
  * ADR 0009's Ready to Assign for a Budget Month, with its Breakdown:
  *
@@ -117,6 +136,7 @@ export function readyToAssignFor({
   month,
   current,
   incomeByMonth,
+  debtInflowByMonth,
   assignedByMonth,
   assignedAfter,
   activityByMonth,
@@ -147,16 +167,16 @@ export function readyToAssignFor({
     assigned += byMonth.get(key) ?? 0;
   }
 
-  const inflow = incomeByMonth.get(key) ?? 0;
-  const incomeBefore = sumWhere(incomeByMonth, (k) => k < key);
+  const { inflow, debtInflow, incomeBefore, debtInflowLine } = incomeFor(incomeByMonth, debtInflowByMonth, key);
   // own(M−1): overspending at the end of M−1 only comes out in M.
   const leftOver = incomeBefore - (overspentBefore - overspent) - assignedBefore;
   const assignedFuture = month.getTime() >= current.getTime() ? assignedAfter : 0;
-  const total = leftOver + inflow - overspent - assigned - assignedFuture;
+  const total = leftOver + inflow + debtInflow - overspent - assigned - assignedFuture;
 
   return {
     leftOver,
     inflow,
+    ...debtInflowLine,
     overspent,
     assigned,
     assignedFuture,

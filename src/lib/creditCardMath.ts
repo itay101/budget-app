@@ -162,7 +162,8 @@ export function coverSpending(input: {
  * Payment Category activity for one card and month (ADR 0010): funded card
  * spending, minus refunds, minus on-budget transfers. A transfer into the
  * card is positive on the card's side, so it lowers activity (a payment).
- * A transfer out is negative, so it raises activity (a cash advance).
+ * The budget query sends only payments from cash accounts (ADR 0044): a
+ * cash advance or a card-to-card transfer moves no money between categories.
  */
 export function paymentCategoryActivity(funded: number, refunds: number, transfers: number): number {
   return funded - refunds - transfers;

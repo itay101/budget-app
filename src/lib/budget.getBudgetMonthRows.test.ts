@@ -39,6 +39,8 @@ const nextMonth = new Date(Date.UTC(2026, 3, 1)); // Apr 1, 2026 UTC
 const current = month;
 
 const mockCardTransfers = jest.fn();
+// Transfers from a card into a cash account, by month (ADR 0044).
+const mockDebtInflows = jest.fn();
 // Each card's balance at the end of the month (ADR 0042), read only from
 // the current month on and only when the budget has a Payment Category.
 const mockCardBalances = jest.fn();
@@ -51,12 +53,14 @@ beforeEach(() => {
   mockActivityByMonth.mockResolvedValue([]);
   mockReadyToAssignRows.mockResolvedValue([]);
   mockCardTransfers.mockResolvedValue([]);
+  mockDebtInflows.mockResolvedValue([]);
   mockCardBalances.mockResolvedValue([]);
   mockUncategorizedCount.mockResolvedValue(0);
   jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) => {
     const text = sql.join("");
     if (text.includes('"kind"')) return mockReadyToAssignRows(sql, ...values);
     if (text.includes("otherAccount")) return mockCardTransfers(sql, ...values);
+    if (text.includes('"debtInflow"')) return mockDebtInflows(sql, ...values);
     if (text.includes('"balance"')) return mockCardBalances(sql, ...values);
     return mockActivityByMonth(sql, ...values);
   }) as never);
@@ -735,6 +739,51 @@ describe("getBudgetMonthRows card balances (ADR 0042)", () => {
 
     expect(result.groups[0].categories[0]).toMatchObject({ need: { needed: 50_000 }, status: "underfunded" });
     expect(result.totals.needed).toBe(50_000);
+  });
+});
+
+describe("getBudgetMonthRows cash advances and card-to-card transfers (ADR 0044)", () => {
+  it("counts only payments from cash accounts toward a Payment Category's activity", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        id: "cc",
+        name: "Credit Card Payments",
+        systemKind: "CREDIT_CARD_PAYMENTS",
+        categories: [
+          {
+            id: "pay-visa",
+            name: "Visa",
+            hidden: false,
+            paymentForAccountId: "visa",
+            months: [],
+            transactions: [],
+            targets: [],
+            targetSnoozes: [],
+          },
+        ],
+      },
+    ] as never);
+
+    await getBudgetMonthRows("budget-1", month, current);
+
+    const sql = (mockCardTransfers.mock.calls[0][0] as TemplateStringsArray).join("");
+    expect(sql).toContain(`otherAccount."type" NOT IN ('CREDIT_CARD', 'LINE_OF_CREDIT')`);
+    expect(sql).toContain(`t."amount" > 0`);
+  });
+
+  it("adds a cash advance to Ready to Assign as an inflow from a debt account", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockReadyToAssignRows.mockResolvedValue([{ kind: "income", month: "2026-03", amount: BigInt(100_000), accountType: "" }]);
+    mockDebtInflows.mockResolvedValue([
+      { month: "2026-02", debtInflow: BigInt(20_000) },
+      { month: "2026-03", debtInflow: BigInt(50_000) },
+    ]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.readyToAssign).toMatchObject({ leftOver: 20_000, inflow: 100_000, debtInflow: 50_000, total: 170_000 });
+    const sql = (mockDebtInflows.mock.calls[0][0] as TemplateStringsArray).join("");
+    expect(sql).toContain(`sourceAccount."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')`);
   });
 });
 
