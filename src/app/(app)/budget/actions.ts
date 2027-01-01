@@ -739,7 +739,8 @@ function sameTarget(a: Target, b: Target): boolean {
     a.amount === b.amount &&
     a.weekday === b.weekday &&
     a.dueDay === b.dueDay &&
-    a.dueDate?.getTime() === b.dueDate?.getTime()
+    a.dueDate?.getTime() === b.dueDate?.getTime() &&
+    (a.repeatMonths ?? null) === (b.repeatMonths ?? null)
   );
 }
 
@@ -772,7 +773,18 @@ async function targetInEffect({ categoryId, month }: TargetContext): Promise<Tar
  */
 export async function setTarget(formData: FormData) {
   const context = await requireCategoryMonth(formData);
-  const fields = ["kind", "cadence", "amount", "weekday", "dueDay", "dueDate", "dated", "dueMonth"] as const;
+  const fields = [
+    "kind",
+    "cadence",
+    "amount",
+    "weekday",
+    "dueDay",
+    "dueDate",
+    "dated",
+    "dueMonth",
+    "repeatEvery",
+    "repeatUnit",
+  ] as const;
   const target = parseTargetInput(
     Object.fromEntries(fields.map((field) => [field, String(formData.get(field) ?? "")])),
   );

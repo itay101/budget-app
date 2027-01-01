@@ -116,12 +116,21 @@ describe("TargetEditor", () => {
     expect(button("Remove")).toBeUndefined();
   });
 
+  it("offers YNAB's Weekly, Monthly, Yearly and Custom tabs, on Monthly with Set aside another by default", () => {
+    render({ target: null, history: [] });
+    for (const tab of ["Weekly", "Monthly", "Yearly", "Custom"]) expect(button(tab)).toBeDefined();
+    expect(button("Monthly").getAttribute("aria-pressed")).toBe("true");
+    expect(text()).toContain("Next month I want to");
+    expect(text()).toContain("Set aside another");
+    expect(text()).toContain("Last day of the month");
+  });
+
   it("saves the kind, amount and schedule for the viewed month", async () => {
     const { actions, onDone } = render({ target: null, history: [] });
-    act(() => button("Refill up to").click());
+    act(() => button("Weekly").click());
     type(container.querySelector('input[type="number"][step]')!, "250");
-    type(container.querySelector("select")!, "WEEKLY");
-    type(container.querySelectorAll("select")[1], "5");
+    type(container.querySelectorAll("select")[0], "5");
+    type(container.querySelectorAll("select")[1], "REFILL");
     await submit();
     expect(sent(actions.setTarget as jest.Mock)).toEqual({
       categoryId: "cat-1",
@@ -134,18 +143,41 @@ describe("TargetEditor", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it("asks for a due month for a dated balance", async () => {
+  it("saves a custom Have a balance of by its due date's month (ADR 0049)", async () => {
     const { actions } = render({ target: null, history: [] });
-    act(() => button("Balance by date").click());
+    act(() => button("Custom").click());
+    expect(text()).toContain("I want to");
+    type(container.querySelector("select")!, "BALANCE");
     type(container.querySelector('input[type="number"][step]')!, "3000");
-    type(container.querySelector('input[type="month"]')!, "2027-06");
+    type(container.querySelector('input[type="date"]')!, "2027-06-10");
     await submit();
     expect(sent(actions.setTarget as jest.Mock)).toMatchObject({ kind: "BALANCE", dated: "true", dueMonth: "2027-06" });
   });
 
+  it("saves a custom target that repeats every 6 months (ADR 0049)", async () => {
+    const { actions } = render({ target: null, history: [] });
+    act(() => button("Custom").click());
+    type(container.querySelector('input[type="number"][step]')!, "300");
+    type(container.querySelector('input[type="date"]')!, "2027-03-15");
+    act(() => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    expect(text()).toContain("Next time I want to");
+    type(container.querySelector<HTMLInputElement>('input[max="12"]')!, "6");
+    await submit();
+    expect(sent(actions.setTarget as jest.Mock)).toEqual({
+      categoryId: "cat-1",
+      month: "2026-10",
+      kind: "SET_ASIDE",
+      amount: "300",
+      cadence: "CUSTOM",
+      dueDate: "2027-03-15",
+      repeatEvery: "6",
+      repeatUnit: "MONTHS",
+    });
+  });
+
   it("asks for a due date for a yearly target", async () => {
     const { actions } = render({ target: setAside, history: [{ startMonth: "2026-01", target: setAside }] });
-    type(container.querySelector("select")!, "YEARLY");
+    act(() => button("Yearly").click());
     type(container.querySelector('input[type="date"]')!, "2027-03-15");
     await submit();
     expect(sent(actions.setTarget as jest.Mock)).toMatchObject({ cadence: "YEARLY", dueDate: "2027-03-15" });

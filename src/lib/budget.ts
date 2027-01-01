@@ -371,8 +371,8 @@ function historyFor(rows: TargetRow[]): TargetHistoryEntry[] {
 
 /** Just the Target fields of a stored row, so Prisma's ids and timestamps
  * don't travel to the client. */
-function pickTarget({ kind, cadence, amount, weekday, dueDay, dueDate }: Target): Target {
-  return { kind, cadence, amount, weekday, dueDay, dueDate };
+function pickTarget({ kind, cadence, amount, weekday, dueDay, dueDate, repeatMonths, startMonth }: Target): Target {
+  return { kind, cadence, amount, weekday, dueDay, dueDate, repeatMonths: repeatMonths ?? null, startMonth };
 }
 
 export type BudgetCategoryRow = CategoryRow &
@@ -454,11 +454,13 @@ function targetStateFor(
   /** What the card owes, for a Payment Category in the current month or
    * later; null otherwise (ADR 0042). */
   cardOwes: number | null = null,
+  /** The month is after the current one (ADR 0048). */
+  future = false,
 ): CategoryTargetState {
   const effective = effectiveTarget(rows, month);
   const target = effective && pickTarget(effective);
   const card = cardOwes !== null ? { owed: cardOwes, available: row.available } : undefined;
-  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth, card };
+  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth, card, future };
   const need = target
     ? needFor(target, funding, month)
     : cardOwes !== null
@@ -967,6 +969,7 @@ export async function getBudgetMonthRows(
   // extra months don't change this month's figures, which only read up to
   // the month itself.
   const isPast = month.getTime() < current.getTime();
+  const isFuture = month.getTime() > current.getTime();
   const totalsBound = isPast ? startOfNextMonth(current) : nextMonth;
   const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount, inCredit, cardBalances] =
     await Promise.all([
@@ -1026,6 +1029,7 @@ export async function getBudgetMonthRows(
         month,
         overspend,
         cardOwesFor(category.paymentForAccountId, cardBalances, isPast),
+        isFuture,
       ),
       overspending: overspend.cash,
       creditOverspending: overspend.credit,
@@ -1084,7 +1088,7 @@ export async function getBudgetMonthRows(
         available: row.available,
         needed: row.need?.needed ?? 0,
         due: nextDue(row.target, month),
-        overfunded: overfundedBy(row.target, row.need, { carriedIn: row.carriedIn, assigned: row.budgeted }, month),
+        overfunded: overfundedBy(row.target, row.need, { carriedIn: row.carriedIn, assigned: row.budgeted, future: isFuture }, month),
         history: autoAssignHistory(assignedByMonth.get(row.id), activityByMonth.get(row.id), month),
         payment: row.payment,
       };
@@ -1164,6 +1168,7 @@ export async function getBudgetMonthRows(
         })),
       ),
       nextMonth,
+      nextMonth.getTime() > current.getTime(),
     ),
     expectedIncome: effectiveExpectedIncome(budget.expectedIncomes, month),
   });
