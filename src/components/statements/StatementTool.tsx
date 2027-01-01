@@ -63,6 +63,12 @@ function startingGoals(cashFlow: CashFlow, months: number, today: Date): GoalDra
   return goal ? [{ id: 0, kind: goal.kind, name: "", amount: String(goal.amount), month: defaultGoalMonth(today) }] : [];
 }
 
+/** How much more goes out than comes in a month, when the goals start from paying off a debt (#379); 0 otherwise. */
+function monthlyShortfall(a: Analysis): number {
+  if (!a.cashFlow || cashFlowGoal(a.cashFlow, a.months)?.kind !== "payOffDebt") return 0;
+  return a.cashFlow.spending - a.cashFlow.income;
+}
+
 /** About a month of the spending, for the Get a month ahead goal. */
 const monthlySpend = (a: Analysis) =>
   Math.round(groupSpend(a.payees, a.groups).reduce((sum, s) => sum + s.total, 0) / Math.max(1, a.months));
@@ -91,6 +97,7 @@ function reviewStage(goals: Goal[], back: GoalsStage, { labels, locale }: PlanIn
     locale,
     today: new Date(),
     labels,
+    shortfall: monthlyShortfall(back),
   });
   return { step: "review", plan, back };
 }
