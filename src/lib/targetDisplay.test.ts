@@ -52,10 +52,15 @@ describe("describeTarget", () => {
 
 describe("dueLabel", () => {
   it("clamps a monthly due day to the month's last day", () => {
-    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 31 });
-    expect(dueLabel(t, oct, text)).toBe("by the 31st");
+    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 30 });
+    expect(dueLabel(t, oct, text)).toBe("by the 30th");
     expect(dueLabel(t, utc(2026, 2), text)).toBe("by the 28th");
-    expect(dueLabel(t, utc(2026, 11), text)).toBe("by the 30th");
+  });
+
+  it("says 'by the last day' for the editor's Last day of the month (day 31, ADR 0049)", () => {
+    const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(1), dueDay: 31 });
+    expect(dueLabel(t, oct, text)).toBe("by the last day");
+    expect(dueLabel(t, utc(2026, 2), text)).toBe("by the last day");
   });
 
   it("is 'this month' for a monthly target without a due day", () => {
