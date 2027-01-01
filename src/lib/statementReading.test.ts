@@ -4,6 +4,7 @@ import {
   heuristicMapping,
   initialCardDrafts,
   readStatementRows,
+  rowDetails,
   statementSpan,
   type CardDraft,
 } from "./statementReading";
@@ -43,6 +44,31 @@ describe("readStatementRows", () => {
       { date: "2026-06-03", payeeName: "ISRACARD 1234", memo: "", amount: -1_500_000 },
       { date: "2026-06-15", payeeName: "Salary", memo: "", amount: 12_000_000 },
     ]);
+  });
+});
+
+describe("readStatementRows details", () => {
+  it("keeps a row's other text cells, where a bank prints a card's digits", () => {
+    const table = [
+      ["Date", "Description", "Details", "Reference", "Debit", "Credit", "Balance"],
+      ["02/06/2026", "כרטיסי אשראי", "כאל 2731", "4417", "1,500.00", "", "9,100.00"],
+      ["15/06/2026", "Salary", "", "5512", "", "12,000.00", "21,100.00"],
+    ];
+    const rows = readStatementRows(table, { headerRowIndex: 0, mapping: heuristicMapping(table[0]), dateOrder: "DMY" });
+    expect(rows[0]).toEqual({ date: "2026-06-02", payeeName: "כרטיסי אשראי", memo: "", amount: -1_500_000, details: "כאל 2731" });
+    expect(rows[1]).toEqual({ date: "2026-06-15", payeeName: "Salary", memo: "", amount: 12_000_000 });
+  });
+});
+
+describe("rowDetails", () => {
+  const mapping = { date: 0, payee: 1, memo: null, amountMode: "single" as const, amount: 3, inflow: null, outflow: null };
+
+  it("joins the text cells outside the mapped columns", () => {
+    expect(rowDetails(["01/06/2026", "Cal", " card 2731 ", "-100", "note"], mapping)).toBe("card 2731 note");
+  });
+
+  it("leaves out cells with no letter, such as a reference number or a balance", () => {
+    expect(rowDetails(["01/06/2026", "Cal", "4417", "-100", "1,234.00"], mapping)).toBe("");
   });
 });
 
