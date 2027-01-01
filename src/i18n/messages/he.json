@@ -827,6 +827,8 @@
     "creditCardPaymentsLocked": "אי אפשר לשנות את ״Credit Card Payments״",
     "readyToAssignLocked": "אי אפשר לשנות את ״הכנסה: מוכן להקצאה״",
     "readyToAssignOffBudget": "אפשר להשתמש ב״הכנסה: מוכן להקצאה״ רק בחשבון שבתקציב",
+    "creditCardInterestLocked": "לא ניתן לשנות את ריבית כרטיסי אשראי",
+    "interestOnCardsOnly": "ריבית כרטיסי אשראי זמינה רק בכרטיס אשראי או מסגרת אשראי שבתקציב",
     "chooseTargetType": "בחרו סוג יעד",
     "enterTargetAmount": "הזינו סכום ליעד",
     "targetAmountPositive": "סכום היעד צריך להיות גדול מאפס",
