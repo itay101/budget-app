@@ -13,6 +13,11 @@
     "accounts": "Accounts",
     "allAccounts": "All Accounts",
     "noAccounts": "No accounts yet",
+    "groups": {
+      "cash": "Cash",
+      "credit": "Credit",
+      "tracking": "Tracking"
+    },
     "closed": "Closed",
     "signOut": "Sign out",
     "renameBudget": "Rename budget",

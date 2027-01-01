@@ -13,6 +13,11 @@
     "accounts": "חשבונות",
     "allAccounts": "כל החשבונות",
     "noAccounts": "אין עדיין חשבונות",
+    "groups": {
+      "cash": "מזומן",
+      "credit": "אשראי",
+      "tracking": "מעקב"
+    },
     "closed": "סגורים",
     "signOut": "התנתקות",
     "renameBudget": "שינוי שם התקציב",
