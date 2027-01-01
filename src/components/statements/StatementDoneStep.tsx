@@ -5,14 +5,16 @@ import { useTranslations } from "next-intl";
 import type { OpenedCards } from "./StatementCardsStep";
 import { primaryButtonClass, quietButtonClass } from "./styles";
 
-/** After the cards step: what was opened, each a link to its account, and the way on to spending. */
+/** After the cards step: what was opened, the bank account first when it was (#370), each a link to its account, and the way on to spending. */
 export function StatementDoneStep({ result, onContinue }: { result: OpenedCards; onContinue: () => void }) {
   const t = useTranslations("statements.done");
   return (
     <div className="space-y-200" role="status">
-      <p className="text-body text-neutral-800">{t("opened", { count: result.opened.length })}</p>
+      <p className="text-body text-neutral-800">
+        {result.bank ? t("openedWithBank", { count: result.opened.length }) : t("opened", { count: result.opened.length })}
+      </p>
       <ul className="space-y-1">
-        {result.opened.map((a) => (
+        {[...(result.bank ? [result.bank] : []), ...result.opened].map((a) => (
           <li key={a.id}>
             <Link href={`/accounts/${a.id}`} className="text-body font-medium text-brand-700 hover:underline">
               {a.name}
