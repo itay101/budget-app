@@ -52,7 +52,6 @@ export async function Sidebar() {
   const accounts = allAccounts.filter((a) => !a.closed);
   const closedAccounts = allAccounts.filter((a) => a.closed);
 
-  const total = accounts.reduce((sum, a) => sum + a.balance, 0);
 
   // A Fresh Start's archive no longer holds its currency (ADR 0030).
   const takenCurrencies = new Set(
@@ -106,11 +105,7 @@ export async function Sidebar() {
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3">
         {/* #413: no ACCOUNTS heading; All Accounts stays as a page, with its icon. */}
         <ul className="space-y-0.5">
-          <AllAccountsRow
-            label={t("sidebar.allAccounts")}
-            total={formatMilliunits(total, budget.currency)}
-            negative={total < 0}
-          />
+          <AllAccountsRow label={t("sidebar.allAccounts")} />
           {accounts.length === 0 && (
             <li className="px-3 py-1.5 text-small text-neutral-600">
               {t("sidebar.noAccounts")}
@@ -217,21 +212,17 @@ export async function Sidebar() {
 
 /**
  * The All Accounts page, first in the account list with an icon like the
- * main navigation's (#413), and the total of every open account.
+ * main navigation's (#413). The groups below carry the totals.
  */
-function AllAccountsRow({ label, total, negative }: { label: string; total: string; negative: boolean }) {
+function AllAccountsRow({ label }: { label: string }) {
   return (
     <li>
       <Link
         href="/accounts/all"
-        className="flex min-h-9 items-center gap-3 rounded-lg px-3 text-body font-medium text-neutral-800 hover:bg-neutral-100"
+        className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-body font-medium text-neutral-700 hover:bg-neutral-100"
       >
         <Icon name="list_alt" className="text-neutral-500" />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {/* dir="ltr" keeps a negative balance's minus before the number in Hebrew. */}
-        <span dir="ltr" className={"shrink-0 " + (negative ? "text-danger" : "text-neutral-800")}>
-          {total}
-        </span>
+        {label}
       </Link>
     </li>
   );
