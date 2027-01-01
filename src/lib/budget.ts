@@ -25,7 +25,7 @@ import { deleteSummary, type CategoryDeleteInfo } from "@/lib/categoryMerge";
 import { getBudgetTemplate } from "@/lib/budgetTemplates";
 import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/locale";
-import { seedSystemCategories } from "@/lib/systemCategories";
+import { seedCreditCardInterest, seedSystemCategories } from "@/lib/systemCategories";
 import {
   nextMonthWarning,
   readyToAssignFor,
@@ -158,6 +158,7 @@ export async function createBudgetFromTemplate(
     changes: diffFields({}, { name, currency, ownerId }),
   });
   await seedSystemCategories(tx, { budgetId: created.id, actorId: ownerId });
+  await seedCreditCardInterest(tx, { budgetId: created.id, actorId: ownerId });
   await seedCategoryGroups(tx, {
     budgetId: created.id,
     actorId: ownerId,

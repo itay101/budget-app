@@ -822,6 +822,8 @@
     "creditCardPaymentsLocked": "Credit Card Payments can't be changed",
     "readyToAssignLocked": "Inflow: Ready to Assign can't be changed",
     "readyToAssignOffBudget": "Inflow: Ready to Assign can only be used on an on-budget account",
+    "creditCardInterestLocked": "Credit Card Interest can't be changed",
+    "interestOnCardsOnly": "Credit Card Interest can only be used on an on-budget credit card or line of credit",
     "chooseTargetType": "Choose a target type",
     "enterTargetAmount": "Enter a target amount",
     "targetAmountPositive": "Target amount must be greater than zero",
