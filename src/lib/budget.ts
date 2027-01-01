@@ -453,7 +453,8 @@ function targetStateFor(
 ): CategoryTargetState {
   const effective = effectiveTarget(rows, month);
   const target = effective && pickTarget(effective);
-  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth };
+  const card = cardOwes !== null ? { owed: cardOwes, available: row.available } : undefined;
+  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth, card };
   const need = target
     ? needFor(target, funding, month)
     : cardOwes !== null
