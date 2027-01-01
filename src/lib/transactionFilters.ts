@@ -142,6 +142,10 @@ export function transactionFiltersWhere(
 
   if (filters.category === UNCATEGORIZED) {
     where.categoryId = null;
+    // Only an on-budget row can need a category: off-budget rows (a loan's
+    // interest, either side of a tracking transfer) never take one
+    // (ADR 0007, ADR 0051). AND, so a caller's own `account` filter stays.
+    where.AND = [{ account: { onBudget: true } }];
   } else if (filters.category) {
     where.categoryId = filters.category;
   }
