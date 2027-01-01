@@ -42,6 +42,9 @@ import {
   type ActivityRow,
   type CategoryMonthFigures,
 } from "@/lib/creditCardMath";
+import { inCreditEffects, type CardRow, type CardRowKind } from "@/lib/cardInCredit";
+import { isDebtAccountType } from "@/lib/accountTypes";
+import { STARTING_BALANCE_PAYEE } from "@/lib/payees";
 import {
   addMonths,
   currentBudgetMonth,
@@ -663,6 +666,125 @@ async function loadReadyToAssignTotals(
   return { incomeByMonth, debtInflowByMonth, uncategorizedRows, assignedAfter: later?._sum.budgeted ?? 0 };
 }
 
+interface CardRowRecord {
+  id: string;
+  parentId: string | null;
+  accountId: string;
+  month: string;
+  amount: number;
+  categoryId: string | null;
+  categoryKind: string | null;
+  payeeName: string | null;
+  isTransfer: boolean;
+  otherType: string | null;
+  otherOnBudget: boolean | null;
+}
+
+/** An on-budget transfer's kind: a payment in or an advance out when the
+ * other side is a cash account; a move between cards is "other". */
+function transferKind(row: CardRowRecord): CardRowKind {
+  if (isDebtAccountType(row.otherType ?? "")) return "other";
+  return row.amount > 0 ? "payment" : "advance";
+}
+
+/** Income and an uncategorized Starting Balance only move the balance. */
+function movesBalanceOnly(row: CardRowRecord, hasLines: boolean): boolean {
+  if (row.categoryKind === "READY_TO_ASSIGN") return true;
+  return !hasLines && row.categoryId == null && row.payeeName === STARTING_BALANCE_PAYEE;
+}
+
+/** What a card row is for the in-credit rule (ADR 0045). */
+function cardRowKind(row: CardRowRecord, hasLines: boolean): CardRowKind {
+  if (row.isTransfer && row.otherOnBudget) return transferKind(row);
+  return movesBalanceOnly(row, hasLines) ? "other" : "spending";
+}
+
+/**
+ * Every on-budget card's rows before `until`, in date order, as the
+ * in-credit rule reads them (ADR 0045): a split's lines become its
+ * spending lines, and a line with no category is Uncategorized. Lines
+ * categorized Inflow: Ready to Assign are income and left out.
+ */
+async function loadCardRows(budgetId: string, until: Date): Promise<CardRow[]> {
+  const records = await prisma.$queryRaw<(Omit<CardRowRecord, "amount"> & { amount: number | bigint })[]>`
+    SELECT t.id AS "id",
+           t."parentTransactionId" AS "parentId",
+           t."accountId" AS "accountId",
+           to_char(date_trunc('month', t."date"), 'YYYY-MM') AS "month",
+           t."amount" AS "amount",
+           t."categoryId" AS "categoryId",
+           c."systemKind"::text AS "categoryKind",
+           p."name" AS "payeeName",
+           (t."transferTransactionId" IS NOT NULL) AS "isTransfer",
+           twinAccount."type"::text AS "otherType",
+           twinAccount."onBudget" AS "otherOnBudget"
+    FROM "Transaction" t
+    JOIN "Account" a ON a.id = t."accountId"
+    LEFT JOIN "Category" c ON c.id = t."categoryId"
+    LEFT JOIN "Payee" p ON p.id = t."payeeId"
+    LEFT JOIN "Transaction" twin ON twin.id = t."transferTransactionId"
+    LEFT JOIN "Account" twinAccount ON twinAccount.id = twin."accountId"
+    WHERE a."budgetId" = ${budgetId}
+      AND a."onBudget" = true
+      AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+      AND t."date" < ${`${formatBudgetMonth(until)}-01`}::timestamp
+    ORDER BY t."accountId", t."date", t."createdAt", t.id
+  `;
+  const lines = new Map<string, { categoryId: string; amount: number }[]>();
+  for (const record of records) {
+    if (!record.parentId || record.categoryKind === "READY_TO_ASSIGN") continue;
+    const list = lines.get(record.parentId) ?? [];
+    list.push({ categoryId: record.categoryId ?? UNCATEGORIZED, amount: Number(record.amount) });
+    lines.set(record.parentId, list);
+  }
+  return records
+    .filter((record) => !record.parentId)
+    .map((record) => {
+      const row = { ...record, amount: Number(record.amount) };
+      const split = lines.get(record.id);
+      return {
+        accountId: row.accountId,
+        month: row.month,
+        amount: row.amount,
+        kind: cardRowKind(row, split !== undefined),
+        lines: split ?? [{ categoryId: row.categoryId ?? UNCATEGORIZED, amount: row.amount }],
+      };
+    });
+}
+
+/**
+ * The in-credit rule's effects on the budget math (ADR 0045): activity
+ * rows that move each cash part from card spending to cash spending (the
+ * category's total is unchanged), kept to months before `bound`, and the
+ * change to Ready to Assign's debt inflow. Nothing for a budget with no
+ * cards.
+ */
+async function loadInCreditEffects(budgetId: string, bound: Date, cardCount: number) {
+  if (cardCount === 0) return { activityRows: [] as ActivityRow[], debtInflow: new Map<string, number>() };
+  const effects = inCreditEffects(await loadCardRows(budgetId, startOfNextMonth(bound)));
+  const boundKey = formatBudgetMonth(bound);
+  const activityRows: ActivityRow[] = effects.cash
+    .filter((part) => part.month < boundKey)
+    .flatMap((part) => [
+      { categoryId: part.categoryId, month: part.month, amount: part.amount, accountId: null, accountType: null },
+      {
+        categoryId: part.categoryId,
+        month: part.month,
+        amount: -part.amount,
+        accountId: part.accountId,
+        accountType: "CREDIT_CARD",
+      },
+    ]);
+  return { activityRows, debtInflow: effects.debtInflow };
+}
+
+/** Two month-keyed totals added together. */
+function sumByMonth(a: Map<string, number>, b: Map<string, number>): Map<string, number> {
+  const sum = new Map(a);
+  for (const [key, amount] of b) sum.set(key, (sum.get(key) ?? 0) + amount);
+  return sum;
+}
+
 /**
  * YNAB's "Inflow from Debt Account" by month (ADR 0044): the cash side of
  * every on-budget transfer from a card or line of credit into a cash
@@ -800,12 +922,17 @@ export async function getBudgetMonthRows(
   // the month itself.
   const isPast = month.getTime() < current.getTime();
   const totalsBound = isPast ? startOfNextMonth(current) : nextMonth;
-  const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount] = await Promise.all([
+  const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount, inCredit] = await Promise.all([
     loadMonthlyTotals(budgetId, categoryIds, totalsBound),
     loadReadyToAssignTotals(budgetId, categoryIds, totalsBound),
     countUncategorizedInMonth(budgetId, month),
+    loadInCreditEffects(budgetId, totalsBound, paymentCategoryByCard.size),
   ]);
-  const folded = foldActivityRows([...activityRows, ...readyToAssignTotals.uncategorizedRows], paymentCategoryIds);
+  const debtInflowByMonth = sumByMonth(readyToAssignTotals.debtInflowByMonth, inCredit.debtInflow);
+  const folded = foldActivityRows(
+    [...activityRows, ...readyToAssignTotals.uncategorizedRows, ...inCredit.activityRows],
+    paymentCategoryIds,
+  );
   const activityByMonth = folded.totals;
   const derived = deriveCreditCardMonths({
     spendingCategoryIds: [...categoryIds.filter((id) => !paymentCategoryIds.has(id)), UNCATEGORIZED],
@@ -936,7 +1063,7 @@ export async function getBudgetMonthRows(
       month: m,
       current,
       incomeByMonth: readyToAssignTotals.incomeByMonth,
-      debtInflowByMonth: readyToAssignTotals.debtInflowByMonth,
+      debtInflowByMonth,
       assignedByMonth,
       assignedAfter: readyToAssignTotals.assignedAfter,
       activityByMonth,
@@ -955,7 +1082,7 @@ export async function getBudgetMonthRows(
     uncategorizedCashOverspending: uncategorizedOverspend.cash,
     readyToAssign: readyToAssign.total,
     incomeByMonth: readyToAssignTotals.incomeByMonth,
-    debtInflowByMonth: readyToAssignTotals.debtInflowByMonth,
+    debtInflowByMonth,
     nextMonth,
     isPast,
   });
