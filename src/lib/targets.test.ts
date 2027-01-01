@@ -595,6 +595,17 @@ describe("nextDue", () => {
     expect(nextDue({ ...yearly, dueDate: new Date(Date.UTC(2025, 11, 5)) }, november)).toBe("2026-12-05");
   });
 
+  it("clamps a yearly 29 February to the 28th in a non-leap year", () => {
+    const leapDay = {
+      ...base,
+      kind: "SET_ASIDE" as const,
+      cadence: "YEARLY" as const,
+      dueDate: new Date(Date.UTC(2024, 1, 29)),
+    };
+    expect(nextDue(leapDay, november)).toBe("2027-02-28");
+    expect(nextDue(leapDay, new Date(Date.UTC(2027, 10, 1)))).toBe("2028-02-29");
+  });
+
   it("uses a dated balance's due date", () => {
     expect(
       nextDue({ ...base, kind: "BALANCE", cadence: null, dueDate: new Date(Date.UTC(2027, 5, 1)) }, november),
