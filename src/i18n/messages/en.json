@@ -96,7 +96,7 @@
         }
       },
       "breakdown": "Breakdown",
-      "leftOver": "Left over from {month}",
+      "leftOver": "Unassigned from {month}",
       "inflow": "Inflow: Ready to Assign in {month}",
       "cashOverspending": "Cash overspending in {month}",
       "assigned": "Assigned in {month}",
@@ -108,7 +108,7 @@
     },
     "monthSummary": {
       "title": "Month summary",
-      "carriedOver": "Carried Over",
+      "carriedOver": "Left in categories from {month}",
       "assigned": "Assigned",
       "activity": "Activity",
       "available": "Available",
