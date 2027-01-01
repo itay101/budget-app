@@ -85,6 +85,17 @@ describe("needFor", () => {
         needed: 0,
       });
     });
+
+    it("asks for the full amount in a future month, whatever is carried in (ADR 0048)", () => {
+      expect(needFor(monthlyRefill, { carriedIn: $(500), assigned: $(100), future: true }, oct)).toMatchObject({
+        ask: $(400),
+        needed: $(300),
+      });
+    });
+
+    it("leaves a Set aside unchanged in a future month", () => {
+      expect(needFor(monthlySetAside, { carriedIn: $(500), assigned: 0, future: true }, oct).ask).toBe($(400));
+    });
   });
 
   describe("weekly", () => {
@@ -131,6 +142,14 @@ describe("needFor", () => {
 
     it("asks for the whole remainder in the due month", () => {
       expect(needFor(yearly, { carriedIn: $(3000), assigned: 0 }, utc(2027, 3)).ask).toBe($(600));
+    });
+
+    it("counts nothing carried in toward the amount in a future month (ADR 0048)", () => {
+      // Oct..Mar = 6 months; the whole $3,600 -> $600 a month.
+      expect(needFor(yearly, { carriedIn: $(1800), assigned: 0, future: true }, oct)).toMatchObject({
+        ask: $(600),
+        goal: { have: 0, amount: $(3600) },
+      });
     });
 
     it("starts the next cycle the month after the due date", () => {
@@ -436,8 +455,116 @@ describe("parseTargetInput", () => {
     ["a yearly due date that isn't a date", { kind: "REFILL", cadence: "YEARLY", amount: "1", dueDate: "2027-02-30" }, "due date"],
     ["a dated balance with no due month", { kind: "BALANCE", amount: "1", dated: "true" }, "due month"],
     ["a dated balance with a bad due month", { kind: "BALANCE", amount: "1", dated: "true", dueMonth: "2027-13" }, "due month"],
+    ["custom with no due date", { kind: "SET_ASIDE", cadence: "CUSTOM", amount: "1" }, "custom target needs a due date"],
+    ["custom every 0 months", { kind: "SET_ASIDE", cadence: "CUSTOM", amount: "1", dueDate: "2027-03-15", repeatEvery: "0", repeatUnit: "MONTHS" }, "1 to 12"],
+    ["custom every 13 months", { kind: "SET_ASIDE", cadence: "CUSTOM", amount: "1", dueDate: "2027-03-15", repeatEvery: "13", repeatUnit: "MONTHS" }, "1 to 12"],
+    ["custom repeat with no unit", { kind: "SET_ASIDE", cadence: "CUSTOM", amount: "1", dueDate: "2027-03-15", repeatEvery: "2" }, "months or years"],
   ])("rejects %s", (_, input, message) => {
     expect(() => parseTargetInput(input)).toThrow(message);
+  });
+});
+
+describe("custom targets (ADR 0049)", () => {
+  const oct = utc(2026, 10);
+  // Due Mar 15, 2027, set up in October 2026.
+  const custom = (partial: Partial<Target>): Target =>
+    target({ kind: "SET_ASIDE", cadence: "CUSTOM", amount: $(300), dueDate: utc(2027, 3, 15), startMonth: oct, ...partial });
+  const assigned = (entries: [string, number][]) => new Map(entries);
+
+  describe("set aside, every 6 months", () => {
+    const everySix = custom({ repeatMonths: 6 });
+
+    it("spreads the amount over the months to the first due date, like YNAB's $300 every six months", () => {
+      expect(needFor(everySix, { carriedIn: 0, assigned: 0 }, oct)).toMatchObject({
+        ask: $(50),
+        needed: $(50),
+        goal: { have: 0, amount: $(300) },
+      });
+    });
+
+    it("counts what was set aside earlier this period, not the balance", () => {
+      const byMonth = assigned([["2026-10", $(50)], ["2026-11", $(50)]]);
+      // $200 left over Dec..Mar (4 months), even though $80 was spent.
+      expect(needFor(everySix, { carriedIn: $(20), assigned: $(50), assignedByMonth: byMonth }, utc(2026, 12))).toMatchObject({
+        ask: $(50),
+        needed: 0,
+        goal: { have: $(150), amount: $(300) },
+      });
+    });
+
+    it("starts the next period the month after the due month, without last period's money", () => {
+      const byMonth = assigned(["2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"].map((k) => [k, $(50)]));
+      // April 2027: next due September 2027, six months counting April.
+      expect(needFor(everySix, { carriedIn: $(300), assigned: 0, assignedByMonth: byMonth }, utc(2027, 4)).ask).toBe($(50));
+      expect(nextDue(everySix, utc(2027, 4))).toBe("2027-09-15");
+    });
+
+    it("spreads a first due date further than one period over every month from the start", () => {
+      const farAway = custom({ repeatMonths: 6, dueDate: utc(2028, 3, 15), amount: $(1800) });
+      // Oct 2026..Mar 2028 is 18 months.
+      expect(needFor(farAway, { carriedIn: 0, assigned: 0 }, oct).ask).toBe($(100));
+      const byMonth = assigned([["2026-10", $(100)]]);
+      expect(needFor(farAway, { carriedIn: 0, assigned: 0, assignedByMonth: byMonth }, utc(2026, 11)).goal).toEqual({
+        have: $(100),
+        amount: $(1800),
+      });
+    });
+  });
+
+  it("repeats every 2 years when it's 24 months", () => {
+    const everyTwoYears = custom({ repeatMonths: 24, amount: $(2400) });
+    expect(needFor(everyTwoYears, { carriedIn: 0, assigned: 0 }, utc(2027, 4)).ask).toBe($(100));
+    expect(nextDue(everyTwoYears, utc(2027, 4))).toBe("2029-03-15");
+  });
+
+  it("refills up to the amount from what's carried in, or the whole amount in a future month", () => {
+    const everyTwo = custom({ kind: "REFILL", repeatMonths: 2, amount: $(200), dueDate: utc(2026, 11, 10) });
+    // Oct..Nov = 2 months; $200 - $50 carried in = $150.
+    expect(needFor(everyTwo, { carriedIn: $(50), assigned: 0 }, oct).ask).toBe($(75));
+    expect(needFor(everyTwo, { carriedIn: $(50), assigned: 0, future: true }, oct).ask).toBe($(100));
+  });
+
+  it("clamps a due day past the month's end", () => {
+    expect(nextDue(custom({ repeatMonths: 1, dueDate: utc(2027, 1, 31) }), utc(2027, 2))).toBe("2027-02-28");
+  });
+
+  describe("one-time (no repeat)", () => {
+    const once = custom({ repeatMonths: null });
+
+    it("sets aside by the due date, counting what was assigned since it started", () => {
+      const byMonth = assigned([["2026-10", $(100)]]);
+      expect(needFor(once, { carriedIn: 0, assigned: 0, assignedByMonth: byMonth }, utc(2026, 11)).ask).toBe($(40));
+    });
+
+    it("fills up to the amount from the balance", () => {
+      expect(needFor(custom({ kind: "REFILL", repeatMonths: null }), { carriedIn: $(120), assigned: 0 }, oct).ask).toBe($(30));
+    });
+
+    it("is no longer in effect after its due month", () => {
+      const rows: TargetRow[] = [{ ...once, startMonth: oct }];
+      expect(effectiveTarget(rows, utc(2027, 3))).not.toBeNull();
+      expect(effectiveTarget(rows, utc(2027, 4))).toBeNull();
+    });
+  });
+
+  it("parses every N months or years into months, and no repeat as null", () => {
+    const base = { kind: "SET_ASIDE", cadence: "CUSTOM", amount: "300", dueDate: "2027-03-15" };
+    expect(parseTargetInput({ ...base, repeatEvery: "6", repeatUnit: "MONTHS" }).repeatMonths).toBe(6);
+    expect(parseTargetInput({ ...base, repeatEvery: "2", repeatUnit: "YEARS" }).repeatMonths).toBe(24);
+    expect(parseTargetInput(base)).toEqual({
+      kind: "SET_ASIDE",
+      cadence: "CUSTOM",
+      amount: $(300),
+      weekday: null,
+      dueDay: null,
+      dueDate: utc(2027, 3, 15),
+      repeatMonths: null,
+    });
+  });
+
+  it("is overfunded by what's assigned over this month's ask, like a yearly target", () => {
+    const everySix = custom({ kind: "REFILL", repeatMonths: 6 });
+    expect(overfundedBy(everySix, { ask: $(50), needed: 0 }, { carriedIn: $(500), assigned: $(80) }, oct)).toBe($(30));
   });
 });
 
@@ -488,6 +615,12 @@ describe("overfundedBy", () => {
   it("for a monthly Refill or an undated balance, is what's funded over the amount", () => {
     expect(overfundedBy({ ...base, kind: "REFILL", cadence: "MONTHLY" }, need(0), { carriedIn: 40_000, assigned: 30_000 }, november)).toBe(20_000);
     expect(overfundedBy({ ...base, kind: "BALANCE", cadence: null }, need(0), { carriedIn: 45_000, assigned: 10_000 }, november)).toBe(5_000);
+  });
+
+  it("for a Refill in a future month, counts only what's assigned (ADR 0048)", () => {
+    const refill = { ...base, kind: "REFILL", cadence: "MONTHLY" } as const;
+    expect(overfundedBy(refill, need(50_000), { carriedIn: 40_000, assigned: 60_000, future: true }, november)).toBe(10_000);
+    expect(overfundedBy(refill, need(50_000), { carriedIn: 40_000, assigned: 30_000, future: true }, november)).toBe(0);
   });
 
   it("is 0 without a target or when nothing is over", () => {

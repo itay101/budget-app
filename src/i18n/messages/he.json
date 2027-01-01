@@ -277,7 +277,11 @@
         "yearly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה, עד {due}",
         "yearlyNoDate": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה",
         "monthly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש",
-        "monthlyBy": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש, עד ה־{day} בחודש"
+        "monthlyBy": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש, עד ה־{day} בחודש",
+        "monthlyLastDay": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל חודש, עד סוף החודש",
+        "customMonths": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} {every, plural, one {בכל חודש} two {כל חודשיים} other {כל # חודשים}}, לראשונה עד {due}",
+        "customYears": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} {every, plural, one {בכל שנה} two {כל שנתיים} other {כל # שנים}}, לראשונה עד {due}",
+        "customOnce": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} עד {due}"
       },
       "due": {
         "byMonth": "עד {month}",
@@ -285,7 +289,8 @@
         "weekly": "בכל {weekday}",
         "yearly": "עד {date}",
         "byDay": "עד ה־{day} בחודש",
-        "thisMonth": "החודש"
+        "thisMonth": "החודש",
+        "lastDay": "עד סוף החודש"
       },
       "history": {
         "range": "{from} – {to}",
@@ -317,24 +322,16 @@
       "remove": "הסרה",
       "kindLabel": "סוג היעד",
       "kinds": {
-        "SET_ASIDE": "הפרשה",
-        "REFILL": "השלמה עד",
-        "BALANCE_DATED": "יתרה עד תאריך",
         "PAY_OFF": "פירעון היתרה עד תאריך",
-        "PAY_MONTHLY": "סכום קבוע לתשלום בכל חודש",
-        "BALANCE": "יתרה ללא תאריך"
+        "PAY_MONTHLY": "סכום קבוע לתשלום בכל חודש"
       },
       "amount": "סכום",
-      "repeats": "חוזר",
       "weekly": "כל שבוע",
       "monthly": "כל חודש",
       "yearly": "כל שנה",
-      "byMonth": "עד חודש",
       "payOffBy": "לפרוע עד",
       "every": "בכל",
       "dueDate": "תאריך יעד",
-      "dueDay": "יום בחודש (לא חובה)",
-      "dueDayPlaceholder": "למשל 15",
       "appliesOnwards": "חל מ<strong>{from}</strong> והלאה.",
       "appliesUntil": "חל מ<strong>{from}</strong> עד {until}.",
       "earlierKeep": "{month} והחודשים שלפניו נשארים עם: {target}.",
@@ -348,7 +345,33 @@
       "needed": "חסר",
       "fundedSoFar": "מומן עד כה",
       "due": "מועד",
-      "wholeTarget": "היעד כולו"
+      "wholeTarget": "היעד כולו",
+      "cadenceLabel": "כל כמה זמן",
+      "custom": "מותאם אישית",
+      "by": "עד",
+      "lastDay": "היום האחרון בחודש",
+      "dueOn": "תאריך יעד",
+      "dueOnOptional": "תאריך יעד (לא חובה)",
+      "repeat": "חוזר",
+      "repeatEvery": "חוזר כל",
+      "repeatUnits": {
+        "MONTHS": "חודשים",
+        "YEARS": "שנים"
+      },
+      "behaviorLabel": {
+        "WEEKLY": "בשבוע הבא אני רוצה",
+        "MONTHLY": "בחודש הבא אני רוצה",
+        "YEARLY": "בשנה הבאה אני רוצה",
+        "REPEAT": "בפעם הבאה אני רוצה",
+        "ONCE": "אני רוצה"
+      },
+      "behaviors": {
+        "setAsideAnother": "להפריש עוד {amount}",
+        "refillUpTo": "להשלים עד {amount}",
+        "setAside": "להפריש {amount}",
+        "fillUpTo": "למלא עד {amount}",
+        "haveBalance": "שתהיה יתרה של {amount}"
+      }
     },
     "reorder": {
       "moveUp": "הזזה למעלה",
@@ -840,6 +863,9 @@
     "weeklyTargetNeedsWeekday": "יעד שבועי צריך יום בשבוע",
     "dueDayRange": "יום היעד צריך להיות בין 1 ל־31",
     "yearlyTargetNeedsDate": "יעד שנתי צריך תאריך יעד",
+    "customTargetNeedsDate": "יעד מותאם אישית צריך תאריך יעד",
+    "repeatEveryRange": "יעד מותאם אישית חוזר כל 1 עד 12 חודשים או שנים",
+    "chooseRepeatUnit": "בחרו חודשים או שנים לחזרה",
     "expectedIncomeNegative": "ההכנסה הצפויה צריכה להיות 0 או יותר",
     "accountNameRequired": "צריך לתת לחשבון שם",
     "dateRequired": "צריך לבחור תאריך",
