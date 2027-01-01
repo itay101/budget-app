@@ -1556,6 +1556,19 @@
     "details": "{rate}% interest · {payment} a month",
     "escrowIncluded": "includes {escrow} escrow and fees",
     "pairedCategory": "Payments come from {category}",
-    "noPairedCategory": "No payments category yet"
+    "noPairedCategory": "No payments category yet",
+    "simulator": {
+      "title": "Payoff simulator",
+      "payment": "Monthly payment",
+      "extra": "One-time extra payment",
+      "payOffBy": "Pay off by",
+      "enterPayment": "Enter a monthly payment to see when the loan is paid off.",
+      "paidOff": "Paid off in {months, plural, one {# month} other {# months}}, by {month}",
+      "totalInterest": "Interest until then: {interest}",
+      "neverPaidOff": "This payment doesn't cover the monthly interest, so the loan is never paid off.",
+      "extraSaves": "The extra payment saves {interest} in interest and {months, plural, one {# month} other {# months}}",
+      "paymentForDate": "Pay {payment} a month to pay it off by {month}",
+      "pickLaterMonth": "Pick this month or a later one."
+    }
   }
 }
