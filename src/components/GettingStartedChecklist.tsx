@@ -306,23 +306,24 @@ function AccountStep({
           <Link href="/statements" className={`mt-200 inline-block ${primaryButton}`}>
             {t(resume ? "statementResume" : "statementUpload")}
           </Link>
-          {formOpen ? (
-            <ManualAccountForm isPending={isPending} onCreate={onCreate} onCancel={() => onOpenForm(false)} />
-          ) : (
-            <p className="mt-200 flex flex-wrap items-center gap-2 text-small text-neutral-600">
-              {t("accountByHand")}
-              <button type="button" onClick={() => onOpenForm(true)} className={quietButton}>
-                {t("addAccount")}
-              </button>
-            </p>
-          )}
+          {!resume &&
+            (formOpen ? (
+              <ManualAccountForm isPending={isPending} onCreate={onCreate} onCancel={() => onOpenForm(false)} />
+            ) : (
+              <p className="mt-200 flex flex-wrap items-center gap-2 text-small text-neutral-600">
+                {t("accountByHand")}
+                <button type="button" onClick={() => onOpenForm(true)} className={quietButton}>
+                  {t("addAccount")}
+                </button>
+              </p>
+            ))}
         </>
       )}
-      {steps.account && resume && (
+      {steps.account && statement === "start" && (
         <p className="text-small text-neutral-600">
-          {t("statementContinueHint")}{" "}
+          {t("statementLaterHint")}{" "}
           <Link href="/statements" className="font-medium text-brand-700 hover:underline">
-            {t("statementResume")}
+            {t("statementLater")}
           </Link>
         </p>
       )}

@@ -1472,8 +1472,7 @@
     "balance": "Today's balance",
     "balanceHint": "Use the balance your bank shows today. For a credit card, enter what you owe as a negative number.",
     "addAccount": "Add account",
-    "statementResumeHint": "You have an analysis saved. Pick it up where you left off.",
-    "statementResume": "Pick up the analysis",
+    "statementResumeHint": "You have an analysis saved. Pick it up to choose your categories and goals.",
     "assignTitle": {
       "shekel": "Assign every shekel",
       "dollar": "Assign every dollar",
@@ -1487,6 +1486,8 @@
     "assignAfterAccount": "Once you add an account, its money shows in Ready to Assign, ready to split across your categories.",
     "statementUpload": "Upload bank statement",
     "accountByHand": "Rather add an account yourself?",
-    "statementContinueHint": "Your statement analysis is saved."
+    "statementLaterHint": "Categories and targets can come from your bank statement too.",
+    "statementLater": "Suggest from my statement",
+    "statementResume": "Pick up the analysis"
   }
 }

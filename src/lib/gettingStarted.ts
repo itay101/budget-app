@@ -124,21 +124,42 @@ export async function hideGettingStarted(budgetId: string, now: Date = new Date(
 /**
  * The statement side of the account step (#345, #370, ADR 0038): "Set up
  * from your bank statement" opens the Statement Tool, which opens the bank
- * account and its cards, so the step is ticked by the account like any
- * other. What it reads here is whether an analysis is saved (ADR 0032), so
- * it can offer to pick that one up instead of starting over, before the
- * account and after it.
+ * account and its cards. What it reads here is the analysis saved on the
+ * Budget (ADR 0032): none ("start"), saved and not yet applied ("resume"),
+ * or applied to the budget ("applied"). The analysis is saved once the
+ * accounts are opened (#382), so "resume" means the categories and goals
+ * are still to come: the step waits for them, and offers to continue.
  */
-export type StatementStep = "start" | "resume";
+export type StatementStep = "start" | "resume" | "applied";
 
-export function statementStep(savedAnalysisAt: Date | null): StatementStep {
-  return savedAnalysisAt === null ? "start" : "resume";
+export function statementStep(saved: { applied: boolean } | null): StatementStep {
+  if (saved === null) return "start";
+  return saved.applied ? "applied" : "resume";
 }
 
-/** When the Budget's Statement Tool analysis was last saved, if it is. */
-export async function savedStatementAnalysisAt(budgetId: string): Promise<Date | null> {
-  const row = await prisma.statementAnalysis.findUnique({ where: { budgetId }, select: { updatedAt: true } });
-  return row?.updatedAt ?? null;
+/** The Budget's saved Statement Tool analysis, if any: only whether its plan was applied. */
+export async function savedStatementAnalysis(budgetId: string): Promise<{ applied: boolean } | null> {
+  const row = await prisma.statementAnalysis.findUnique({ where: { budgetId }, select: { data: true } });
+  if (!row) return null;
+  const data = row.data;
+  return { applied: typeof data === "object" && data !== null && !Array.isArray(data) && data.applied === true };
+}
+
+/**
+ * Marks the Budget's saved analysis as applied once its plan is added to
+ * the budget (#382), so the checklist's statement step ticks. Nothing to
+ * mark when none is saved.
+ */
+export async function markStatementAnalysisApplied(budgetId: string): Promise<void> {
+  const row = await prisma.statementAnalysis.findUnique({ where: { budgetId }, select: { data: true } });
+  const data = row?.data;
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return;
+  await prisma.statementAnalysis.update({ where: { budgetId }, data: { data: { ...data, applied: true } } });
+}
+
+/** The account step is done once the Budget has an account, unless an analysis is still on its way to categories and goals (#382). */
+export function accountStepDone(account: boolean, statement: StatementStep): boolean {
+  return account && statement !== "resume";
 }
 
 /** How many open accounts the Budget has. */

@@ -11,6 +11,7 @@ import { callPayeeSorting } from "@/lib/payeeSortingCall";
 import { UserError } from "@/lib/userError";
 import { parseApplyPlan } from "@/lib/statementApply";
 import { parseSavedAnalysis } from "@/lib/statementAnalysis";
+import { markStatementAnalysisApplied } from "@/lib/gettingStarted";
 import { currentBudgetMonth } from "@/lib/budgetMonth";
 import { createAccountRecord } from "../accounts/createAccountRecord";
 import { applyPlanRecords, type AppliedPlan } from "./applyStatementPlan";
@@ -121,7 +122,8 @@ export async function openStatementCards(
  * review step (#344, docs/adr/0031). Add only: nothing is deleted or
  * renamed, a category name the Budget has is used rather than duplicated,
  * and its target is replaced only when the user ticked to. Targets start
- * this month. All or nothing, in one transaction.
+ * this month. All or nothing, in one transaction. The saved analysis is
+ * then marked applied, which ticks the checklist's statement step (#382).
  */
 export async function applyStatementPlan(formData: FormData): Promise<AppliedPlan> {
   const { user, budget } = await requireBudgetAccess(String(formData.get("budgetId") ?? ""));
@@ -130,6 +132,7 @@ export async function applyStatementPlan(formData: FormData): Promise<AppliedPla
     (tx) => applyPlanRecords(tx, { budgetId: budget.id, actorId: user.id, month: currentBudgetMonth(), plan }),
     { timeout: 30_000 },
   );
+  await markStatementAnalysisApplied(budget.id);
   revalidatePath("/budget");
   revalidatePath("/statements");
   return result;
