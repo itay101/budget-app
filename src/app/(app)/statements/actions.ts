@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireBudgetAccess } from "@/lib/authorization";
 import { parseDetectionSample, type RawColumnDetection } from "@/lib/importColumnDetection";
 import { callColumnDetection } from "@/lib/importColumnDetectionCall";
-import { parseCardsToOpen, splitNewCards } from "@/lib/statementCards";
+import { isAccountNameTaken, parseBankToOpen, parseCardsToOpen, splitNewCards, type BankToOpen } from "@/lib/statementCards";
 import { parseSortNames } from "@/lib/payeeSorting";
 import { callPayeeSorting } from "@/lib/payeeSortingCall";
 import { UserError } from "@/lib/userError";
@@ -44,30 +44,57 @@ export async function sortStatementPayees(input: { budgetId: string; names: stri
   return callPayeeSorting(names);
 }
 
+/** The bank account from the cards step's `bank` field, if it sent one. */
+function bankFromForm(formData: FormData): BankToOpen | null {
+  const raw = formData.get("bank");
+  if (raw === null || raw === "") return null;
+  const bank = parseBankToOpen(String(raw));
+  if (!bank) throw new UserError("statementCardsInvalid");
+  return bank;
+}
+
 /**
- * Opens the cards the user confirmed on the statement tool's cards step
- * (#342, plan #336) as Credit Card accounts, each with the amount owed
- * today as its Starting Balance (parseCardsToOpen). Add only: a card whose
- * name the Budget already has is skipped, never merged or replaced. All or
- * nothing, in one transaction.
+ * Opens what the user confirmed on the statement tool's cards step (#342,
+ * plan #336): the bank account the statement is from, as a Checking account
+ * with today's balance (#370, ADR 0038), and the cards it paid as Credit
+ * Card accounts, each with the amount owed today as its Starting Balance
+ * (parseCardsToOpen). Either may be left out, not both. Add only: an
+ * account whose name the Budget already has is skipped, never merged or
+ * replaced. All or nothing, in one transaction.
  */
 export async function openStatementCards(
   formData: FormData,
-): Promise<{ opened: { id: string; name: string }[]; skipped: string[] }> {
+): Promise<{ bank: { id: string; name: string } | null; opened: { id: string; name: string }[]; skipped: string[] }> {
   const { user, budget } = await requireBudgetAccess(String(formData.get("budgetId") ?? ""));
-  const cards = parseCardsToOpen(String(formData.get("cards") ?? ""));
-  if (!cards) throw new UserError("statementCardsInvalid");
+  const bank = bankFromForm(formData);
+  const rawCards = String(formData.get("cards") ?? "[]");
+  const cards = rawCards === "[]" ? [] : parseCardsToOpen(rawCards);
+  if (!cards || (cards.length === 0 && !bank)) throw new UserError("statementCardsInvalid");
 
   const existing = await prisma.account.findMany({
     where: { budgetId: budget.id },
     select: { name: true },
   });
+  const existingNames = existing.map((a) => a.name);
+  const bankTaken = bank !== null && isAccountNameTaken(bank.name, existingNames);
   const { toOpen, skipped } = splitNewCards(
     cards,
-    existing.map((a) => a.name),
+    bank && !bankTaken ? [...existingNames, bank.name] : existingNames,
   );
+  if (bank && bankTaken) skipped.unshift(bank.name);
 
-  const opened = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
+    let openedBank: { id: string; name: string } | null = null;
+    if (bank && !bankTaken) {
+      const id = await createAccountRecord(tx, {
+        budgetId: budget.id,
+        actorId: user.id,
+        name: bank.name,
+        type: "CHECKING",
+        balance: bank.balance,
+      });
+      openedBank = { id, name: bank.name };
+    }
     const ids: { id: string; name: string }[] = [];
     for (const card of toOpen) {
       const id = await createAccountRecord(tx, {
@@ -79,14 +106,14 @@ export async function openStatementCards(
       });
       ids.push({ id, name: card.name });
     }
-    return ids;
+    return { bank: openedBank, opened: ids };
   });
 
   revalidatePath("/accounts/all");
   revalidatePath("/accounts");
   revalidatePath("/budget");
   revalidatePath("/statements");
-  return { opened, skipped };
+  return { ...result, skipped };
 }
 
 /**
