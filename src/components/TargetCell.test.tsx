@@ -88,8 +88,9 @@ describe("TargetCell", () => {
     expect(onToggle).not.toHaveBeenCalled();
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     expect(dialog.querySelector<HTMLInputElement>('input[name="amount"]')!.value).toBe("150.00");
-    const into = [...dialog.querySelectorAll('[role="radio"]')].find((b) => b.textContent?.startsWith("Into"))!;
-    expect(into.getAttribute("aria-checked")).toBe("true");
+    // It only brings money in, so there's no Out of / Into switch, like YNAB.
+    expect(dialog.querySelector('[role="radiogroup"]')).toBeNull();
+    expect(dialog.querySelector("label[for='other-rent']")!.textContent).toBe("From");
     expect(dialog.querySelector<HTMLSelectElement>('select[name="other"]')!.options[0].textContent).toContain("Ready to Assign");
   });
 
