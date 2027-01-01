@@ -1,9 +1,10 @@
 /**
  * @jest-environment jsdom
  *
- * Covers #345: the Getting started checklist's optional statement step
- * links to the Statement Tool, offers to pick up a saved analysis, and
- * isn't counted in the checklist's progress. Rendered with a react-dom
+ * Covers #345 and #370: the Getting started checklist's second step is
+ * "Set up from your bank statement", which links to the Statement Tool,
+ * offers to pick up a saved analysis and keeps adding an account by hand
+ * as a way round. Rendered with a react-dom
  * client root + act, like MonthHeader.test.tsx; next/link is a plain <a>.
  */
 import { act, type ReactNode } from "react";
@@ -30,7 +31,7 @@ afterEach(() => {
   container.remove();
 });
 
-function render(statement: StatementStep) {
+function render(statement: StatementStep, account = false) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
@@ -38,7 +39,7 @@ function render(statement: StatementStep) {
     root.render(
       <GettingStartedChecklist
         budgetId="budget-1"
-        steps={{ budget: true, account: false, assigned: false }}
+        steps={{ budget: true, account, assigned: false }}
         statement={statement}
         setup={{ name: "My budget", currency: "USD", locale: "en", summary: "In US dollars, with the app in English." }}
         options={{ currencies: [], locales: [] }}
@@ -56,13 +57,21 @@ function statementLink() {
 }
 
 describe("GettingStartedChecklist's statement step", () => {
-  it("links to the statement tool as an optional step after the account", () => {
+  it("makes uploading the bank statement the step that adds the first account", () => {
     render("start");
     const items = Array.from(container.querySelectorAll("li")).map((li) => li.textContent ?? "");
-    expect(items[1]).toContain("Add your first account");
-    expect(items[2]).toContain("Get suggestions from your bank statement");
-    expect(items[2]).toContain("Optional");
-    expect(statementLink()?.textContent).toBe("Open the statement tool");
+    expect(items).toHaveLength(3);
+    expect(items[1]).toContain("Set up from your bank statement");
+    expect(items[1]).not.toContain("Optional");
+    expect(statementLink()?.textContent).toBe("Upload bank statement");
+  });
+
+  it("keeps adding an account by hand as a way round", () => {
+    render("start");
+    const byHand = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Add account");
+    expect(byHand).toBeDefined();
+    act(() => byHand!.click());
+    expect(container.querySelector('input[name="name"]')).not.toBeNull();
   });
 
   it("offers to pick up a saved analysis", () => {
@@ -71,8 +80,9 @@ describe("GettingStartedChecklist's statement step", () => {
     expect(statementLink()?.textContent).toBe("Pick up the analysis");
   });
 
-  it("isn't counted in the checklist's progress", () => {
-    render("start");
-    expect(container.textContent).toContain("1 of 3 steps to a working budget");
+  it("still offers the saved analysis once the account is open", () => {
+    render("resume", true);
+    expect(container.textContent).toContain("2 of 3 steps to a working budget");
+    expect(statementLink()?.textContent).toBe("Pick up the analysis");
   });
 });

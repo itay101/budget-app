@@ -5,6 +5,7 @@ import {
   findStatementCards,
   isAccountNameTaken,
   matchCardIssuer,
+  parseBankToOpen,
   parseCardsToOpen,
   splitNewCards,
   statementMonthCount,
@@ -180,5 +181,23 @@ describe("cardChargeOf", () => {
   it("gives the card a bank row charges, keyed like findStatementCards", () => {
     expect(cardChargeOf({ payeeName: "ישראכרט", memo: "1234" })).toEqual({ key: "isracard:1234", issuer: "isracard", lastDigits: "1234" });
     expect(cardChargeOf({ payeeName: "Salary", memo: "" })).toBeNull();
+  });
+});
+
+describe("parseBankToOpen", () => {
+  it("reads the name and today's balance in milliunits, keeping an overdraft's sign", () => {
+    expect(parseBankToOpen(JSON.stringify({ name: " Checking ", balance: 1234.5 }))).toEqual({
+      name: "Checking",
+      balance: 1_234_500,
+    });
+    expect(parseBankToOpen(JSON.stringify({ name: "עו״ש", balance: -250 }))).toEqual({ name: "עו״ש", balance: -250_000 });
+  });
+
+  it("refuses a missing name, a missing number or malformed JSON", () => {
+    expect(parseBankToOpen("not json")).toBeNull();
+    expect(parseBankToOpen("null")).toBeNull();
+    expect(parseBankToOpen(JSON.stringify({ name: "  ", balance: 1 }))).toBeNull();
+    expect(parseBankToOpen(JSON.stringify({ name: "Checking", balance: "lots" }))).toBeNull();
+    expect(parseBankToOpen(JSON.stringify({ name: "x".repeat(101), balance: 1 }))).toBeNull();
   });
 });

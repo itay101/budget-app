@@ -3,9 +3,10 @@ import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../playwright.config";
 
 /**
- * The Getting started checklist's optional statement step (#345, plan
- * #336): it opens the Statement Tool, offers to pick up an analysis saved
- * on the Budget (ADR 0032), and isn't counted in the checklist's progress.
+ * The Getting started checklist's statement step (#345, plan #336), now
+ * "Set up from your bank statement" in place of adding the first account
+ * (#370, ADR 0038): it opens the Statement Tool and offers to pick up an
+ * analysis saved on the Budget (ADR 0032).
  */
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
@@ -19,7 +20,7 @@ test.describe("getting started statement step", () => {
     await prisma.$disconnect();
   });
 
-  test("the optional step opens the statement tool and offers a saved analysis", async ({ page }) => {
+  test("the statement step opens the statement tool and offers a saved analysis", async ({ page }) => {
     await prisma.user.upsert({
       where: { id: FRESH_ID },
       create: { id: FRESH_ID, email: FRESH_EMAIL, locale: "en" },
@@ -34,11 +35,10 @@ test.describe("getting started statement step", () => {
     await expect(page).toHaveURL(/\/budget$/);
 
     const checklist = page.getByRole("region", { name: "Getting started" });
-    await expect(checklist.getByText("Get suggestions from your bank statement")).toBeVisible();
-    await expect(checklist.getByText("Optional", { exact: true })).toBeVisible();
+    await expect(checklist.getByText("Set up from your bank statement")).toBeVisible();
     await expect(checklist.getByText("1 of 3 steps to a working budget")).toBeVisible();
 
-    await checklist.getByRole("link", { name: "Open the statement tool" }).click();
+    await checklist.getByRole("link", { name: "Upload bank statement" }).click();
     await expect(page).toHaveURL(/\/statements$/);
     await expect(page.getByRole("heading", { name: "Suggest from statements" })).toBeVisible();
 

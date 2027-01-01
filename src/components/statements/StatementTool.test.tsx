@@ -64,7 +64,9 @@ afterEach(() => {
 
 function render({
   columnDetection = false,
-  accountNames = [] as string[],
+  // An account of another name: the bank account row starts unticked, as on
+  // a Budget that's already set up. A Budget with none ticks it (#370).
+  accountNames = ["Savings"] as string[],
   existingCategories = [] as { name: string; hasTarget: boolean }[],
   savedAnalysis = null as SavedAnalysis | null,
 } = {}) {
@@ -271,6 +273,40 @@ describe("StatementTool", () => {
     const payees = container.querySelectorAll('[data-testid="spending-payee"]');
     expect(payees).toHaveLength(1);
     expect(payees[0].textContent).toContain("Card charges with no statement added");
+  });
+
+  it("on a Budget with no account, opens the bank account with today's balance alongside the cards", async () => {
+    open.mockResolvedValue({
+      bank: { id: "acc-0", name: "Checking" },
+      opened: [{ id: "acc-1", name: "Isracard 1234" }],
+      skipped: [],
+    });
+    render({ accountNames: [] });
+    await chooseFile();
+    act(() => button("Find my cards").click());
+
+    const bank = container.querySelector('[data-testid="statement-bank"]')!;
+    expect(bank.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+    expect(bank.querySelector<HTMLInputElement>('input[aria-label="Bank account name"]')!.value).toBe("Checking");
+    type(bank.querySelector<HTMLInputElement>('input[type="number"]')!, "-250");
+    expect(button("Skip, open nothing")).toBeDefined();
+    await act(async () => button("Open the bank account and 1 card").click());
+
+    const sent = open.mock.calls[0][0] as FormData;
+    expect(JSON.parse(String(sent.get("bank")))).toEqual({ name: "Checking", balance: -250 });
+    expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard 1234", owed: 0 }]);
+    expect(container.textContent).toContain("The bank account and 1 card are open.");
+    expect(container.querySelector('a[href="/accounts/acc-0"]')).not.toBeNull();
+  });
+
+  it("sends no bank account when the user unticks it", async () => {
+    render({ accountNames: [] });
+    await chooseFile();
+    act(() => button("Find my cards").click());
+    const box = container.querySelector<HTMLInputElement>('[data-testid="statement-bank"] input[type="checkbox"]')!;
+    act(() => box.click());
+    await act(async () => button("Open 1 card").click());
+    expect((open.mock.calls[0][0] as FormData).get("bank")).toBe("");
   });
 
   it("offers a card the Budget already has as already open, and lets the user add one", async () => {

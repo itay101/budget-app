@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 export type GettingStartedSteps = {
   /** Always true: the checklist only exists on a Budget. */
   budget: boolean;
-  /** An open account on the Budget, now or at some point. */
+  /** An open account on the Budget, now or at some point: the statement step (#370). */
   account: boolean;
   /** Ready to Assign reached zero with an account, now or at some point. */
   assigned: boolean;
@@ -122,14 +122,12 @@ export async function hideGettingStarted(budgetId: string, now: Date = new Date(
 }
 
 /**
- * The optional statement step (#345, plan #336): "Get suggestions from your
- * bank statement", which opens the Statement Tool. It has no tick and isn't
- * one of the three steps, so it never holds the checklist back and isn't
- * counted in its progress; hiding the checklist hides it too. Running the
- * tool is a choice, not part of a working budget, and nothing in the
- * Budget's data shows it was "done": applying suggestions is optional too.
- * What it does read is whether an analysis is saved (ADR 0032), so it can
- * offer to pick that one up instead of starting over.
+ * The statement side of the account step (#345, #370, ADR 0038): "Set up
+ * from your bank statement" opens the Statement Tool, which opens the bank
+ * account and its cards, so the step is ticked by the account like any
+ * other. What it reads here is whether an analysis is saved (ADR 0032), so
+ * it can offer to pick that one up instead of starting over, before the
+ * account and after it.
  */
 export type StatementStep = "start" | "resume";
 
