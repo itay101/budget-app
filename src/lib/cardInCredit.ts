@@ -66,8 +66,11 @@ function splitAcross(cash: number, row: CardRow): { categoryId: string; amount: 
   return parts;
 }
 
+/** Adds to a month's total, dropping the month once it nets to zero. */
 function add(map: Map<string, number>, key: string, amount: number) {
-  if (amount !== 0) map.set(key, (map.get(key) ?? 0) + amount);
+  const total = (map.get(key) ?? 0) + amount;
+  if (total === 0) map.delete(key);
+  else map.set(key, total);
 }
 
 /**
