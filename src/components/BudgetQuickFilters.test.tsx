@@ -1,13 +1,12 @@
 /**
  * @jest-environment jsdom
  *
- * The Underfunded banner and quick filters (#171), rendered the same way as
+ * The quick filters (#171), rendered the same way as
  * MonthHeader.test.tsx, with next/link swapped for a plain anchor.
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QuickFilterBar, UnderfundedBanner } from "@/components/BudgetQuickFilters";
-import type { PlanTotals } from "@/lib/targets";
+import { QuickFilterBar } from "@/components/BudgetQuickFilters";
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -38,54 +37,6 @@ function render(node: ReactNode) {
 }
 
 const text = () => container.textContent?.replace(/[⁦⁩]/g, "");
-const totals = (needed: number, overspending: number): PlanTotals => ({
-  needed,
-  overspending,
-  underfunded: needed + overspending,
-  costToBeMe: 0,
-});
-
-describe("UnderfundedBanner", () => {
-  it("totals what's needed and overspent, and links to the Underfunded filter", () => {
-    render(
-      <UnderfundedBanner
-        totals={totals(850000, 150000)}
-        counts={{ count: 3, hidden: 1, snoozed: 2 }}
-        month="2026-10"
-        filter="all"
-        currency="USD"
-      />,
-    );
-    expect(text()).toContain("$850.00 still needed across 3 categories, plus $150.00 overspending to cover.");
-    expect(text()).toContain("1 hidden included. 2 snoozed not counted.");
-    const link = container.querySelector("a")!;
-    expect(link.textContent).toBe("Show only these");
-    expect(link.getAttribute("href")).toBe("/budget?month=2026-10&filter=underfunded");
-  });
-
-  it("links back to All while the Underfunded filter is on", () => {
-    render(
-      <UnderfundedBanner totals={totals(1000, 0)} counts={{ count: 1, hidden: 0, snoozed: 0 }} month="2026-10" filter="underfunded" currency="USD" />,
-    );
-    expect(text()).toContain("still needed across 1 category.");
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/budget?month=2026-10");
-  });
-
-  it("shows overspending alone, with nothing to filter", () => {
-    render(
-      <UnderfundedBanner totals={totals(0, 20000)} counts={{ count: 0, hidden: 0, snoozed: 0 }} month="2026-10" filter="all" currency="USD" />,
-    );
-    expect(text()).toContain("$20.00 overspending to cover.");
-    expect(container.querySelector("a")).toBeNull();
-  });
-
-  it("says every target is funded when nothing is short", () => {
-    render(
-      <UnderfundedBanner totals={totals(0, 0)} counts={{ count: 0, hidden: 0, snoozed: 1 }} month="2026-10" filter="all" currency="USD" />,
-    );
-    expect(text()).toContain("Every target is funded this month.");
-  });
-});
 
 describe("QuickFilterBar", () => {
   it("links each filter with its count and marks the active one", () => {

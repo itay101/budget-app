@@ -13,7 +13,6 @@ import {
   targetAsOf,
   targetProgress,
   totalNeeded,
-  underfundedBanner,
   type FilterableRow,
   type TargetT,
 } from "./targetDisplay";
@@ -188,10 +187,6 @@ describe("quick filters", () => {
     expect(parseQuickFilter("bogus")).toBe("all");
     expect(parseQuickFilter(["snoozed"])).toBe("all");
     expect(parseQuickFilter(undefined)).toBe("all");
-  });
-
-  it("summarises the banner: underfunded rows, how many are hidden, snoozed ones skipped", () => {
-    expect(underfundedBanner(rows)).toEqual({ count: 3, hidden: 1, snoozed: 1 });
   });
 
   it("totals what a set of rows still needs", () => {

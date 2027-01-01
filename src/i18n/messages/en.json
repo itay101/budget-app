@@ -228,17 +228,6 @@
     "addCategory": {
       "title": "Add category"
     },
-    "underfunded": {
-      "allFunded": "Every target is funded this month.",
-      "needed": "<strong>{amount}</strong> still needed across {count, plural, one {# category} other {# categories}}",
-      "overspending": "<strong>{amount}</strong> overspending to cover",
-      "plusOverspending": ", plus <strong>{amount}</strong> overspending to cover",
-      "end": ".",
-      "hiddenIncluded": "{count} hidden included.",
-      "snoozedNotCounted": "{count} snoozed not counted.",
-      "showAll": "Show all",
-      "showOnlyThese": "Show only these"
-    },
     "quickFilters": {
       "label": "Quick filters",
       "all": "All",

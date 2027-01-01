@@ -217,27 +217,6 @@ export function quickFilterCounts(rows: FilterableRow[]): Record<QuickFilter, nu
   return counts;
 }
 
-export interface UnderfundedBanner {
-  /** Categories still needing money this month, hidden ones included. */
-  count: number;
-  /** How many of those are hidden. */
-  hidden: number;
-  /** Snoozed categories with a target, left out of the total. */
-  snoozed: number;
-}
-
-/** The counts the Underfunded banner shows beside the plan totals. */
-export function underfundedBanner(rows: FilterableRow[]): UnderfundedBanner {
-  const banner = { count: 0, hidden: 0, snoozed: 0 };
-  for (const row of rows) {
-    if (row.snoozed && row.need) banner.snoozed++;
-    if ((row.need?.needed ?? 0) <= 0) continue;
-    banner.count++;
-    if (row.hidden) banner.hidden++;
-  }
-  return banner;
-}
-
 /** What a set of rows still needs this month: a group header's "$X needed". */
 export function totalNeeded(rows: Pick<FilterableRow, "need">[]): number {
   return rows.reduce((sum, row) => sum + (row.need?.needed ?? 0), 0);
