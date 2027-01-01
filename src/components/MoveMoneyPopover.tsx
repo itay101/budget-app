@@ -45,8 +45,8 @@ export function MoveMoneyPopover({
   children,
   defaultDirection = "out",
   defaultAmount,
-  triggerTitle,
-  triggerClassName,
+  triggerStyle,
+  lockDirection,
 }: {
   categoryId: string;
   categoryName: string;
@@ -64,10 +64,10 @@ export function MoveMoneyPopover({
   defaultDirection?: Direction;
   /** Milliunits to fill the amount with, e.g. what a target still needs (#399). */
   defaultAmount?: number;
-  /** The trigger's tooltip; "Move money" when omitted. */
-  triggerTitle?: string;
-  /** The trigger's classes, replacing the default chip or link style. */
-  triggerClassName?: string;
+  /** The trigger's tooltip and classes, replacing "Move money" and the default chip or link style. */
+  triggerStyle?: { title: string; className: string };
+  /** Hide the Out of / Into switch and keep `defaultDirection`, like YNAB's fund and cover popovers (#399). */
+  lockDirection?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [direction, setDirection] = useState<Direction>(defaultDirection);
@@ -77,19 +77,23 @@ export function MoveMoneyPopover({
     onDismiss: () => setDirection(defaultDirection),
   });
 
+  function close() {
+    setOpen(false);
+    setDirection(defaultDirection);
+  }
+
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = moveMoneyFormData(new FormData(e.currentTarget), direction, categoryId);
     startTransition(async () => {
       await transferAvailable(formData);
-      setOpen(false);
-      setDirection(defaultDirection);
+      close();
     });
   }
 
   const availableClass = AVAILABLE_TONE_CLASS[availableTone(available, cashOverspending, creditOverspending)];
   const t = useTranslations("budget.moveMoney");
-  const trigger = triggerLook({ children, available, currency, availableClass, title: triggerTitle, fallbackTitle: t("title"), className: triggerClassName });
+  const trigger = triggerLook({ children, available, currency, availableClass, title: triggerStyle?.title, fallbackTitle: t("title"), className: triggerStyle?.className });
 
   return (
     <>
@@ -103,35 +107,56 @@ export function MoveMoneyPopover({
         {trigger.content}
       </button>
 
-      {open &&
-        position &&
-        createPortal(
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label={t("dialogLabel", { category: categoryName })}
-            style={{ position: "fixed", top: position.top, left: position.left }}
-            className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-start shadow-lg"
-          >
-            <DirectionSwitch direction={direction} categoryName={categoryName} onChange={setDirection} />
-            <MoveMoneyForm
-              categoryId={categoryId}
-              month={month}
-              currency={currency}
-              groups={groups}
-              defaultAmount={defaultAmount}
-              selectLabel={t(otherSideLabel(direction))}
-              pending={pending}
-              onSubmit={handleSubmit}
-              onCancel={() => {
-                setOpen(false);
-                setDirection(defaultDirection);
-              }}
-            />
-          </div>,
-          document.body,
-        )}
+      {open && position && (
+        <MoveMoneyPanel
+          panelRef={panelRef}
+          position={position}
+          label={t("dialogLabel", { category: categoryName })}
+          switcher={<DirectionSwitch direction={direction} categoryName={categoryName} onChange={setDirection} hidden={lockDirection} />}
+        >
+          <MoveMoneyForm
+            categoryId={categoryId}
+            month={month}
+            currency={currency}
+            groups={groups}
+            defaultAmount={defaultAmount}
+            selectLabel={t(otherSideLabel(direction))}
+            pending={pending}
+            onSubmit={handleSubmit}
+            onCancel={close}
+          />
+        </MoveMoneyPanel>
+      )}
     </>
+  );
+}
+
+/** The popover's floating panel, portalled to the body at the trigger's position. */
+function MoveMoneyPanel({
+  panelRef,
+  position,
+  label,
+  switcher,
+  children,
+}: {
+  panelRef: React.Ref<HTMLDivElement>;
+  position: { top: number; left: number };
+  label: string;
+  switcher: ReactNode;
+  children: ReactNode;
+}) {
+  return createPortal(
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label={label}
+      style={{ position: "fixed", top: position.top, left: position.left }}
+      className="z-50 w-64 max-w-[calc(100vw-1rem)] rounded-lg border border-neutral-200 bg-neutral-0 p-3 text-start shadow-lg"
+    >
+      {switcher}
+      {children}
+    </div>,
+    document.body,
   );
 }
 
@@ -197,12 +222,15 @@ function DirectionSwitch({
   direction,
   categoryName,
   onChange,
+  hidden,
 }: {
   direction: Direction;
   categoryName: string;
   onChange: (direction: Direction) => void;
+  hidden?: boolean;
 }) {
   const t = useTranslations("budget.moveMoney");
+  if (hidden) return null;
   return (
     <div
       role="radiogroup"

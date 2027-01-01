@@ -173,9 +173,9 @@ function FundChip({
         groups={assign.groups}
         transferAvailable={assign.transferAvailable}
         defaultDirection="in"
+        lockDirection
         defaultAmount={needed}
-        triggerTitle={title}
-        triggerClassName="max-w-full rounded-full hover:ring-1 hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-brand-700"
+        triggerStyle={{ title, className: "max-w-full rounded-full hover:ring-1 hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-brand-700" }}
       >
         {children}
       </MoveMoneyPopover>
