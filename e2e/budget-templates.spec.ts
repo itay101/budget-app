@@ -74,7 +74,10 @@ test.describe("new budget templates", () => {
     await expect(
       page.getByRole("button", { name: new RegExp(`^${TEMPLATE_BUDGET} \\(`) }),
     ).toBeVisible();
-    await expect(page.getByText("The Simple Life")).toBeVisible();
+    // With no account yet, the budget page shows the first-account prompt
+    // instead of the category table (#369); the seeded groups are checked
+    // in the database below.
+    await expect(page.getByRole("region", { name: "Add your first account" })).toBeVisible();
 
     const groups = await seededGroups(TEMPLATE_BUDGET);
     expect(groups.map((g) => g.name)).toEqual(["The Simple Life"]);
