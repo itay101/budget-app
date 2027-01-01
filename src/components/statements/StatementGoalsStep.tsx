@@ -15,6 +15,7 @@ import {
   type GoalDraft,
   type GoalKind,
 } from "@/lib/statementGoals";
+import { EMERGENCY_FUND_MONTHS, cashFlowGoal, type CashFlow } from "@/lib/statementCashFlow";
 import { inputClass, primaryButtonClass, quietButtonClass } from "./styles";
 
 /** One goal: its name (typed for Other), amount and month. */
@@ -74,6 +75,29 @@ function GoalRow({ draft, currency, minMonth, onChange, onRemove }: {
   );
 }
 
+/**
+ * What came into and went out of the bank account in an average month, and
+ * what that means for the goal the step starts with (#379).
+ */
+function CashFlowSummary({ cashFlow, months, currency }: { cashFlow: CashFlow; months: number; currency: string }) {
+  const t = useTranslations("statements.goals.cashFlow");
+  const money = (milliunits: number) => formatMilliunits(milliunits, currency);
+  const goal = cashFlowGoal(cashFlow, months);
+  const gap = Math.abs(cashFlow.income - cashFlow.spending);
+  let outcome: string;
+  if (goal?.kind === "payOffDebt") outcome = t("short", { gap: money(gap), total: money(gap * months), months });
+  else if (goal?.kind === "emergencyFund") outcome = t("surplus", { gap: money(gap), months: EMERGENCY_FUND_MONTHS });
+  else outcome = t("even");
+  return (
+    <section data-testid="statement-cash-flow" aria-label={t("title")} className="space-y-1 rounded-lg bg-neutral-50 p-200">
+      <p className="text-body font-medium text-neutral-800">
+        {t("summary", { income: money(cashFlow.income), spending: money(cashFlow.spending) })}
+      </p>
+      <p className="text-small text-neutral-600">{outcome}</p>
+    </section>
+  );
+}
+
 /** A button per goal kind, to add one. */
 function AddGoalButtons({ disabled, onAdd }: { disabled: boolean; onAdd: (kind: GoalKind) => void }) {
   const t = useTranslations("statements.goals");
@@ -106,6 +130,8 @@ function AddGoalButtons({ disabled, onAdd }: { disabled: boolean; onAdd: (kind: 
 export function StatementGoalsStep({
   currency,
   monthlySpend,
+  cashFlow,
+  months,
   initialDrafts,
   onDraftsChange,
   onContinue,
@@ -113,6 +139,10 @@ export function StatementGoalsStep({
   currency: string;
   /** About a month of spending, in milliunits, for Get a month ahead. */
   monthlySpend: number;
+  /** The bank account's average month (#379); null on an analysis saved before it. */
+  cashFlow: CashFlow | null;
+  /** How many months the bank statement covers. */
+  months: number;
   /** The goals as they were, when the user comes back from the review. */
   initialDrafts: GoalDraft[];
   /** Each change to the goals, to save the analysis (ADR 0032). */
@@ -146,6 +176,7 @@ export function StatementGoalsStep({
 
   return (
     <div className="space-y-200">
+      {cashFlow && <CashFlowSummary cashFlow={cashFlow} months={months} currency={currency} />}
       <p className="text-body text-neutral-800">{t("intro", { max: MAX_GOALS })}</p>
       {drafts.length === 0 ? (
         <p className="text-small text-neutral-600">{t("none")}</p>

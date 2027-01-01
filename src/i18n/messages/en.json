@@ -1314,7 +1314,14 @@
       "remove": "Remove",
       "monthAheadHelp": "About a month of your spending: {amount}",
       "invalid": "Each goal needs an amount above zero and a month from this one on.",
-      "continue": "Suggest my plan"
+      "continue": "Suggest my plan",
+      "cashFlow": {
+        "title": "Income and spending",
+        "summary": "Each month about {income} came into the bank account and {spending} went out.",
+        "short": "That's about {gap} a month more going out than coming in, {total} over {months} months. The goals start with paying off a debt of that amount, and the suggested targets trim eating out, shopping and other wants by up to 20%. Change any of it.",
+        "surplus": "That's about {gap} a month left over, so the goals start with an emergency fund of {months} months of spending. Change it or remove it.",
+        "even": "What comes in and what goes out are about even."
+      }
     },
     "review": {
       "intro": "Here's a plan that starts from the closest budget template, fitted to your spending and goals. Tick what to add to your budget.",
@@ -1331,7 +1338,8 @@
       "back": "Back to goals",
       "none": "There's nothing to suggest yet: no spending was sorted and no goal was added.",
       "applied": "{added, plural, =0 {No categories were added} one {# category was added} other {# categories were added}} and {targets, plural, =0 {no targets were set} one {# target was set} other {# targets were set}}.",
-      "kept": "{count, plural, one {# category kept its own target.} other {# categories kept their own targets.}}"
+      "kept": "{count, plural, one {# category kept its own target.} other {# categories kept their own targets.}}",
+      "trimmed": "Down from {amount}, to help close the gap"
     },
     "plan": {
       "everydayGroup": "Everyday spending",

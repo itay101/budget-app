@@ -13,6 +13,7 @@ import {
   type SuggestedPlan,
 } from "@/lib/statementPlan";
 import { planToJson, type ApplyPlan } from "@/lib/statementApply";
+import { formatMilliunits } from "@/lib/money";
 import { targetText } from "./format";
 import { primaryButtonClass, quietButtonClass } from "./styles";
 
@@ -44,6 +45,11 @@ function ReviewRow({ category, state, kept, currency, locale, onToggle }: {
         <p dir="auto" className="text-small text-neutral-700">
           {targetText(t, category.target, currency, locale)}
         </p>
+        {category.trimmedFrom !== undefined && (
+          <p className="text-small text-neutral-600">
+            {t("trimmed", { amount: formatMilliunits(category.trimmedFrom, currency) })}
+          </p>
+        )}
         <p className="text-small text-neutral-600">{t(state)}</p>
       </div>
     </li>

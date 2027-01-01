@@ -1,4 +1,12 @@
-import { isRareCost, monthlyShare, nextYearlyDate, roundUpToUnit, suggestedTarget } from "./statementTargets";
+import {
+  isRareCost,
+  monthlyShare,
+  nextYearlyDate,
+  roundUpToUnit,
+  suggestedTarget,
+  trimmedTarget,
+  wantsTrim,
+} from "./statementTargets";
 import type { GroupSpend } from "./statementSpending";
 
 // Made-up figures only: no real statement goes in this public repo (#336).
@@ -64,5 +72,22 @@ describe("monthlyShare", () => {
     expect(monthlyShare({ ...base, kind: "SET_ASIDE", cadence: "MONTHLY", amount: 50_000 })).toBe(50_000);
     expect(monthlyShare({ ...base, kind: "SET_ASIDE", cadence: "YEARLY", amount: 1_200_001 })).toBe(100_001);
     expect(monthlyShare({ ...base, kind: "BALANCE", cadence: null, amount: 9_000_000 })).toBe(0);
+  });
+});
+
+describe("wantsTrim", () => {
+  it("is the share that closes the shortfall, at most 20%, and 0 with none", () => {
+    expect(wantsTrim(100_000, 1_000_000)).toBeCloseTo(0.1);
+    expect(wantsTrim(900_000, 1_000_000)).toBe(0.2);
+    expect(wantsTrim(0, 1_000_000)).toBe(0);
+    expect(wantsTrim(100_000, 0)).toBe(0);
+  });
+});
+
+describe("trimmedTarget", () => {
+  it("trims the amount and rounds it up to a whole unit, leaving the rest as it was", () => {
+    const target = { kind: "SET_ASIDE" as const, cadence: "MONTHLY" as const, amount: 333_000, dueDate: null, weekday: null, dueDay: null };
+    expect(trimmedTarget(target, 0.15)).toEqual({ ...target, amount: 284_000 });
+    expect(trimmedTarget(target, 0)).toBe(target);
   });
 });

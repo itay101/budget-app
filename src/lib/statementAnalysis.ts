@@ -1,5 +1,6 @@
 import { isSpendingGroupId, type SpendingGroupId } from "./spendingGroups";
 import { GOAL_KINDS, MAX_GOALS, MAX_GOAL_NAME_LENGTH, type GoalDraft, type GoalKind } from "./statementGoals";
+import type { CashFlow } from "./statementCashFlow";
 import type { PayeeSpend } from "./statementSpending";
 
 /**
@@ -21,6 +22,8 @@ export type SavedAnalysis = {
   /** Whether the payee names were already sorted by the app's AI, so they aren't sent again. */
   sorted: boolean;
   goals: GoalDraft[];
+  /** The bank account's average month (#379); missing on an analysis saved before it. */
+  cashFlow?: CashFlow;
 };
 
 /** The most payees an analysis keeps. */
@@ -85,6 +88,11 @@ function readGoal(value: unknown): GoalDraft | null {
   return { id: value.id as number, kind: value.kind as GoalKind, name: value.name, amount: value.amount, month: value.month };
 }
 
+function readCashFlow(value: unknown): CashFlow | undefined {
+  if (!isRecord(value) || !isAmount(value.income) || !isAmount(value.spending)) return undefined;
+  return { income: value.income, spending: value.spending };
+}
+
 function readList<T>(value: unknown, max: number, read: (item: unknown) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length > max) return null;
   const items = value.map(read);
@@ -105,6 +113,7 @@ export function parseSavedAnalysis(raw: unknown): SavedAnalysis | null {
   if (!payees || !goals) return null;
   const groups = readGroups(raw.groups, new Set(payees.map((p) => p.key)));
   if (!groups) return null;
+  const cashFlow = readCashFlow(raw.cashFlow);
   return {
     version: 1,
     step: raw.step as SavedStep,
@@ -113,5 +122,6 @@ export function parseSavedAnalysis(raw: unknown): SavedAnalysis | null {
     groups,
     sorted: raw.sorted === true,
     goals,
+    ...(cashFlow ? { cashFlow } : {}),
   };
 }

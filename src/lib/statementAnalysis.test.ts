@@ -51,4 +51,11 @@ describe("parseSavedAnalysis", () => {
     expect(parseSavedAnalysis({ ...analysis, goals: [{ ...goal, kind: "yacht" }] })).toBeNull();
     expect(parseSavedAnalysis({ ...analysis, goals: Array.from({ length: 6 }, (_, id) => ({ ...goal, id })) })).toBeNull();
   });
+
+  it("keeps the bank account's income and spending, and drops broken ones", () => {
+    const cashFlow = { income: 4_000_000, spending: 1_500_000 };
+    expect(parseSavedAnalysis({ ...analysis, cashFlow })).toEqual({ ...analysis, cashFlow });
+    expect(parseSavedAnalysis({ ...analysis, cashFlow: { income: -1, spending: 1 } })).toEqual(analysis);
+    expect(parseSavedAnalysis({ ...analysis, cashFlow: "lots" })).toEqual(analysis);
+  });
 });

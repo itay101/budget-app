@@ -1,4 +1,5 @@
 import type { Target } from "./targets";
+import type { SpendingGroupId } from "./spendingGroups";
 import type { GroupSpend } from "./statementSpending";
 
 /**
@@ -75,4 +76,36 @@ export function monthlyShare(target: Target): number {
   if (target.cadence === "MONTHLY") return target.amount;
   if (target.cadence === "YEARLY") return Math.ceil(target.amount / 12);
   return 0;
+}
+
+/**
+ * The spending groups that are wants, not essentials: what the targets
+ * trim when more goes out of the bank account than comes in (#379, ADR
+ * 0041). Rent, bills, food, transport, health and the rest stay as spent.
+ */
+export const WANT_GROUPS: ReadonlySet<SpendingGroupId> = new Set<SpendingGroupId>([
+  "dining",
+  "shopping",
+  "subscriptions",
+  "leisure",
+  "travel",
+  "gifts",
+]);
+
+/** The most a want's target is trimmed: a cut small enough to keep. */
+const MAX_WANT_TRIM = 0.2;
+
+/**
+ * The share each want's target is trimmed by: enough to close the monthly
+ * `shortfall` if the wants can, at most MAX_WANT_TRIM. What that leaves
+ * open, the Pay off a debt goal covers over time. 0 with no shortfall.
+ */
+export function wantsTrim(shortfall: number, wantsMonthly: number): number {
+  if (shortfall <= 0 || wantsMonthly <= 0) return 0;
+  return Math.min(MAX_WANT_TRIM, shortfall / wantsMonthly);
+}
+
+/** `target` with its amount trimmed by `share`, rounded up to a whole unit. */
+export function trimmedTarget(target: Target, share: number): Target {
+  return share > 0 ? { ...target, amount: roundUpToUnit(target.amount * (1 - share)) } : target;
 }

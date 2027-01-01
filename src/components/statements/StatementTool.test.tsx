@@ -189,10 +189,13 @@ describe("StatementTool", () => {
     await act(async () => {}); // let the sorting answer land
 
     act(() => button("Set my goals").click());
-    expect(container.textContent).toContain("No goals yet.");
-    act(() => button("Emergency fund").click());
-    expect(button("Suggest my plan").disabled).toBe(true);
-    type(container.querySelector<HTMLInputElement>('input[aria-label="Amount: Emergency fund"]')!, "5000");
+    // $4,000 a month came in and $1,500 went out: the goals start with an emergency fund of 3 months' spending.
+    const flow = container.querySelector('[data-testid="statement-cash-flow"]')!.textContent;
+    expect(flow).toContain("Each month about $4,000.00 came into the bank account and $1,500.00 went out.");
+    expect(flow).toContain("about $2,500.00 a month left over");
+    const amount = container.querySelector<HTMLInputElement>('input[aria-label="Amount: Emergency fund"]')!;
+    expect(amount.value).toBe("4500");
+    type(amount, "5000");
     act(() => button("Suggest my plan").click());
 
     const rows = [...container.querySelectorAll('[data-testid="plan-category"]')];
@@ -228,7 +231,14 @@ describe("StatementTool", () => {
     expect(saveAnalysis).toHaveBeenCalledTimes(1);
     const { budgetId, analysis } = saveAnalysis.mock.calls[0][0];
     expect(budgetId).toBe("b-1");
-    expect(analysis).toMatchObject({ version: 1, step: "spending", months: 3, sorted: false, goals: [] });
+    expect(analysis).toMatchObject({
+      version: 1,
+      step: "spending",
+      months: 3,
+      sorted: false,
+      goals: [expect.objectContaining({ kind: "emergencyFund", amount: "4500" })],
+      cashFlow: { income: 4_000_000, spending: 1_500_000 },
+    });
     expect(analysis.payees.map((p: { name: string }) => p.name)).toEqual(["Isracard - 1234"]);
     expect(JSON.stringify(analysis)).not.toContain("Salary");
     expect(container.textContent).toContain("Saved to this budget");
