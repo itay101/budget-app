@@ -298,6 +298,7 @@
       "add": "Add target",
       "editLabel": "Edit target: {status}",
       "more": "{amount} more",
+      "assignNeeded": "Assign {amount} to this category",
       "status": {
         "funded": "Funded",
         "overfunded": "Overfunded",

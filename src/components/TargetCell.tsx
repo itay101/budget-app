@@ -4,6 +4,7 @@ import { parseBudgetMonth } from "@/lib/budgetMonth";
 import { dueLabel, overspendBar, targetProgress, type TargetRowNumbers, type TargetText } from "@/lib/targetDisplay";
 import type { TargetStatus } from "@/lib/targets";
 import { Icon } from "@/components/Icon";
+import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
 import { TargetProgressBar } from "@/components/TargetProgressBar";
 import { TARGET_STATUS_STYLE } from "@/components/targetStatusStyle";
 import { useTargetText } from "@/components/useTargetText";
@@ -28,6 +29,23 @@ function scheduleLabel(row: TargetRowNumbers, month: Date | null, text: TargetTe
   return row.need ? text.t("cardOwes") : "";
 }
 
+type CategoryOption = { id: string; name: string; available: number };
+type GroupOption = { id: string; name: string; categories: CategoryOption[] };
+
+/** What the "more" chip needs to open Move money into the category (#399). */
+export type TargetAssign = {
+  categoryId: string;
+  categoryName: string;
+  available: number;
+  groups: GroupOption[];
+  transferAvailable: (formData: FormData) => Promise<void>;
+};
+
+/** What an underfunded target still needs this month, or 0. */
+function stillNeeded(row: TargetRowNumbers, status: TargetStatus): number {
+  return status === "underfunded" && row.need ? row.need.needed : 0;
+}
+
 /** "Add target" stays out of the way on wide screens until its row is
  * hovered or focused (Mint redesign, #292); it's faded, not removed, so
  * keyboards still reach it. Below `lg`, with no hover to rely on, it shows. */
@@ -39,7 +57,9 @@ const ADD_TARGET_CLASS =
  * ("$250 of $400" and when it's due, or "+$150 · 125%" when overspent)
  * beside a status chip in a fixed-width slot, so every row's bar has the
  * same width. A category without a target shows "Add target". Clicking
- * either toggles the row's editor.
+ * either toggles the row's editor, except an underfunded target's "more"
+ * chip: that opens Move money into the category with what it still needs
+ * filled in, Ready to Assign first (#399, like YNAB).
  *
  * Sits in the row's grid: its own full-width line under the name below
  * `lg`, its own column from `lg` up.
@@ -51,6 +71,7 @@ export function TargetCell({
   currency,
   open,
   onToggle,
+  assign,
 }: {
   row: TargetRowNumbers;
   status: TargetStatus;
@@ -59,6 +80,8 @@ export function TargetCell({
   currency: string;
   open: boolean;
   onToggle: () => void;
+  /** Lets the "more" chip fund the category; without it the chip opens the editor too. */
+  assign?: TargetAssign;
 }) {
   const text = useTargetText();
   const { t } = text;
@@ -87,14 +110,19 @@ export function TargetCell({
   const caption = progress && progress.of > 0 ? t("haveOf", { have: fmt(progress.have), of: fmt(progress.of) }) : "";
   const detail = overspend?.excessLabel ?? scheduleLabel(row, month, text);
 
+  const needed = stillNeeded(row, status);
+  const more = needed > 0 ? t("more", { amount: fmt(needed) }) : undefined;
+  const chip = <TargetStatusChip status={status}>{more}</TargetStatusChip>;
+  const fundable = Boolean(assign && more);
+
   return (
-    <div className={placement}>
+    <div className={`${placement} flex items-center gap-2`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-label={t("editLabel", { status: t(`status.${status}`) })}
-        className="flex w-full items-center gap-2 rounded-sm text-start hover:bg-neutral-100/60"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-start hover:bg-neutral-100/60"
       >
         <span className="block min-w-0 flex-1">
           <TargetProgressBar status={status} fraction={progress?.fraction ?? 0} overspend={overspend} />
@@ -107,12 +135,50 @@ export function TargetCell({
             </span>
           </span>
         </span>
-        <span className="block w-36 shrink-0 text-end">
-          <TargetStatusChip status={status}>
-            {status === "underfunded" && row.need ? t("more", { amount: fmt(row.need.needed) }) : undefined}
-          </TargetStatusChip>
-        </span>
+        {!fundable && <span className="block w-36 shrink-0 text-end">{chip}</span>}
       </button>
+      {assign && fundable && (
+        <FundChip assign={assign} month={monthKey} currency={currency} needed={needed} title={t("assignNeeded", { amount: fmt(needed) })}>
+          {chip}
+        </FundChip>
+      )}
     </div>
+  );
+}
+
+/** The underfunded "more" chip as a Move money trigger, opening "Into" with what's still needed filled in (#399). */
+function FundChip({
+  assign,
+  month,
+  currency,
+  needed,
+  title,
+  children,
+}: {
+  assign: TargetAssign;
+  month: string;
+  currency: string;
+  needed: number;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="block w-36 shrink-0 text-end">
+      <MoveMoneyPopover
+        categoryId={assign.categoryId}
+        categoryName={assign.categoryName}
+        month={month}
+        currency={currency}
+        available={assign.available}
+        groups={assign.groups}
+        transferAvailable={assign.transferAvailable}
+        defaultDirection="in"
+        defaultAmount={needed}
+        triggerTitle={title}
+        triggerClassName="max-w-full rounded-full hover:ring-1 hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-brand-700"
+      >
+        {children}
+      </MoveMoneyPopover>
+    </span>
   );
 }
