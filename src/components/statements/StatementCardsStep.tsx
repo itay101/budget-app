@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { findStatementCards, isAccountNameTaken, statementMonthCount, type StatementRow } from "@/lib/statementCards";
 import { cardsReadyToOpen, initialCardDrafts, statementSpan, type CardDraft } from "@/lib/statementReading";
+import { suggestedBankName, type StatementAccount } from "@/lib/statementBank";
 import { formatMilliunits } from "@/lib/money";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -183,6 +184,7 @@ function CardsActions({
 export function StatementCardsStep({
   budgetId,
   rows,
+  account,
   locale,
   currency,
   accountNames,
@@ -193,6 +195,8 @@ export function StatementCardsStep({
 }: {
   budgetId: string;
   rows: StatementRow[];
+  /** What the bank statement says about its own account: the bank and its number (#381). */
+  account: StatementAccount;
   locale: string;
   currency: string;
   accountNames: string[];
@@ -207,7 +211,7 @@ export function StatementCardsStep({
   );
   const [bank, setBank] = useState<BankDraft>(() => ({
     included: accountNames.length === 0,
-    name: t("cards.bank.defaultName"),
+    name: suggestedBankName(account, locale, t("cards.bank.defaultName")),
     balance: "",
   }));
   const nextKey = useRef(0);
