@@ -176,6 +176,9 @@ enum TargetKind {
   SET_ASIDE
   REFILL
   BALANCE
+  // A Payment Category's "Pay off balance by date" (ADR 0043): dueDate is
+  // the month the card should be paid off; amount is unused (0).
+  PAY_OFF
   // A row that removes the target from its startMonth on (ADR 0011).
   NONE
 }

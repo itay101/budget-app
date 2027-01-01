@@ -18,7 +18,7 @@ import {
   recordAuditEntry,
 } from "@/lib/audit";
 import { numberToMilliunits } from "@/lib/money";
-import { effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
+import { assertTargetFitsCategory, effectiveTarget, parseTargetInput, type Target } from "@/lib/targets";
 import { TARGET_FIELDS, findTargetRow, upsertTargetRow } from "@/lib/targetRowWrite";
 import { effectiveExpectedIncome, parseExpectedIncomeInput } from "@/lib/expectedIncome";
 import { assertNotSystem } from "@/lib/systemCategories";
@@ -724,10 +724,10 @@ async function requireCategoryMonth(formData: FormData) {
   if (!categoryId || !monthInput) {
     throw new Error("categoryId and month are required");
   }
-  const { user, budgetId, systemKind } = await requireCategoryAccess(categoryId);
+  const { user, budgetId, systemKind, paymentForAccountId } = await requireCategoryAccess(categoryId);
   assertNotSystem(systemKind);
   const month = await requireNavigableMonth(budgetId, monthInput);
-  return { categoryId, month, actorId: user.id, budgetId };
+  return { categoryId, month, actorId: user.id, budgetId, payment: paymentForAccountId != null };
 }
 
 type TargetContext = Awaited<ReturnType<typeof requireCategoryMonth>>;
@@ -776,6 +776,8 @@ export async function setTarget(formData: FormData) {
   const target = parseTargetInput(
     Object.fromEntries(fields.map((field) => [field, String(formData.get(field) ?? "")])),
   );
+  // A Payment Category takes YNAB's card targets only (ADR 0043).
+  assertTargetFitsCategory(target, context.payment);
   await writeTargetRow(context, target);
 }
 

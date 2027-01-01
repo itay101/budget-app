@@ -68,6 +68,9 @@ function nextYearlyDueDate(dueDate: Date, month: Date): Date {
  * keep" note: "Set aside $400 each month, by the 15th". */
 export function describeTarget(target: Target | null, fmt: Fmt, { t, intlLocale }: TargetText): string {
   if (!target || target.kind === "NONE") return t("describe.none");
+  if (target.kind === "PAY_OFF") {
+    return t("describe.payOff", { month: target.dueDate ? monthLabel(target.dueDate, "long", intlLocale) : "" });
+  }
   const amount = fmt(target.amount);
   if (target.kind === "BALANCE") {
     return target.dueDate
@@ -92,7 +95,7 @@ export function describeTarget(target: Target | null, fmt: Fmt, { t, intlLocale 
 /** When the target is due, as the bar's caption shows it in `month`. A
  * monthly due day is clamped to the month's last day. */
 export function dueLabel(target: Target, month: Date, { t, intlLocale }: TargetText): string {
-  if (target.kind === "BALANCE") {
+  if (target.kind === "BALANCE" || target.kind === "PAY_OFF") {
     return target.dueDate ? t("due.byMonth", { month: monthLabel(target.dueDate, "short", intlLocale) }) : t("due.noDate");
   }
   switch (target.cadence) {
@@ -142,7 +145,7 @@ export function targetProgress(row: TargetRowNumbers, month: Date): TargetProgre
   let of: number;
   if (target.kind === "BALANCE" && !target.dueDate) {
     [have, of] = [funded, target.amount];
-  } else if (target.kind === "BALANCE" || target.cadence === "YEARLY") {
+  } else if (target.kind === "BALANCE" || target.kind === "PAY_OFF" || target.cadence === "YEARLY") {
     [have, of] = need.ask > 0 || !need.goal ? [row.budgeted, need.ask] : [need.goal.have, need.goal.amount];
   } else {
     [have, of] = [target.kind === "REFILL" ? funded : row.budgeted, recurringAmount(target, month)];

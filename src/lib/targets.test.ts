@@ -1,4 +1,5 @@
 import {
+  assertTargetFitsCategory,
   effectiveTarget,
   matchesQuickFilter,
   needFor,
@@ -514,5 +515,62 @@ describe("a Payment Category with no target (ADR 0042)", () => {
       underfunded: 200_000,
       costToBeMe: 0,
     });
+  });
+});
+
+describe("Pay off balance by date (ADR 0043)", () => {
+  const jan = new Date(Date.UTC(2027, 0, 1));
+  const payOff: Target = {
+    kind: "PAY_OFF",
+    cadence: null,
+    amount: 0,
+    weekday: null,
+    dueDay: null,
+    dueDate: new Date(Date.UTC(2027, 3, 1)), // April: 4 months from January, counting both
+  };
+
+  it("spreads what the card owes over the months left to the due month", () => {
+    const need = needFor(payOff, { carriedIn: 0, assigned: 0, card: { owed: 1_000_000, available: 0 } }, jan);
+    expect(need).toEqual({ ask: 250_000, needed: 250_000, goal: { have: 0, amount: 1_000_000 } });
+  });
+
+  it("leaves out money already in the category and counts this month's assignment", () => {
+    const need = needFor(payOff, { carriedIn: 200_000, assigned: 100_000, card: { owed: 1_000_000, available: 300_000 } }, jan);
+    // 1,000 owed − 200 there before January = 800 over 4 months = 200; 100 assigned.
+    expect(need).toMatchObject({ ask: 200_000, needed: 100_000 });
+  });
+
+  it("asks for the rest once the due month has passed", () => {
+    const may = new Date(Date.UTC(2027, 4, 1));
+    expect(needFor(payOff, { carriedIn: 0, assigned: 0, card: { owed: 90_000, available: 0 } }, may).ask).toBe(90_000);
+  });
+
+  it("asks nothing without a card balance", () => {
+    expect(needFor(payOff, { carriedIn: 0, assigned: 0 }, jan).ask).toBe(0);
+  });
+
+  it("is on track once this month's share is assigned", () => {
+    const funding = { carriedIn: 0, assigned: 250_000, card: { owed: 1_000_000, available: 250_000 } };
+    const need = needFor(payOff, funding, jan);
+    expect(targetStatus(payOff, need, { ...funding, available: 250_000 })).toBe("on_track");
+  });
+
+  it("parses from a due month alone", () => {
+    expect(parseTargetInput({ kind: "PAY_OFF", dueMonth: "2027-04" })).toEqual(payOff);
+    expect(() => parseTargetInput({ kind: "PAY_OFF" })).toThrow("Pay off balance by date needs a month");
+  });
+
+  it("is due in its month", () => {
+    expect(nextDue(payOff, jan)).toBe("2027-04-01");
+  });
+
+  it("fits only a Payment Category, which takes only the two card targets", () => {
+    const monthly: Target = { ...payOff, kind: "SET_ASIDE", cadence: "MONTHLY", amount: 50_000, dueDate: null };
+    expect(() => assertTargetFitsCategory(payOff, true)).not.toThrow();
+    expect(() => assertTargetFitsCategory(monthly, true)).not.toThrow();
+    expect(() => assertTargetFitsCategory({ ...monthly, kind: "REFILL" }, true)).toThrow("This target type isn't available for this category");
+    expect(() => assertTargetFitsCategory({ ...monthly, cadence: "WEEKLY", weekday: 1 }, true)).toThrow("This target type isn't available for this category");
+    expect(() => assertTargetFitsCategory(payOff, false)).toThrow("This target type isn't available for this category");
+    expect(() => assertTargetFitsCategory({ ...monthly, kind: "REFILL" }, false)).not.toThrow();
   });
 });

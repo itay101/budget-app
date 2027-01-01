@@ -1,4 +1,4 @@
-import { draftFrom, isRecurring, targetFields, type TargetDraft } from "./targetForm";
+import { draftFrom, editorKinds, isRecurring, targetFields, type TargetDraft } from "./targetForm";
 import { parseTargetInput, type Target } from "./targets";
 
 // #171. Amounts in milliunits.
@@ -70,5 +70,39 @@ describe("isRecurring", () => {
   it("is true for Set aside and Refill only", () => {
     expect(isRecurring({ ...draftFrom(null), kind: "REFILL" })).toBe(true);
     expect(isRecurring({ ...draftFrom(null), kind: "BALANCE_DATED" })).toBe(false);
+  });
+});
+
+describe("a Payment Category's card targets (ADR 0043)", () => {
+  it("offers only Pay specific amount monthly and Pay off balance by date", () => {
+    expect(editorKinds(true)).toEqual(["PAY_MONTHLY", "PAY_OFF"]);
+    expect(editorKinds(false)).not.toContain("PAY_OFF");
+  });
+
+  it("starts a new target as Pay specific amount monthly", () => {
+    expect(draftFrom(null, true)).toMatchObject({ kind: "PAY_MONTHLY", cadence: "MONTHLY" });
+  });
+
+  it("reads a monthly Set aside as Pay specific amount monthly, and Pay off with its month", () => {
+    expect(draftFrom(target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: 50_000 }), true)).toMatchObject({
+      kind: "PAY_MONTHLY",
+      amount: "50",
+    });
+    expect(draftFrom(target({ kind: "PAY_OFF", dueDate: utc(2027, 4) }), true)).toMatchObject({
+      kind: "PAY_OFF",
+      amount: "",
+      dueMonth: "2027-04",
+    });
+  });
+
+  it("sends Pay specific amount monthly as a monthly Set aside and Pay off as a due month", () => {
+    const monthly = { ...draftFrom(null, true), amount: "50", dueDay: "10" };
+    expect(parseTargetInput(targetFields(monthly))).toEqual(
+      target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: 50_000, dueDay: 10 }),
+    );
+    const payOff: TargetDraft = { ...draftFrom(null, true), kind: "PAY_OFF", dueMonth: "2027-04" };
+    expect(targetFields(payOff)).toEqual({ kind: "PAY_OFF", dueMonth: "2027-04" });
+    expect(parseTargetInput(targetFields(payOff))).toEqual(target({ kind: "PAY_OFF", dueDate: utc(2027, 4) }));
+    expect(isRecurring(payOff)).toBe(false);
   });
 });

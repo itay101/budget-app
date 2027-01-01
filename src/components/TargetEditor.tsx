@@ -17,7 +17,7 @@ import {
   type TargetRowNumbers,
   type TargetText,
 } from "@/lib/targetDisplay";
-import { EDITOR_KINDS, draftFrom, isRecurring, targetFields, type TargetDraft } from "@/lib/targetForm";
+import { draftFrom, editorKinds, isRecurring, targetFields, type TargetDraft } from "@/lib/targetForm";
 import type { TargetCadence } from "@/lib/targets";
 import { Icon } from "@/components/Icon";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -47,6 +47,7 @@ const labelClass = "mb-0.5 block text-small text-neutral-600";
  */
 export function TargetEditor({
   categoryId,
+  payment,
   row,
   history,
   snoozed,
@@ -56,6 +57,8 @@ export function TargetEditor({
   onDone,
 }: {
   categoryId: string;
+  /** A Payment Category, which gets YNAB's card targets (ADR 0043). */
+  payment?: boolean;
   row: TargetRowNumbers;
   history: TargetHistoryEntry[];
   snoozed: boolean;
@@ -65,12 +68,8 @@ export function TargetEditor({
   actions: TargetActions;
   onDone: () => void;
 }) {
-  const [draft, setDraft] = useState(() => draftFrom(row.target));
-  const save = useServerAction(actions.setTarget);
-  const remove = useServerAction(actions.removeTarget);
-  const snooze = useServerAction(snoozed ? actions.unsnoozeTarget : actions.snoozeTarget);
-  const pending = save.pending || remove.pending || snooze.pending;
-  const error = save.error || remove.error || snooze.error;
+  const [draft, setDraft] = useState(() => draftFrom(row.target, payment));
+  const { save, remove, snooze, pending, error } = useTargetActions(actions, snoozed);
 
   const month = parseBudgetMonth(monthKey) ?? new Date();
   const fmt: Fmt = (milliunits) => formatMilliunitsLtr(milliunits, currency);
@@ -96,7 +95,7 @@ export function TargetEditor({
         className="space-y-2 text-body"
         aria-label={t("formLabel")}
       >
-        <KindPicker draft={draft} onChange={setDraft} />
+        <KindPicker payment={payment} draft={draft} onChange={setDraft} />
         <ScheduleFields draft={draft} currency={currency} onChange={setDraft} intlLocale={text.intlLocale} />
         <EffectiveFromNote history={history} month={month} fmt={fmt} text={text} />
         {error && <p className="rounded-sm bg-danger/10 px-2 py-1 text-small text-danger">{error}</p>}
@@ -114,6 +113,16 @@ export function TargetEditor({
       <TargetHistory history={history} row={row} month={month} fmt={fmt} text={text} />
     </div>
   );
+}
+
+/** The editor's three server actions, and whether any is running or failed. */
+function useTargetActions(actions: TargetActions, snoozed: boolean) {
+  const save = useServerAction(actions.setTarget);
+  const remove = useServerAction(actions.removeTarget);
+  const snooze = useServerAction(snoozed ? actions.unsnoozeTarget : actions.snoozeTarget);
+  const pending = save.pending || remove.pending || snooze.pending;
+  const error = save.error || remove.error || snooze.error;
+  return { save, remove, snooze, pending, error };
 }
 
 /** Save, Snooze/Unsnooze, Cancel and Remove. Snooze and Remove only
@@ -178,11 +187,11 @@ function EditorButtons({
 
 type DraftProps = { draft: TargetDraft; onChange: (update: (draft: TargetDraft) => TargetDraft) => void };
 
-function KindPicker({ draft, onChange }: DraftProps) {
+function KindPicker({ payment, draft, onChange }: DraftProps & { payment?: boolean }) {
   const t = useTranslations("budget.targetEditor");
   return (
     <div role="group" aria-label={t("kindLabel")} className="flex flex-wrap gap-1">
-      {EDITOR_KINDS.map((kind) => (
+      {editorKinds(payment).map((kind) => (
         <button
           key={kind}
           type="button"
@@ -207,19 +216,23 @@ function ScheduleFields({ draft, currency, onChange, intlLocale }: DraftProps & 
   const t = useTranslations("budget.targetEditor");
   const set = (patch: Partial<TargetDraft>) => onChange((d) => ({ ...d, ...patch }));
   const recurring = isRecurring(draft);
+  // Pay off balance by date takes its amount from what the card owes (ADR 0043).
+  const payOff = draft.kind === "PAY_OFF";
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-      <label className="block">
-        <span className={labelClass}>{t("amount")}</span>
-        <MoneyInput
-          currency={currency}
-          min="0.01"
-          required
-          value={draft.amount}
-          onChange={(e) => set({ amount: e.target.value })}
-          className={fieldClass}
-        />
-      </label>
+      {!payOff && (
+        <label className="block">
+          <span className={labelClass}>{t("amount")}</span>
+          <MoneyInput
+            currency={currency}
+            min="0.01"
+            required
+            value={draft.amount}
+            onChange={(e) => set({ amount: e.target.value })}
+            className={fieldClass}
+          />
+        </label>
+      )}
       {recurring && (
         <label className="block">
           <span className={labelClass}>{t("repeats")}</span>
@@ -230,10 +243,10 @@ function ScheduleFields({ draft, currency, onChange, intlLocale }: DraftProps & 
           </select>
         </label>
       )}
-      {recurring && <CadenceField draft={draft} set={set} intlLocale={intlLocale} />}
-      {draft.kind === "BALANCE_DATED" && (
+      {(recurring || draft.kind === "PAY_MONTHLY") && <CadenceField draft={draft} set={set} intlLocale={intlLocale} />}
+      {(draft.kind === "BALANCE_DATED" || payOff) && (
         <label className="block">
-          <span className={labelClass}>{t("byMonth")}</span>
+          <span className={labelClass}>{payOff ? t("payOffBy") : t("byMonth")}</span>
           <input type="month" required value={draft.dueMonth} onChange={(e) => set({ dueMonth: e.target.value })} className={fieldClass} />
         </label>
       )}
