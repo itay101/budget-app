@@ -12,6 +12,7 @@ import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
 import { DrawerFold } from "@/components/DrawerFold";
 import { activityTransactionsHref } from "@/components/ActivityLink";
 import { useAutoAssign } from "@/components/ReadyToAssignContext";
+import { useServerAction } from "@/components/useServerAction";
 import { formatMilliunits, milliunitsToNumber, numberToMilliunits } from "@/lib/money";
 import {
   READY_TO_ASSIGN,
@@ -554,7 +555,7 @@ function AssignMoneyForm({
   const categories = groups.flatMap((group) => group.categories);
   const [amountInput, setAmountInput] = useState(() => prefillAmount(total));
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
-  const [pending, startTransition] = useTransition();
+  const { run, pending, error } = useServerAction(transferAvailable);
   const t = useTranslations("budget.assignMoney");
 
   if (categories.length === 0) return null;
@@ -563,20 +564,19 @@ function AssignMoneyForm({
   const category = categories.find((c) => c.id === categoryId) ?? categories[0];
   const readyAfter = total - amount;
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    startTransition(async () => {
-      await transferAvailable(formData);
+    try {
+      await run({ fromCategoryId: READY_TO_ASSIGN, toCategoryId: category.id, amount: amountInput, month });
       onDone();
-    });
+    } catch {
+      // error is surfaced via useServerAction's error
+    }
   }
 
   return (
     <DrawerFold title={t("title")} startsOpen className="mt-300">
       <form onSubmit={handleSubmit} className="mt-2 space-y-2" aria-label={t("title")}>
-        <input type="hidden" name="fromCategoryId" value={READY_TO_ASSIGN} />
-        <input type="hidden" name="month" value={month} />
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-small text-neutral-600" htmlFor="assign-amount">
@@ -616,6 +616,11 @@ function AssignMoneyForm({
           categoryAfter={category.available + amount}
           currency={currency}
         />
+        {error && (
+          <p role="alert" className="text-small text-target-overspent-fg">
+            {error}
+          </p>
+        )}
         <AssignButton pending={pending} disabled={amount <= 0} label={pending ? t("assigning") : t("assign")} />
       </form>
     </DrawerFold>

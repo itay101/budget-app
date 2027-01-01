@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { formatMilliunits, milliunitsToInput } from "@/lib/money";
@@ -10,6 +10,7 @@ import { MoneyInput } from "@/components/MoneyInput";
 import { AvailableOptions } from "@/components/AvailableOptions";
 import { useReadyToAssign } from "@/components/ReadyToAssignContext";
 import { usePopover } from "@/components/usePopover";
+import { useServerAction } from "@/components/useServerAction";
 
 type CategoryOption = { id: string; name: string; available: number };
 type GroupOption = { id: string; name: string; categories: CategoryOption[] };
@@ -69,7 +70,6 @@ export function MoveMoneyPopover({
   /** Hide the Out of / Into switch and keep `defaultDirection`, like YNAB's fund and cover popovers (#399). */
   lockDirection?: boolean;
 }) {
-  const [pending, startTransition] = useTransition();
   const [direction, setDirection] = useState<Direction>(defaultDirection);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the popover's w-64
@@ -80,15 +80,6 @@ export function MoveMoneyPopover({
   function close() {
     setOpen(false);
     setDirection(defaultDirection);
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formData = moveMoneyFormData(new FormData(e.currentTarget), direction, categoryId);
-    startTransition(async () => {
-      await transferAvailable(formData);
-      close();
-    });
   }
 
   const availableClass = AVAILABLE_TONE_CLASS[availableTone(available, cashOverspending, creditOverspending)];
@@ -120,10 +111,9 @@ export function MoveMoneyPopover({
             currency={currency}
             groups={groups}
             defaultAmount={defaultAmount}
-            selectLabel={t(otherSideLabel(direction))}
-            pending={pending}
-            onSubmit={handleSubmit}
-            onCancel={close}
+            direction={direction}
+            transferAvailable={transferAvailable}
+            onClose={close}
           />
         </MoveMoneyPanel>
       )}
@@ -198,13 +188,15 @@ function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string 
   );
 }
 
-/** The form's data with the select's other side turned into from and to, by the switch's direction. */
-function moveMoneyFormData(formData: FormData, direction: Direction, categoryId: string): FormData {
+/** transferAvailable's fields: the select's other side turned into from and to, by the switch's direction. */
+function moveMoneyFields(formData: FormData, direction: Direction, categoryId: string, month: string) {
   const sides = moveMoneySides(direction, categoryId, String(formData.get("other") ?? ""));
-  formData.delete("other");
-  formData.set("fromCategoryId", sides.from);
-  formData.set("toCategoryId", sides.to);
-  return formData;
+  return {
+    month,
+    amount: String(formData.get("amount") ?? ""),
+    fromCategoryId: sides.from,
+    toCategoryId: sides.to,
+  };
 }
 
 /** The select picks where the money goes when moving out, and where it comes from when moving in. */
@@ -257,34 +249,45 @@ function DirectionSwitch({
 }
 
 /** The popover's amount, other side and buttons. Ready to Assign, the
- * viewed month's figure, is always the first option. */
+ * viewed month's figure, is always the first option. Stays open with the
+ * reason when the move is refused; the popover unmounts it on close, so a
+ * reopened one starts clean. */
 function MoveMoneyForm({
   categoryId,
   month,
   currency,
   groups,
   defaultAmount,
-  selectLabel,
-  pending,
-  onSubmit,
-  onCancel,
+  direction,
+  transferAvailable,
+  onClose,
 }: {
   categoryId: string;
   month: string;
   currency: string;
   groups: GroupOption[];
   defaultAmount?: number;
-  selectLabel: string;
-  pending: boolean;
-  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
+  direction: Direction;
+  transferAvailable: (formData: FormData) => Promise<void>;
+  onClose: () => void;
 }) {
+  const { run, pending, error } = useServerAction(transferAvailable);
   const readyToAssign = useReadyToAssign();
   const t = useTranslations("budget.moveMoney");
   const tCommon = useTranslations("common");
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      await run(moveMoneyFields(new FormData(e.currentTarget), direction, categoryId, month));
+      onClose();
+    } catch {
+      // error is surfaced via useServerAction's error
+    }
+  }
+
   return (
-    <form onSubmit={onSubmit} className="space-y-2">
-      <input type="hidden" name="month" value={month} />
+    <form onSubmit={handleSubmit} className="space-y-2">
       <div>
         <label
           className="block text-small text-neutral-600"
@@ -308,7 +311,7 @@ function MoveMoneyForm({
           className="block text-small text-neutral-600"
           htmlFor={`other-${categoryId}`}
         >
-          {selectLabel}
+          {t(otherSideLabel(direction))}
         </label>
         <select
           id={`other-${categoryId}`}
@@ -324,10 +327,15 @@ function MoveMoneyForm({
           <AvailableOptions groups={groups} currency={currency} exclude={categoryId} />
         </select>
       </div>
+      {error && (
+        <p role="alert" className="text-small text-target-overspent-fg">
+          {error}
+        </p>
+      )}
       <div className="flex justify-end gap-2 pt-1">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={onClose}
           className="rounded-sm px-2 py-1 text-small text-neutral-600 hover:bg-neutral-100"
         >
           {tCommon("cancel")}
