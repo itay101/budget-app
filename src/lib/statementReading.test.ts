@@ -97,9 +97,9 @@ const found: FoundCard = {
 describe("initialCardDrafts", () => {
   it("names each card in the reader's language and leaves an existing account's name unticked", () => {
     expect(initialCardDrafts([found], "he", [])).toEqual([
-      { key: "isracard:1234", found, included: true, name: "ישראכרט 1234", owed: "" },
+      { key: "isracard:1234", found, included: true, name: "ישראכרט - 1234", owed: "" },
     ]);
-    expect(initialCardDrafts([found], "en", ["Isracard 1234"])[0].included).toBe(false);
+    expect(initialCardDrafts([found], "en", ["Isracard - 1234"])[0].included).toBe(false);
   });
 });
 

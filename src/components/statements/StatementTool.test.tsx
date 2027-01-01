@@ -319,7 +319,7 @@ describe("StatementTool", () => {
   });
 
   it("offers a card the Budget already has as already open, and lets the user add one", async () => {
-    render({ accountNames: ["isracard 1234"] });
+    render({ accountNames: ["isracard - 1234"] });
     await chooseFile();
     act(() => button("Find my cards").click());
 
