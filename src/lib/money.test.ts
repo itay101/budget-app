@@ -1,4 +1,4 @@
-import { ceilDiv, formatMilliunitsLtr, milliunitsToInput, numberToMilliunits } from "./money";
+import { ceilDiv, formatInputAmount, formatMilliunitsLtr, milliunitsToInput, numberToMilliunits } from "./money";
 
 describe("ceilDiv", () => {
   it("divides exactly when there's no remainder", () => {
@@ -42,5 +42,23 @@ describe("milliunitsToInput (#301)", () => {
   it("keeps a third decimal so saving an untouched amount never rounds it", () => {
     expect(milliunitsToInput(1_005)).toBe("1.005");
     expect(numberToMilliunits(Number(milliunitsToInput(1_005)))).toBe(1_005);
+  });
+});
+
+describe("formatInputAmount (#402)", () => {
+  it("groups thousands and puts the symbol on the left", () => {
+    expect(formatInputAmount("9425.09", "ILS")).toBe("₪9,425.09");
+    expect(formatInputAmount("1500", "USD")).toBe("$1,500.00");
+  });
+
+  it("keeps a minus sign and a third decimal", () => {
+    expect(formatInputAmount("-40", "USD")).toBe("-$40.00");
+    expect(formatInputAmount("1.234", "USD")).toBe("$1.234");
+  });
+
+  it("gives nothing for an empty or unparsable field", () => {
+    expect(formatInputAmount("", "USD")).toBe("");
+    expect(formatInputAmount("  ", "USD")).toBe("");
+    expect(formatInputAmount("abc", "USD")).toBe("");
   });
 });
