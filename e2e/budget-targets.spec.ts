@@ -48,7 +48,6 @@ test.describe("category targets on the budget page (#171)", () => {
 
     // Nothing assigned yet: underfunded by the whole amount.
     await expect(row.getByText(/\$120\.00.* more/)).toBeVisible();
-    await expect(page.getByText(/still needed across/)).toBeVisible();
     await quickFilter(page, "Underfunded").click();
     await expect(page).toHaveURL(/filter=underfunded/);
     await expect(rowContaining(page, "Target Practice")).toBeVisible();

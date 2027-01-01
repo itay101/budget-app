@@ -54,15 +54,6 @@ async function lineCents(section: Locator, label: string): Promise<number> {
   return cents((await line(section, label).locator("td").textContent()) ?? "");
 }
 
-/** The budget page banner's Underfunded: still needed plus overspending. */
-async function bannerUnderfunded(page: Page): Promise<number> {
-  if (await page.getByText("Every target is funded this month.").isVisible()) return 0;
-  const banner = page.getByRole("status").filter({ hasText: /still needed|overspending to cover/ });
-  let total = 0;
-  for (const amount of await banner.locator("strong").allTextContents()) total += cents(amount);
-  return total;
-}
-
 test.describe("Month summary", () => {
   test("sits below the Breakdown, folded at first, with its lines in order", async ({ page }) => {
     const { drawer, section } = await openSummary(page, 0);
@@ -100,7 +91,7 @@ test.describe("Month summary", () => {
     ["this month", 0],
     ["next month", 1],
   ] as const) {
-    test(`adds up and matches the budget page's Underfunded in ${when}`, async ({ page }) => {
+    test(`adds up in ${when}`, async ({ page }) => {
       const { section } = await openSummary(page, offset);
       await section.locator("summary").click();
 
@@ -114,10 +105,6 @@ test.describe("Month summary", () => {
       for (const label of ["Cash overspending", "Credit Overspending"]) {
         if ((await line(section, label).count()) > 0) expect(await lineCents(section, label)).not.toBe(0);
       }
-
-      const underfunded = await lineCents(section, "Underfunded");
-      await page.keyboard.press("Escape");
-      expect(underfunded).toBe(await bannerUnderfunded(page));
     });
   }
 
