@@ -5,6 +5,7 @@ import { getCurrentBudget, listBudgets } from "@/lib/budget";
 import { getCurrentUser } from "@/lib/auth";
 import { isAppAdminEmail } from "@/lib/appAdmin";
 import { formatMilliunits, getCurrencySymbol } from "@/lib/money";
+import { groupAccounts } from "@/lib/accountGroups";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
 import { createAccount, deleteAccount, updateAccount } from "@/app/(app)/accounts/actions";
 import { enterDueScheduledTransactions } from "@/app/(app)/accounts/scheduledEntry";
@@ -120,22 +121,36 @@ export async function Sidebar() {
               </span>
             </Link>
           </li>
-          {/* #297: each account's pencil shows on hover, like YNAB. */}
-          {accounts.map((account) => (
-            <SidebarAccountRow
-              key={account.id}
-              account={account}
-              balance={formatMilliunits(account.balance, budget.currency)}
-              balanceClassName={balanceClass(account.balance)}
-              updateAccount={updateAccount}
-            />
-          ))}
           {accounts.length === 0 && (
             <li className="px-3 py-1.5 text-small text-neutral-600">
               {t("sidebar.noAccounts")}
             </li>
           )}
         </ul>
+        {/* #403: open accounts grouped like YNAB (Cash, Credit, Tracking),
+            each group with its total. #297: each account's pencil shows on
+            hover. */}
+        {groupAccounts(accounts).map(({ group, total: groupTotal, accounts: members }) => (
+          <section key={group} aria-label={t(`sidebar.groups.${group}`)} className="mt-200">
+            <div className="flex items-center justify-between gap-2 px-3 text-small font-semibold text-neutral-700">
+              <span>{t(`sidebar.groups.${group}`)}</span>
+              <span dir="ltr" className={"shrink-0 font-normal " + balanceClass(groupTotal)}>
+                {formatMilliunits(groupTotal, budget.currency)}
+              </span>
+            </div>
+            <ul className="mt-1 space-y-0.5">
+              {members.map((account) => (
+                <SidebarAccountRow
+                  key={account.id}
+                  account={account}
+                  balance={formatMilliunits(account.balance, budget.currency)}
+                  balanceClassName={balanceClass(account.balance)}
+                  updateAccount={updateAccount}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
         <AddAccountPopover
           createAccount={createAccount}
           currency={budget.currency}
