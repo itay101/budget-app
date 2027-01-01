@@ -31,12 +31,14 @@ function render({
   snoozed = false,
   failWith,
   payment,
+  loanPayment,
 }: {
   target: Target | null;
   history: TargetHistoryEntry[];
   snoozed?: boolean;
   failWith?: string;
   payment?: boolean;
+  loanPayment?: boolean;
 }) {
   const action = () =>
     jest.fn(async () => {
@@ -53,6 +55,7 @@ function render({
       <TargetEditor
         categoryId="cat-1"
         payment={payment}
+        loanPayment={loanPayment}
         row={{ target, need, carriedIn: 0, budgeted: 300000, available: 300000 }}
         history={history}
         snoozed={snoozed}
@@ -220,5 +223,16 @@ describe("TargetEditor", () => {
     type(container.querySelector('input[type="month"]')!, "2027-04");
     await submit();
     expect(sent(actions.setTarget as jest.Mock)).toEqual({ categoryId: "cat-1", month: "2026-10", kind: "PAY_OFF", dueMonth: "2027-04" });
+  });
+
+  it("gives a loan's paired category only YNAB's monthly debt payment, saved as a monthly Set aside (ADR 0052)", async () => {
+    const { actions } = render({ target: setAside, history: [], loanPayment: true });
+    expect(button("Monthly debt payment")).toBeDefined();
+    expect(button("Weekly")).toBeUndefined();
+    expect(button("Pay off balance by date")).toBeUndefined();
+    await submit();
+    expect(sent(actions.setTarget as jest.Mock)).toEqual(
+      expect.objectContaining({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: "500" }),
+    );
   });
 });

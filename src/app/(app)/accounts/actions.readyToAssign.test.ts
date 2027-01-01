@@ -146,7 +146,7 @@ describe("createAccount: the type decides on budget (ADR 0050)", () => {
     expect(ensurePaymentCategory).not.toHaveBeenCalled();
     expect(createLoanCategory).toHaveBeenCalledWith(
       prisma,
-      expect.objectContaining({ account: { id: "account-1", name: "Home" } }),
+      expect.objectContaining({ account: { id: "account-1", name: "Home", minimumPayment: 1_500_000 } }),
     );
   });
 
