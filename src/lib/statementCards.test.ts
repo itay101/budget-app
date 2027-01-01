@@ -126,8 +126,9 @@ describe("findStatementCards", () => {
 
 describe("suggestedCardName", () => {
   it("names the card in the reader's language, with its digits when known", () => {
-    expect(suggestedCardName({ issuer: "isracard", lastDigits: "1234" }, "en")).toBe("Isracard 1234");
-    expect(suggestedCardName({ issuer: "isracard", lastDigits: "1234" }, "he")).toBe("ישראכרט 1234");
+    expect(suggestedCardName({ issuer: "isracard", lastDigits: "1234" }, "en")).toBe("Isracard - 1234");
+    expect(suggestedCardName({ issuer: "isracard", lastDigits: "1234" }, "he")).toBe("ישראכרט - 1234");
+    expect(suggestedCardName({ issuer: "cal", lastDigits: "2731" }, "en")).toBe("Cal - 2731");
     expect(suggestedCardName({ issuer: "generic", lastDigits: null }, "en")).toBe("Credit card");
   });
 });
@@ -181,6 +182,14 @@ describe("cardChargeOf", () => {
   it("gives the card a bank row charges, keyed like findStatementCards", () => {
     expect(cardChargeOf({ payeeName: "ישראכרט", memo: "1234" })).toEqual({ key: "isracard:1234", issuer: "isracard", lastDigits: "1234" });
     expect(cardChargeOf({ payeeName: "Salary", memo: "" })).toBeNull();
+  });
+
+  it("finds the digits in the row's other text cells too", () => {
+    expect(cardChargeOf({ payeeName: "כאל", memo: "", details: "חיוב כרטיס 2731" })).toEqual({
+      key: "cal:2731",
+      issuer: "cal",
+      lastDigits: "2731",
+    });
   });
 });
 

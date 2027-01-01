@@ -19,6 +19,12 @@ export type StatementRow = {
   memo: string;
   /** Milliunits; negative is money out of the bank account. */
   amount: number;
+  /**
+   * The row's other text cells (not its date, payee, memo or amount
+   * columns), joined: a bank can print the card's digits in a column of
+   * its own, such as a details column (#376).
+   */
+  details?: string;
 };
 
 export type CardIssuerId = "isracard" | "cal" | "max" | "amex" | "diners" | "generic";
@@ -121,13 +127,14 @@ export function statementMonthCount(rows: readonly StatementRow[]): number {
 }
 
 /**
- * Which card a bank row charges, by its issuer and the digits it shows:
+ * Which card a bank row charges, by its issuer and the digits it shows
+ * anywhere in its text cells (#376):
  * the key findStatementCards groups by. Null when the row names no issuer.
  */
 export function cardChargeOf(
-  row: Pick<StatementRow, "payeeName" | "memo">,
+  row: Pick<StatementRow, "payeeName" | "memo" | "details">,
 ): { key: string; issuer: CardIssuerId; lastDigits: string | null } | null {
-  const text = `${row.payeeName} ${row.memo}`;
+  const text = `${row.payeeName} ${row.memo} ${row.details ?? ""}`;
   const issuer = matchCardIssuer(text);
   if (!issuer) return null;
   const lastDigits = cardLastDigits(text);
@@ -164,11 +171,15 @@ export function findStatementCards(rows: readonly StatementRow[]): FoundCard[] {
     .sort((a, b) => b.monthlyAverage - a.monthlyAverage || a.key.localeCompare(b.key));
 }
 
-/** The name a found card is offered under, e.g. "Isracard 1234" or "ישראכרט 1234". */
+/**
+ * The name a found card is offered under: its issuer, a dash and its last
+ * four digits, e.g. "Cal - 2731" or "כאל - 2731" (#376); the issuer alone
+ * when the statement shows no digits.
+ */
 export function suggestedCardName(card: Pick<FoundCard, "issuer" | "lastDigits">, locale: string): string {
   const issuer = CARD_ISSUERS.find((i) => i.id === card.issuer);
   const label = issuer ? (locale === "he" ? issuer.labels.he : issuer.labels.en) : "";
-  return card.lastDigits ? `${label} ${card.lastDigits}` : label;
+  return card.lastDigits ? `${label} - ${card.lastDigits}` : label;
 }
 
 function normalizeName(name: string): string {

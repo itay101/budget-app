@@ -116,6 +116,15 @@ function type(input: HTMLInputElement, value: string) {
 }
 
 describe("StatementTool", () => {
+  it("asks for the statement in a drop area with an upload button over the file input", () => {
+    render();
+    const area = container.querySelector('[data-testid="statement-drop-area"]')!;
+    expect(area.textContent).toContain("Drag the file here");
+    expect(area.textContent).toContain("Choose a file");
+    const input = area.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.getAttribute("aria-label")).toBe("Bank statement file");
+  });
+
   it("finds the card the statement paid and opens it with what it owes", async () => {
     render();
     await chooseFile();
@@ -126,7 +135,7 @@ describe("StatementTool", () => {
     expect(container.textContent).toContain("That's 3 months; 6 give better suggestions.");
     const cards = container.querySelectorAll('[data-testid="statement-card"]');
     expect(cards).toHaveLength(1);
-    expect(cards[0].querySelector<HTMLInputElement>('input[aria-label="Card name"]')!.value).toBe("Isracard 1234");
+    expect(cards[0].querySelector<HTMLInputElement>('input[aria-label="Card name"]')!.value).toBe("Isracard - 1234");
     expect(cards[0].textContent).toContain("3 charges, about $1,500.00 a month");
 
     type(cards[0].querySelector<HTMLInputElement>('input[type="number"]')!, "900");
@@ -134,7 +143,7 @@ describe("StatementTool", () => {
 
     const sent = open.mock.calls[0][0] as FormData;
     expect(sent.get("budgetId")).toBe("b-1");
-    expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard 1234", owed: 900 }]);
+    expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard - 1234", owed: 900 }]);
     expect(container.textContent).toContain("1 card is open.");
     expect(container.querySelector('a[href="/accounts/acc-1"]')).not.toBeNull();
   });
@@ -220,7 +229,7 @@ describe("StatementTool", () => {
     const { budgetId, analysis } = saveAnalysis.mock.calls[0][0];
     expect(budgetId).toBe("b-1");
     expect(analysis).toMatchObject({ version: 1, step: "spending", months: 3, sorted: false, goals: [] });
-    expect(analysis.payees.map((p: { name: string }) => p.name)).toEqual(["Isracard 1234"]);
+    expect(analysis.payees.map((p: { name: string }) => p.name)).toEqual(["Isracard - 1234"]);
     expect(JSON.stringify(analysis)).not.toContain("Salary");
     expect(container.textContent).toContain("Saved to this budget");
   });
@@ -294,7 +303,7 @@ describe("StatementTool", () => {
 
     const sent = open.mock.calls[0][0] as FormData;
     expect(JSON.parse(String(sent.get("bank")))).toEqual({ name: "Checking", balance: -250 });
-    expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard 1234", owed: 0 }]);
+    expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard - 1234", owed: 0 }]);
     expect(container.textContent).toContain("The bank account and 1 card are open.");
     expect(container.querySelector('a[href="/accounts/acc-0"]')).not.toBeNull();
   });
@@ -310,7 +319,7 @@ describe("StatementTool", () => {
   });
 
   it("offers a card the Budget already has as already open, and lets the user add one", async () => {
-    render({ accountNames: ["isracard 1234"] });
+    render({ accountNames: ["isracard - 1234"] });
     await chooseFile();
     act(() => button("Find my cards").click());
 

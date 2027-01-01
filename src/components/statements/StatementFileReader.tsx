@@ -6,6 +6,7 @@ import { guessHeaderRowIndex } from "@/lib/importParsing";
 import { canSkipMapping, detectionToMapping, type ColumnDetection, type RawColumnDetection } from "@/lib/importColumnDetection";
 import type { StatementRow } from "@/lib/statementCards";
 import { heuristicMapping, readStatementRows, type ReadingSettings } from "@/lib/statementReading";
+import { statementAccount, type StatementAccount } from "@/lib/statementBank";
 import { StatementDetectingStep, StatementUploadStep } from "./StatementUploadStep";
 import { StatementMappingStep, type MappingNote } from "./StatementMappingStep";
 import { detectWithTimeout, loadStatementFile } from "./statementFile";
@@ -55,7 +56,8 @@ export function StatementFileReader({
   flipSign?: boolean;
   columnDetection: boolean;
   detectStatementColumns: DetectColumns;
-  onRows: (rows: StatementRow[], fileName: string) => void;
+  /** The rows that parse, the file's name, and what the file says about its account (#381). */
+  onRows: (rows: StatementRow[], fileName: string, account: StatementAccount) => void;
   onCancel?: () => void;
 }) {
   const t = useTranslations("statements");
@@ -70,7 +72,7 @@ export function StatementFileReader({
   function finishReading(fileName: string, table: string[][], settings: ReadingSettings) {
     const rows = readStatementRows(table, settings, flipSign);
     if (rows.length === 0) showMapping(fileName, table, settings, "noRows");
-    else onRows(rows, fileName);
+    else onRows(rows, fileName, statementAccount(fileName, table.slice(0, settings.headerRowIndex)));
   }
 
   async function handleFile(file: File) {
