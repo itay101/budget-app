@@ -11,8 +11,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { AddAccountPopover } from "@/components/AddAccountPopover";
 
 const push = jest.fn();
+const refresh = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, refresh }),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -21,19 +22,22 @@ jest.mock("next/navigation", () => ({
 let container: HTMLDivElement;
 let root: Root;
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  refresh.mockReset();
+});
 
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
 });
 
-function render(createAccount: (formData: FormData) => Promise<{ id: string }>) {
+function render(createAccount: (formData: FormData) => Promise<{ id: string }>, stayOnPage = false) {
   container = document.createElement("div");
   document.body.appendChild(container);
   act(() => {
     root = createRoot(container);
-    root.render(<AddAccountPopover createAccount={createAccount} currency="USD" />);
+    root.render(<AddAccountPopover createAccount={createAccount} currency="USD" stayOnPage={stayOnPage} />);
   });
 }
 
@@ -59,6 +63,15 @@ describe("AddAccountPopover", () => {
     expect(createAccount).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith("/accounts/acc-42");
     expect(document.body.querySelector("form")).toBeNull();
+  });
+
+  it("refreshes the page it's on instead, for the budget page's first account prompt (#369)", async () => {
+    render(jest.fn(async () => ({ id: "acc-42" })), true);
+
+    await openAndSubmit("Checking");
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("stays put and shows the error when creating fails", async () => {

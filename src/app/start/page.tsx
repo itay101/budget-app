@@ -5,13 +5,17 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { accessibleBudgetWhere } from "@/lib/authorization";
 import { CURRENCY_OPTIONS } from "@/lib/currencies";
-import { firstBudgetDefaults } from "@/lib/firstBudget";
+import { firstBudgetDefaults, type StartChoice } from "@/lib/firstBudget";
 import { isLocale, LOCALE_NAMES, LOCALES } from "@/lib/locale";
 import { startFirstBudget } from "./actions";
 
+/** The two ways a first Budget starts (ADR 0038), the wizard preselected. */
+const START_CHOICES = ["wizard", "blank"] as const satisfies readonly StartChoice[];
+
 /**
  * Where a User with no accessible Budget lands (#331): one small question,
- * language and currency, filled in from the browser. Anyone who can
+ * language and currency, filled in from the browser, and how to start
+ * (#368, ADR 0038): from a bank statement, or a blank Budget. Anyone who can
  * already reach a Budget goes straight to it, unless the App Admin started
  * them over (#362).
  */
@@ -68,6 +72,27 @@ export default async function StartPage() {
             ))}
           </select>
         </label>
+        <fieldset className="flex flex-col gap-100">
+          <legend className="mb-1 text-small font-medium text-neutral-700">{t("start.howLabel")}</legend>
+          {START_CHOICES.map((choice) => (
+            <label
+              key={choice}
+              className="flex cursor-pointer gap-200 rounded-lg border border-neutral-300 p-200 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50"
+            >
+              <input
+                type="radio"
+                name="start"
+                value={choice}
+                defaultChecked={choice === "wizard"}
+                className="mt-1 accent-brand-700"
+              />
+              <span className="flex flex-col gap-1">
+                <span className="text-body font-medium text-neutral-800">{t(`start.${choice}.title`)}</span>
+                <span className="text-small text-neutral-600">{t(`start.${choice}.hint`)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <p className="text-small text-neutral-500">{t("start.changeLater")}</p>
         <button
           type="submit"
