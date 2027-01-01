@@ -167,6 +167,22 @@ describe("statementStep", () => {
   });
 });
 
+describe("gettingStartedState with a statement analysis in progress", () => {
+  it("keeps the account step and the checklist open, even with every shekel assigned", () => {
+    const state = gettingStartedState({ saved: nothingSaved, openAccounts: 3, readyToAssign: 0, statement: "resume" });
+    expect(state.steps.account).toBe(false);
+    expect(state.allDone).toBe(false);
+    expect(state.show).toBe(true);
+    // The account still counts as added, so it's saved for later.
+    expect(state.toSave.account).toBe(true);
+  });
+
+  it("closes once the analysis's plan is applied", () => {
+    const state = gettingStartedState({ saved: nothingSaved, openAccounts: 3, readyToAssign: 0, statement: "applied" });
+    expect(state.allDone).toBe(true);
+  });
+});
+
 describe("accountStepDone", () => {
   it("waits for the categories and goals while an analysis is in progress, even with an account", () => {
     expect(accountStepDone(true, "resume")).toBe(false);
