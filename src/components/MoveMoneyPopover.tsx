@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { formatMilliunits } from "@/lib/money";
+import { formatMilliunits, milliunitsToInput } from "@/lib/money";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
 import { AVAILABLE_TONE_CLASS, availableTone } from "@/lib/availableTone";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -29,7 +29,8 @@ type Direction = "out" | "in";
  * `transferAvailable` action.
  *
  * Pass `children` for a custom trigger (the Next-Month Warning callout's
- * category links, #226); the Available amount is the default.
+ * category links, #226); the Available amount is the default. The target's
+ * "more" chip (#399) opens it "Into", with the amount still needed filled in.
  */
 export function MoveMoneyPopover({
   categoryId,
@@ -43,6 +44,9 @@ export function MoveMoneyPopover({
   transferAvailable,
   children,
   defaultDirection = "out",
+  defaultAmount,
+  triggerTitle,
+  triggerClassName,
 }: {
   categoryId: string;
   categoryName: string;
@@ -58,6 +62,12 @@ export function MoveMoneyPopover({
   children?: ReactNode;
   /** Prefill "Into" when covering overspending from the warning (#226). */
   defaultDirection?: Direction;
+  /** Milliunits to fill the amount with, e.g. what a target still needs (#399). */
+  defaultAmount?: number;
+  /** The trigger's tooltip; "Move money" when omitted. */
+  triggerTitle?: string;
+  /** The trigger's classes, replacing the default chip or link style. */
+  triggerClassName?: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [direction, setDirection] = useState<Direction>(defaultDirection);
@@ -69,12 +79,7 @@ export function MoveMoneyPopover({
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    // The select picks the other side; the switch decides which side it is.
-    const sides = moveMoneySides(direction, categoryId, String(formData.get("other") ?? ""));
-    formData.delete("other");
-    formData.set("fromCategoryId", sides.from);
-    formData.set("toCategoryId", sides.to);
+    const formData = moveMoneyFormData(new FormData(e.currentTarget), direction, categoryId);
     startTransition(async () => {
       await transferAvailable(formData);
       setOpen(false);
@@ -84,6 +89,7 @@ export function MoveMoneyPopover({
 
   const availableClass = AVAILABLE_TONE_CLASS[availableTone(available, cashOverspending, creditOverspending)];
   const t = useTranslations("budget.moveMoney");
+  const trigger = triggerLook({ children, available, currency, availableClass, title: triggerTitle, fallbackTitle: t("title"), className: triggerClassName });
 
   return (
     <>
@@ -91,10 +97,10 @@ export function MoveMoneyPopover({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        title={t("title")}
-        className={moveMoneyTriggerClass(Boolean(children), availableClass)}
+        title={trigger.title}
+        className={trigger.className}
       >
-        {children ?? formatMilliunits(available, currency)}
+        {trigger.content}
       </button>
 
       {open &&
@@ -113,7 +119,8 @@ export function MoveMoneyPopover({
               month={month}
               currency={currency}
               groups={groups}
-              selectLabel={direction === "out" ? t("to") : t("from")}
+              defaultAmount={defaultAmount}
+              selectLabel={t(otherSideLabel(direction))}
               pending={pending}
               onSubmit={handleSubmit}
               onCancel={() => {
@@ -128,6 +135,31 @@ export function MoveMoneyPopover({
   );
 }
 
+/** The trigger's content, classes and tooltip: the caller's when given, else the row's Available chip or a link. */
+function triggerLook({
+  children,
+  available,
+  currency,
+  availableClass,
+  title,
+  fallbackTitle,
+  className,
+}: {
+  children?: ReactNode;
+  available: number;
+  currency: string;
+  availableClass: string;
+  title?: string;
+  fallbackTitle: string;
+  className?: string;
+}): { content: ReactNode; className: string; title: string } {
+  return {
+    content: children ?? formatMilliunits(available, currency),
+    className: className ?? moveMoneyTriggerClass(Boolean(children), availableClass),
+    title: title ?? fallbackTitle,
+  };
+}
+
 /** The amount button in a row, or a link-styled trigger (the warning's
  * category names, #226). `availableClass` is the row's cash/credit colour. */
 function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string {
@@ -139,6 +171,20 @@ function moveMoneyTriggerClass(asLink: boolean, availableClass: string): string 
     "inline-flex min-h-8 items-center rounded-full px-2.5 py-0.5 font-medium tabular-nums hover:ring-1 hover:ring-neutral-300 focus-visible:ring-2 focus-visible:ring-brand-700 " +
     availableClass
   );
+}
+
+/** The form's data with the select's other side turned into from and to, by the switch's direction. */
+function moveMoneyFormData(formData: FormData, direction: Direction, categoryId: string): FormData {
+  const sides = moveMoneySides(direction, categoryId, String(formData.get("other") ?? ""));
+  formData.delete("other");
+  formData.set("fromCategoryId", sides.from);
+  formData.set("toCategoryId", sides.to);
+  return formData;
+}
+
+/** The select picks where the money goes when moving out, and where it comes from when moving in. */
+function otherSideLabel(direction: Direction): "to" | "from" {
+  return direction === "out" ? "to" : "from";
 }
 
 /** "Out of" moves from this category to `other`; "Into" the reverse. */
@@ -189,6 +235,7 @@ function MoveMoneyForm({
   month,
   currency,
   groups,
+  defaultAmount,
   selectLabel,
   pending,
   onSubmit,
@@ -198,6 +245,7 @@ function MoveMoneyForm({
   month: string;
   currency: string;
   groups: GroupOption[];
+  defaultAmount?: number;
   selectLabel: string;
   pending: boolean;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
@@ -220,6 +268,7 @@ function MoveMoneyForm({
           id={`amount-${categoryId}`}
           name="amount"
           currency={currency}
+          defaultValue={defaultAmount && defaultAmount > 0 ? milliunitsToInput(defaultAmount) : undefined}
           min="0.01"
           required
           autoFocus
