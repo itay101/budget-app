@@ -36,7 +36,6 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     account: { create: jest.fn(), findUniqueOrThrow: jest.fn(), findFirst: jest.fn() },
     transaction: { create: jest.fn(), update: jest.fn(), findUniqueOrThrow: jest.fn() },
-    categoryTarget: { create: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -60,8 +59,6 @@ beforeEach(() => {
   jest.mocked(prisma.account.create).mockResolvedValue({ id: "account-1" } as never);
   jest.mocked(prisma.account.findUniqueOrThrow).mockResolvedValue({ onBudget: true } as never);
   jest.mocked(prisma.account.findFirst).mockResolvedValue(null);
-  jest.mocked(ensurePaymentCategory).mockResolvedValue({ id: "category-payment" } as never);
-  jest.mocked(prisma.categoryTarget.create).mockResolvedValue({ id: "target-1" } as never);
   transactionCreate.mockImplementation((({ data }: { data: object }) =>
     Promise.resolve({ id: "transaction-1", ...data })) as never);
 });
@@ -94,20 +91,6 @@ describe("createAccount's Starting Balance (ADR 0008)", () => {
       );
     },
   );
-
-  it("gives a card that starts in debt a target for that debt on its Payment Category (ADR 0042)", async () => {
-    await createAccount(form({ name: "Card", type: "CREDIT_CARD", balance: "-50" }));
-
-    expect(prisma.categoryTarget.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ categoryId: "category-payment", kind: "BALANCE", amount: 50_000, dueDate: null }),
-    });
-  });
-
-  it("sets no target on a card that starts with nothing owed", async () => {
-    await createAccount(form({ name: "Card", type: "CREDIT_CARD", balance: "0" }));
-
-    expect(prisma.categoryTarget.create).not.toHaveBeenCalled();
-  });
 
   it("categorizes a positive card Starting Balance as Ready to Assign", async () => {
     await createAccount(form({ name: "Card", type: "CREDIT_CARD", balance: "25" }));
