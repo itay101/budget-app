@@ -557,7 +557,7 @@ describe("Pay off balance by date (ADR 0043)", () => {
 
   it("parses from a due month alone", () => {
     expect(parseTargetInput({ kind: "PAY_OFF", dueMonth: "2027-04" })).toEqual(payOff);
-    expect(() => parseTargetInput({ kind: "PAY_OFF" })).toThrow("payOffNeedsMonth");
+    expect(() => parseTargetInput({ kind: "PAY_OFF" })).toThrow("Pay off balance by date needs a month");
   });
 
   it("is due in its month", () => {
@@ -568,9 +568,9 @@ describe("Pay off balance by date (ADR 0043)", () => {
     const monthly: Target = { ...payOff, kind: "SET_ASIDE", cadence: "MONTHLY", amount: 50_000, dueDate: null };
     expect(() => assertTargetFitsCategory(payOff, true)).not.toThrow();
     expect(() => assertTargetFitsCategory(monthly, true)).not.toThrow();
-    expect(() => assertTargetFitsCategory({ ...monthly, kind: "REFILL" }, true)).toThrow("targetKindNotForCategory");
-    expect(() => assertTargetFitsCategory({ ...monthly, cadence: "WEEKLY", weekday: 1 }, true)).toThrow("targetKindNotForCategory");
-    expect(() => assertTargetFitsCategory(payOff, false)).toThrow("targetKindNotForCategory");
+    expect(() => assertTargetFitsCategory({ ...monthly, kind: "REFILL" }, true)).toThrow("This target type isn't available for this category");
+    expect(() => assertTargetFitsCategory({ ...monthly, cadence: "WEEKLY", weekday: 1 }, true)).toThrow("This target type isn't available for this category");
+    expect(() => assertTargetFitsCategory(payOff, false)).toThrow("This target type isn't available for this category");
     expect(() => assertTargetFitsCategory({ ...monthly, kind: "REFILL" }, false)).not.toThrow();
   });
 });
