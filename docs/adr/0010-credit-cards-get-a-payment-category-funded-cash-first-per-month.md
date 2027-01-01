@@ -36,7 +36,9 @@ row follows the same rule. Paying more than a Payment Category's Available
 makes it negative, which is ordinary cash overspending.
 
 A card's own balance plays no part. Unlike YNAB, spending on a card that is
-in credit is treated like any other card spending. A negative card Starting
+in credit is treated like any other card spending. (Superseded by
+[ADR 0045](0045-a-card-in-credit-works-like-a-cash-account.md): a card in
+credit now works like a cash account, as in YNAB.) A negative card Starting
 Balance has no category and stays outside the budget math, so the Payment
 Category starts at zero while the card owes money. A positive one is
 categorized Inflow: Ready to Assign ([ADR 0008](0008-ready-to-assign-income-is-a-system-category.md)).
