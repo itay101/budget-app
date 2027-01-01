@@ -1,9 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
+import { primaryButtonClass } from "./styles";
 
-/** Choosing a statement file: the bank account's, or a card's. */
+/**
+ * Choosing a statement file: the bank account's, or a card's. A drop area
+ * with an upload button (#377): the file input lies over the whole area,
+ * clear, so a click anywhere opens the file picker and a file dropped on it
+ * is taken the same way.
+ */
 export function StatementUploadStep({
   intro,
   fileLabel,
@@ -16,6 +23,7 @@ export function StatementUploadStep({
   onFile: (file: File) => void;
 }) {
   const t = useTranslations("statements.upload");
+  const [dragging, setDragging] = useState(false);
   return (
     <div className="space-y-200">
       <p className="text-body text-neutral-800">{intro}</p>
@@ -23,18 +31,33 @@ export function StatementUploadStep({
         <Icon name="lock" className="mt-0.5 shrink-0 text-[1.1em]" />
         {t("privacy")}
       </p>
-      <label className="block">
-        <span className="mb-1 block text-small font-medium text-neutral-700">{fileLabel}</span>
+      <div
+        data-testid="statement-drop-area"
+        className={`relative flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-300 py-400 text-center focus-within:ring-2 focus-within:ring-brand-700 ${
+          dragging ? "border-brand-700 bg-brand-50" : "border-neutral-300 hover:border-brand-700"
+        }`}
+      >
+        <Icon name="upload_file" className="text-[2rem] text-brand-700" />
+        <p className="text-body font-medium text-neutral-800">{t("drop")}</p>
+        <span aria-hidden="true" className={primaryButtonClass}>
+          {t("choose")}
+        </span>
+        <p className="text-small text-neutral-600">{t("types")}</p>
         <input
           type="file"
+          aria-label={fileLabel}
+          title=""
           accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onDragEnter={() => setDragging(true)}
+          onDragLeave={() => setDragging(false)}
+          onDrop={() => setDragging(false)}
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) onFile(file);
           }}
-          className="block w-full text-small"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
-      </label>
+      </div>
       {error && <p className="text-small text-danger">{error}</p>}
     </div>
   );
