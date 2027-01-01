@@ -1107,6 +1107,8 @@ describe("getBudgetMonthRows' Uncategorized row (#225)", () => {
         account: { budgetId: "budget-1" },
         NOT: { payee: { name: STARTING_BALANCE_PAYEE } },
         categoryId: null,
+        // Off-budget rows never need a category (ADR 0051).
+        AND: [{ account: { onBudget: true } }],
         date: {
           gte: new Date("2026-03-01T00:00:00.000Z"),
           lte: new Date("2026-03-31T23:59:59.999Z"),

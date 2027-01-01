@@ -37,6 +37,11 @@ principal, as YNAB does.
 The loan's page shows its rate, monthly payment, escrow and paired
 category under its name.
 
+Off-budget rows never need a category, so the Uncategorized filter, and
+the "N need a category" count that reads it, only look at on-budget
+accounts. Without that, every loan's interest, escrow and the loan side of
+each payment would ask to be categorized.
+
 ## Consequences
 
 - The balance a loan shows grows by its interest each month until a
