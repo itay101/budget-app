@@ -182,6 +182,11 @@ function draftFrom(t: TransactionRowData): Draft {
 
 // The blank draft a new-transaction row (#34) starts from - today's date,
 // everything else empty, same shape TransactionRow already edits.
+/** The server action behind ADR 0047's filled-in card payment. */
+export type SuggestCardPayment = (
+  formData: FormData,
+) => Promise<{ amount: number; direction: "inflow" | "outflow" } | null>;
+
 function blankDraft(): Draft {
   return {
     date: todayISODate(),
@@ -245,6 +250,7 @@ export function TransactionsTable({
   reconcileTransaction,
   unreconcileTransaction,
   listTransferLinkCandidates,
+  suggestCardPayment,
   checkImportDuplicates,
   importTransactions,
   saveSplitTransaction,
@@ -289,6 +295,8 @@ export function TransactionsTable({
   deleteTransactions: (formData: FormData) => Promise<void>;
   reconcileTransaction: (formData: FormData) => Promise<void>;
   unreconcileTransaction: (formData: FormData) => Promise<void>;
+  /** ADR 0047: what a new card payment fills in, from the server. */
+  suggestCardPayment?: SuggestCardPayment;
   listTransferLinkCandidates?: (
     formData: FormData,
   ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
@@ -612,6 +620,7 @@ export function TransactionsTable({
             repeat={repeat}
             onRepeatChange={setRepeat}
             listTransferLinkCandidates={listTransferLinkCandidates}
+            suggestCardPayment={suggestCardPayment}
             gridCols={gridCols}
             currency={currency}
             onClose={() => {
@@ -1534,6 +1543,7 @@ function NewTransactionRow({
   repeat,
   onRepeatChange,
   listTransferLinkCandidates,
+  suggestCardPayment,
   gridCols,
   currency,
   onClose,
@@ -1554,6 +1564,7 @@ function NewTransactionRow({
   listTransferLinkCandidates?: (
     formData: FormData,
   ) => Promise<{ id: string; date: string; amount: number; memo: string | null }[]>;
+  suggestCardPayment?: SuggestCardPayment;
   gridCols: string;
   currency: string;
   onClose: () => void;
@@ -1588,6 +1599,24 @@ function NewTransactionRow({
       return next;
     });
     setLinkTransactionId("");
+    void fillCardPayment(name);
+  }
+
+  // ADR 0047: a new payment to or from a card fills in what's set aside for
+  // it, as long as no amount has been typed and the payee hasn't changed.
+  async function fillCardPayment(name: string) {
+    const otherAccountName = parseTransferPayeeName(name);
+    if (!suggestCardPayment || !otherAccountName || draft.inflow || draft.outflow) return;
+    const form = new FormData();
+    form.set("accountId", accountId);
+    form.set("otherAccountName", otherAccountName);
+    const suggestion = await suggestCardPayment(form).catch(() => null);
+    if (!suggestion) return;
+    setDraft((d) =>
+      d.payeeName === name && !d.inflow && !d.outflow
+        ? { ...d, [suggestion.direction]: milliunitsToInput(suggestion.amount) }
+        : d,
+    );
   }
 
   const transferOtherName = parseTransferPayeeName(draft.payeeName);

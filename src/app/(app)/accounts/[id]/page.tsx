@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { lookupAccountForPage } from "@/lib/accountLookup";
 import { formatMilliunits } from "@/lib/money";
 import { getTransactionEditOptions } from "@/lib/transactionOptions";
+import { suggestCardPayment } from "../cardPaymentActions";
 import { AccountFlagsProvider } from "../AccountFlagsProvider";
 import { AccountImportReviewProvider } from "../AccountImportReviewProvider";
 import { parseTransactionFilters } from "@/lib/transactionFilters";
@@ -168,6 +169,7 @@ export default async function AccountPage({
               reconcileTransaction={reconcileTransaction}
               unreconcileTransaction={unreconcileTransaction}
               listTransferLinkCandidates={listTransferLinkCandidates}
+              suggestCardPayment={suggestCardPayment}
               checkImportDuplicates={checkImportDuplicates}
               importTransactions={importTransactions}
               currency={budget.currency}

@@ -167,7 +167,7 @@ export function GettingStartedChecklist({
         />
 
 
-        <AssignStep steps={steps} money={money} />
+        <AssignStep steps={steps} money={money} hasAccount={!canChangeCurrency} />
       </ol>
 
       {error && (
@@ -210,14 +210,25 @@ function Step({
   );
 }
 
-/** Step 3: assign until Ready to Assign is zero, once there's an account. */
-function AssignStep({ steps, money }: { steps: GettingStartedSteps; money: "shekel" | "dollar" | "other" }) {
+/**
+ * Step 3: assign until Ready to Assign is zero, once there's an account. An
+ * account opened while the statement step waits for its plan counts here.
+ */
+function AssignStep({
+  steps,
+  money,
+  hasAccount,
+}: {
+  steps: GettingStartedSteps;
+  money: "shekel" | "dollar" | "other";
+  hasAccount: boolean;
+}) {
   const t = useTranslations("gettingStarted");
   return (
     <Step done={steps.assigned} title={t(`assignTitle.${money}`)} doneLabel={t("doneLabel")} todoLabel={t("todoLabel")}>
       {!steps.assigned && (
         <p className="text-small text-neutral-600">
-          {steps.account ? t(`assignHint.${money}`) : t("assignAfterAccount")}
+          {steps.account || hasAccount ? t(`assignHint.${money}`) : t("assignAfterAccount")}
         </p>
       )}
     </Step>
@@ -306,23 +317,24 @@ function AccountStep({
           <Link href="/statements" className={`mt-200 inline-block ${primaryButton}`}>
             {t(resume ? "statementResume" : "statementUpload")}
           </Link>
-          {formOpen ? (
-            <ManualAccountForm isPending={isPending} onCreate={onCreate} onCancel={() => onOpenForm(false)} />
-          ) : (
-            <p className="mt-200 flex flex-wrap items-center gap-2 text-small text-neutral-600">
-              {t("accountByHand")}
-              <button type="button" onClick={() => onOpenForm(true)} className={quietButton}>
-                {t("addAccount")}
-              </button>
-            </p>
-          )}
+          {!resume &&
+            (formOpen ? (
+              <ManualAccountForm isPending={isPending} onCreate={onCreate} onCancel={() => onOpenForm(false)} />
+            ) : (
+              <p className="mt-200 flex flex-wrap items-center gap-2 text-small text-neutral-600">
+                {t("accountByHand")}
+                <button type="button" onClick={() => onOpenForm(true)} className={quietButton}>
+                  {t("addAccount")}
+                </button>
+              </p>
+            ))}
         </>
       )}
-      {steps.account && resume && (
+      {steps.account && statement === "start" && (
         <p className="text-small text-neutral-600">
-          {t("statementContinueHint")}{" "}
+          {t("statementLaterHint")}{" "}
           <Link href="/statements" className="font-medium text-brand-700 hover:underline">
-            {t("statementResume")}
+            {t("statementLater")}
           </Link>
         </p>
       )}

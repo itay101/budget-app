@@ -146,6 +146,13 @@ describe("StatementTool", () => {
     expect(JSON.parse(String(sent.get("cards")))).toEqual([{ name: "Isracard - 1234", owed: 900 }]);
     expect(container.textContent).toContain("1 card is open.");
     expect(container.querySelector('a[href="/accounts/acc-1"]')).not.toBeNull();
+
+    // Saved already, as the spending step would start: leaving the page now loses nothing (#382).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900)); // the save waits for changes to settle
+    });
+    expect(saveAnalysis).toHaveBeenCalledTimes(1);
+    expect(saveAnalysis.mock.calls[0][0].analysis).toMatchObject({ version: 1, step: "spending", months: 3, sorted: false });
   });
 
   it("adds a card's own statement and sorts spending with only payee names sent", async () => {

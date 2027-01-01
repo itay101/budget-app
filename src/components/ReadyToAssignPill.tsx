@@ -308,6 +308,7 @@ function ReadyToAssignDrawer({
             summary={summary}
             currency={currency}
             month={month}
+            previousMonthName={previousMonthName}
             setExpectedIncome={setExpectedIncome}
           />
         </div>
@@ -345,7 +346,8 @@ function SummaryLine({
 }
 
 /**
- * The Month summary (#181, #227): Carried Over + Assigned + Activity =
+ * The Month summary (#181, #227): what was left in categories from last
+ * month + Assigned + Activity =
  * Available across every category, hidden ones, Payment Categories and
  * Uncategorized included, then the month's overspending and target totals.
  * The overspending lines are hidden at $0; next month's Cost to Be Me only
@@ -355,11 +357,13 @@ function MonthSummarySection({
   summary,
   currency,
   month,
+  previousMonthName,
   setExpectedIncome,
 }: {
   summary: MonthSummary;
   currency: string;
   month: string;
+  previousMonthName: string;
   setExpectedIncome: (formData: FormData) => Promise<void>;
 }) {
   const t = useTranslations("budget.monthSummary");
@@ -367,7 +371,7 @@ function MonthSummarySection({
     <DrawerFold title={t("title")} startsOpen={false} className="border-t border-neutral-200 py-200">
       <table className="mt-1 w-full">
         <tbody>
-          <SummaryLine label={t("carriedOver")} amount={summary.carriedOver} currency={currency} />
+          <SummaryLine label={t("carriedOver", { month: previousMonthName })} amount={summary.carriedOver} currency={currency} />
           <SummaryLine label={t("assigned")} amount={summary.assigned} currency={currency} />
           <SummaryLine label={t("activity")} amount={summary.activity} currency={currency} />
           <SummaryLine label={t("available")} amount={summary.available} currency={currency} total />

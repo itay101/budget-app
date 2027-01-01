@@ -25,7 +25,7 @@ import { deleteSummary, type CategoryDeleteInfo } from "@/lib/categoryMerge";
 import { getBudgetTemplate } from "@/lib/budgetTemplates";
 import { localizeTemplateGroups } from "@/lib/budgetTemplateTranslations";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/locale";
-import { seedSystemCategories } from "@/lib/systemCategories";
+import { seedCreditCardInterest, seedSystemCategories } from "@/lib/systemCategories";
 import {
   nextMonthWarning,
   readyToAssignFor,
@@ -58,6 +58,7 @@ import {
 import { UNCATEGORIZED, transactionFiltersWhere } from "@/lib/transactionFilters";
 import { allAccountsTransactionWhere, splitScopeWhere } from "@/lib/transactionsView";
 import { showUncategorizedRow } from "@/lib/uncategorizedRow";
+import { cardBalanceNeed, cardOwed } from "@/lib/cardPayments";
 import { monthSummaryFor, nextMonthCostToBeMe, type MonthSummary } from "@/lib/monthSummary";
 import { effectiveExpectedIncome } from "@/lib/expectedIncome";
 import { UserError } from "@/lib/userError";
@@ -161,6 +162,7 @@ export async function createBudgetFromTemplate(
     changes: diffFields({}, { name, currency, ownerId }),
   });
   await seedSystemCategories(tx, { budgetId: created.id, actorId: ownerId });
+  await seedCreditCardInterest(tx, { budgetId: created.id, actorId: ownerId });
   await seedCategoryGroups(tx, {
     budgetId: created.id,
     actorId: ownerId,
@@ -449,11 +451,19 @@ function targetStateFor(
   assignedByMonth: Map<string, number> | undefined,
   month: Date,
   overspend: { cash: number; credit: number },
+  /** What the card owes, for a Payment Category in the current month or
+   * later; null otherwise (ADR 0042). */
+  cardOwes: number | null = null,
 ): CategoryTargetState {
   const effective = effectiveTarget(rows, month);
   const target = effective && pickTarget(effective);
-  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth };
-  const need = target ? needFor(target, funding, month) : null;
+  const card = cardOwes !== null ? { owed: cardOwes, available: row.available } : undefined;
+  const funding = { carriedIn: row.carriedIn, assigned: row.budgeted, snoozed, assignedByMonth, card };
+  const need = target
+    ? needFor(target, funding, month)
+    : cardOwes !== null
+      ? cardBalanceNeed({ owed: cardOwes, available: row.available, assigned: row.budgeted })
+      : null;
   return {
     target,
     history: historyFor(rows),
@@ -466,6 +476,12 @@ function targetStateFor(
       creditOverspending: overspend.credit,
     }),
   };
+}
+
+/** What a Payment Category's card owes, or null for an ordinary category
+ * or a past month (ADR 0042). */
+function cardOwesFor(cardId: string | null, balances: Map<string, number>, isPast: boolean): number | null {
+  return cardId != null && !isPast ? cardOwed(balances.get(cardId) ?? 0) : null;
 }
 
 function displayedActivity(
@@ -574,6 +590,34 @@ async function loadMonthlyTotals(budgetId: string, categoryIds: string[], nextMo
     addToMonthlyTotals(cardTransfers, row.accountId, row.month, Number(row.amount));
   }
   return { assignedByMonth, activityRows, cardTransfers };
+}
+
+/**
+ * Each on-budget card's and line of credit's balance at the end of the
+ * viewed month (ADR 0042): every transaction dated before `nextMonth`,
+ * split lines left out since only the parent moves the balance (ADR 0016).
+ * Skipped for a past month, since YNAB shows a card's Underfunded only
+ * from the current month on, and for a budget with no cards.
+ */
+async function loadCardBalances(
+  budgetId: string,
+  nextMonth: Date,
+  isPast: boolean,
+  cardCount: number,
+): Promise<Map<string, number>> {
+  if (isPast || cardCount === 0) return new Map();
+  const rows = await prisma.$queryRaw<{ accountId: string; balance: bigint }[]>`
+    SELECT t."accountId" AS "accountId", SUM(t."amount")::bigint AS "balance"
+    FROM "Transaction" t
+    JOIN "Account" a ON a.id = t."accountId"
+    WHERE a."budgetId" = ${budgetId}
+      AND a."onBudget" = true
+      AND a."type" IN ('CREDIT_CARD', 'LINE_OF_CREDIT')
+      AND t."parentTransactionId" IS NULL
+      AND t."date" < ${`${formatBudgetMonth(nextMonth)}-01`}::timestamp
+    GROUP BY 1
+  `;
+  return new Map(rows.map((row) => [row.accountId, Number(row.balance)]));
 }
 
 /**
@@ -924,12 +968,14 @@ export async function getBudgetMonthRows(
   // the month itself.
   const isPast = month.getTime() < current.getTime();
   const totalsBound = isPast ? startOfNextMonth(current) : nextMonth;
-  const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount, inCredit] = await Promise.all([
-    loadMonthlyTotals(budgetId, categoryIds, totalsBound),
-    loadReadyToAssignTotals(budgetId, categoryIds, totalsBound),
-    countUncategorizedInMonth(budgetId, month),
-    loadInCreditEffects(budgetId, totalsBound, paymentCategoryByCard.size),
-  ]);
+  const [{ assignedByMonth, activityRows, cardTransfers }, readyToAssignTotals, uncategorizedCount, inCredit, cardBalances] =
+    await Promise.all([
+      loadMonthlyTotals(budgetId, categoryIds, totalsBound),
+      loadReadyToAssignTotals(budgetId, categoryIds, totalsBound),
+      countUncategorizedInMonth(budgetId, month),
+      loadInCreditEffects(budgetId, totalsBound, paymentCategoryByCard.size),
+      loadCardBalances(budgetId, nextMonth, isPast, paymentCategoryByCard.size),
+    ]);
   const debtInflowByMonth = sumByMonth(readyToAssignTotals.debtInflowByMonth, inCredit.debtInflow);
   const folded = foldActivityRows(
     [...activityRows, ...readyToAssignTotals.uncategorizedRows, ...inCredit.activityRows],
@@ -972,7 +1018,15 @@ export async function getBudgetMonthRows(
       ...row,
       hidden: category.hidden,
       payment: category.paymentForAccountId != null,
-      ...targetStateFor(row, category.targets, category.targetSnoozes.length > 0, assignedByMonth.get(category.id), month, overspend),
+      ...targetStateFor(
+        row,
+        category.targets,
+        category.targetSnoozes.length > 0,
+        assignedByMonth.get(category.id),
+        month,
+        overspend,
+        cardOwesFor(category.paymentForAccountId, cardBalances, isPast),
+      ),
       overspending: overspend.cash,
       creditOverspending: overspend.credit,
     };

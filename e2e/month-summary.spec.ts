@@ -20,6 +20,11 @@ function monthName(offset: number) {
   });
 }
 
+/** The first line's label: what was left in categories in the month before (#393). */
+function leftInCategories(offset: number) {
+  return `Left in categories from ${monthName(offset - 1)}`;
+}
+
 /** "$1,234.56" / "-$40.00" → cents. */
 function cents(text: string): number {
   const negative = /^[-−]/.test(text.trim());
@@ -66,14 +71,14 @@ test.describe("Month summary", () => {
     await expect(section).not.toHaveAttribute("open", "");
     await section.locator("summary").click();
     await expect(section).toHaveAttribute("open", "");
-    await expect(line(section, "Carried Over")).toBeVisible();
+    await expect(line(section, leftInCategories(0))).toBeVisible();
     const breakdownBox = await drawer.locator('details[aria-label="Breakdown"]').boundingBox();
     const summaryBox = await section.boundingBox();
     expect(summaryBox!.y).toBeGreaterThan(breakdownBox!.y);
 
     // Every line in #227's order; the optional ones only when shown.
     const order = [
-      "Carried Over",
+      leftInCategories(0),
       "Assigned",
       "Activity",
       "Available",
@@ -85,7 +90,7 @@ test.describe("Month summary", () => {
     ];
     const labels = await section.getByRole("rowheader").allTextContents();
     expect(labels).toEqual(order.filter((label) => labels.includes(label)));
-    for (const label of ["Carried Over", "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]) {
+    for (const label of [leftInCategories(0), "Assigned", "Activity", "Available", "Underfunded", "Cost to Be Me"]) {
       expect(labels).toContain(label);
     }
   });
@@ -99,7 +104,7 @@ test.describe("Month summary", () => {
       const { section } = await openSummary(page, offset);
       await section.locator("summary").click();
 
-      const carriedOver = await lineCents(section, "Carried Over");
+      const carriedOver = await lineCents(section, leftInCategories(offset));
       const assigned = await lineCents(section, "Assigned");
       const activity = await lineCents(section, "Activity");
       expect(carriedOver).toBeGreaterThanOrEqual(0);
@@ -121,10 +126,10 @@ test.describe("Month summary", () => {
     const { section } = await openSummary(page, 0);
 
     await expect(section).not.toHaveAttribute("open", "");
-    await expect(line(section, "Carried Over")).toBeHidden();
+    await expect(line(section, leftInCategories(0))).toBeHidden();
 
     await section.locator("summary").click();
     await expect(section).toHaveAttribute("open", "");
-    await expect(line(section, "Carried Over")).toBeVisible();
+    await expect(line(section, leftInCategories(0))).toBeVisible();
   });
 });

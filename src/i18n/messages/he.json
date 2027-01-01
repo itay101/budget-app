@@ -96,7 +96,7 @@
         }
       },
       "breakdown": "פירוט",
-      "leftOver": "יתרה מ{month}",
+      "leftOver": "לא הוקצה מ{month}",
       "inflow": "הכנסה: מוכן להקצאה ב{month}",
       "debtInflow": "הכנסה מחשבונות אשראי ב{month}",
       "cashOverspending": "חריגה במזומן ב{month}",
@@ -109,7 +109,7 @@
     },
     "monthSummary": {
       "title": "סיכום החודש",
-      "carriedOver": "הועבר מהחודש הקודם",
+      "carriedOver": "נשאר בקטגוריות מ{month}",
       "assigned": "הוקצה",
       "activity": "פעילות",
       "available": "זמין",
@@ -274,6 +274,7 @@
         "none": "אין יעד",
         "balance": "יתרה של {amount}",
         "balanceBy": "יתרה של {amount} עד {month}",
+        "payOff": "לפרוע את הכרטיס עד {month}",
         "weekly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל {weekday}",
         "yearly": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה, עד {due}",
         "yearlyNoDate": "{kind, select, setAside {להפריש} other {להשלים עד}} {amount} בכל שנה",
@@ -292,6 +293,7 @@
         "range": "{from} – {to}",
         "onwards": "מ{from} והלאה"
       },
+      "cardOwes": "חוב הכרטיס",
       "haveOf": "{have} מתוך {of}",
       "add": "הוספת יעד",
       "editLabel": "עריכת היעד: {status}",
@@ -319,6 +321,8 @@
         "SET_ASIDE": "הפרשה",
         "REFILL": "השלמה עד",
         "BALANCE_DATED": "יתרה עד תאריך",
+        "PAY_OFF": "פירעון היתרה עד תאריך",
+        "PAY_MONTHLY": "סכום קבוע לתשלום בכל חודש",
         "BALANCE": "יתרה ללא תאריך"
       },
       "amount": "סכום",
@@ -327,6 +331,7 @@
       "monthly": "כל חודש",
       "yearly": "כל שנה",
       "byMonth": "עד חודש",
+      "payOffBy": "לפרוע עד",
       "every": "בכל",
       "dueDate": "תאריך יעד",
       "dueDay": "יום בחודש (לא חובה)",
@@ -823,11 +828,15 @@
     "creditCardPaymentsLocked": "אי אפשר לשנות את ״Credit Card Payments״",
     "readyToAssignLocked": "אי אפשר לשנות את ״הכנסה: מוכן להקצאה״",
     "readyToAssignOffBudget": "אפשר להשתמש ב״הכנסה: מוכן להקצאה״ רק בחשבון שבתקציב",
+    "creditCardInterestLocked": "לא ניתן לשנות את ריבית כרטיסי אשראי",
+    "interestOnCardsOnly": "ריבית כרטיסי אשראי זמינה רק בכרטיס אשראי או מסגרת אשראי שבתקציב",
     "chooseTargetType": "בחרו סוג יעד",
     "enterTargetAmount": "הזינו סכום ליעד",
     "targetAmountPositive": "סכום היעד צריך להיות גדול מאפס",
     "targetAmountTooLarge": "סכום היעד גדול מדי",
     "datedTargetNeedsMonth": "יעד יתרה עם תאריך צריך חודש יעד",
+    "targetKindNotForCategory": "סוג היעד הזה לא זמין לקטגוריה הזאת",
+    "payOffNeedsMonth": "יעד פירעון עד תאריך צריך חודש",
     "chooseTargetCadence": "בחרו כל כמה זמן היעד חוזר",
     "weeklyTargetNeedsWeekday": "יעד שבועי צריך יום בשבוע",
     "dueDayRange": "יום היעד צריך להיות בין 1 ל־31",
@@ -1473,8 +1482,7 @@
     "balance": "היתרה היום",
     "balanceHint": "הזינו את היתרה שהבנק מציג היום. בכרטיס אשראי, הזינו את החוב כמספר שלילי.",
     "addAccount": "הוספת חשבון",
-    "statementResumeHint": "יש לכם ניתוח שמור. אפשר להמשיך מאיפה שעצרתם.",
-    "statementResume": "להמשיך את הניתוח",
+    "statementResumeHint": "יש לכם ניתוח שמור. אפשר להמשיך ממנו לבחירת הקטגוריות והמטרות.",
     "assignTitle": {
       "shekel": "שיבוץ כל שקל",
       "dollar": "שיבוץ כל דולר",
@@ -1488,6 +1496,8 @@
     "assignAfterAccount": "אחרי שתוסיפו חשבון, הכסף שבו יופיע במוכן לשיבוץ, מוכן לחלוקה בין הקטגוריות.",
     "statementUpload": "העלאת דף בנק",
     "accountByHand": "מעדיפים להוסיף חשבון לבד?",
-    "statementContinueHint": "ניתוח דף הבנק שמור."
+    "statementLaterHint": "אפשר לקבל קטגוריות ויעדים גם מדף הבנק.",
+    "statementLater": "הצעה מדף הבנק שלי",
+    "statementResume": "להמשיך את הניתוח"
   }
 }

@@ -134,10 +134,14 @@ model CategoryGroup {
 enum CategoryGroupSystemKind {
   INFLOW
   CREDIT_CARD_PAYMENTS
+  // Holds the one Credit Card Interest category (ADR 0046).
+  CREDIT_CARD_INTEREST
 }
 
 enum CategorySystemKind {
   READY_TO_ASSIGN
+  // Interest charges on cards and lines of credit (ADR 0046).
+  CREDIT_CARD_INTEREST
 }
 
 model Category {
@@ -176,6 +180,9 @@ enum TargetKind {
   SET_ASIDE
   REFILL
   BALANCE
+  // A Payment Category's "Pay off balance by date" (ADR 0043): dueDate is
+  // the month the card should be paid off; amount is unused (0).
+  PAY_OFF
   // A row that removes the target from its startMonth on (ADR 0011).
   NONE
 }

@@ -12,7 +12,7 @@ import { parseBudgetMonth, parseIsoDate } from "@/lib/budgetMonth";
 import { ceilDiv, numberToMilliunits } from "@/lib/money";
 import { UserError } from "@/lib/userError";
 
-export type TargetKind = "SET_ASIDE" | "REFILL" | "BALANCE" | "NONE";
+export type TargetKind = "SET_ASIDE" | "REFILL" | "BALANCE" | "PAY_OFF" | "NONE";
 export type TargetCadence = "WEEKLY" | "MONTHLY" | "YEARLY";
 
 export interface Target {
@@ -38,6 +38,7 @@ export interface TargetRow extends Target {
  * from being read with a made-up default. */
 function isComplete(target: Target): boolean {
   if (target.kind === "NONE" || target.kind === "BALANCE") return true;
+  if (target.kind === "PAY_OFF") return target.dueDate !== null;
   if (target.cadence === "WEEKLY") return target.weekday !== null;
   if (target.cadence === "YEARLY") return target.dueDate !== null;
   return target.cadence === "MONTHLY";
@@ -64,6 +65,9 @@ export interface TargetFunding {
   /** The category's assigned amount per Budget Month (`YYYY-MM`). Only a
    * yearly Set aside reads it, to count what was set aside this cycle. */
   assignedByMonth?: Map<string, number>;
+  /** A Payment Category's card (ADR 0042): what it owes and the category's
+   * Available. Only Pay off balance by date reads it. */
+  card?: { owed: number; available: number };
 }
 
 export interface TargetNeed {
@@ -165,9 +169,19 @@ function isYearly(target: Target): target is Target & { dueDate: Date } {
   return target.cadence === "YEARLY" && target.dueDate !== null && target.kind !== "BALANCE";
 }
 
+/** Pay off balance by date (ADR 0043): what the card owes beyond the money
+ * there before this month's assignment, spread over the months left to the
+ * due month. Nothing without a card balance (a past month). */
+function payOffAsk(target: Target, funding: TargetFunding, month: Date): number {
+  if (!funding.card || !target.dueDate) return 0;
+  const remaining = Math.max(0, funding.card.owed - (funding.card.available - funding.assigned));
+  return splitToCent(remaining, monthsLeft(month, target.dueDate));
+}
+
 /** This month's ask for a target, by ADR 0011's table, floored at 0. */
 function askFor(target: Target, funding: TargetFunding, month: Date): number {
   if (target.kind === "NONE") return 0;
+  if (target.kind === "PAY_OFF") return payOffAsk(target, funding, month);
   if (target.kind === "BALANCE") return balanceAsk(target, Math.max(0, target.amount - funding.carriedIn), month);
   if (isYearly(target)) {
     const remaining = Math.max(0, target.amount - yearlyProgress(target, funding, month));
@@ -194,6 +208,9 @@ function goalFor(target: Target, funding: TargetFunding, month: Date): Pick<Targ
   if (target.kind === "BALANCE") {
     return { goal: { have: funding.carriedIn + funding.assigned, amount: target.amount } };
   }
+  if (target.kind === "PAY_OFF" && funding.card) {
+    return { goal: { have: Math.max(0, funding.card.available), amount: funding.card.owed } };
+  }
   return {};
 }
 
@@ -209,7 +226,8 @@ export type TargetStatus =
 
 /** The status shown on a category row (#148). Overspending wins over any
  * target state. Cash overspending stays red; credit overspending is its
- * own amber status (ADR 0010). When a month has both, cash wins. */
+ * own amber status (ADR 0010). When a month has both, cash wins. A need
+ * without a target is a Payment Category's card balance (ADR 0042). */
 export function targetStatus(
   target: Target | null,
   need: TargetNeed | null,
@@ -220,16 +238,20 @@ export function targetStatus(
   if (cash > 0) return "overspent";
   if (credit > 0) return "credit_overspent";
   if (funding.available < 0) return "overspent";
-  if (!target || !need) return "none";
+  if (!need) return "none";
   if (funding.snoozed) return "snoozed";
   if (need.needed > 0) return "underfunded";
+  // A Payment Category with no target still needs what its card owes
+  // (ADR 0042); once that's covered it's funded, never overfunded.
+  if (!target) return "funded";
   if (funding.assigned > need.ask || (need.goal && need.goal.have > need.goal.amount)) return "overfunded";
   if (need.goal && need.goal.have < need.goal.amount) return "on_track";
   return "funded";
 }
 
 export interface PlanTotals {
-  /** What targets still need this month, hidden categories included. */
+  /** What targets still need this month, hidden categories included, and
+   * what cards owe beyond their Payment Categories (ADR 0042). */
   needed: number;
   /** Cash overspending to cover this month. */
   overspending: number;
@@ -247,8 +269,11 @@ export function planTotals(
     // `overspending` is the cash shortfall. Credit overspending leaves
     // Available negative without adding to the cash to cover (ADR 0010).
     totals.overspending += row.overspending ?? Math.max(0, -row.available);
-    if (!row.target || !row.need) continue;
+    if (!row.need) continue;
     totals.needed += row.need.needed;
+    // A Payment Category with no target needs its card balance (ADR 0042),
+    // but Cost to Be Me counts only targets, as in YNAB.
+    if (!row.target) continue;
     const undatedBalance = row.target.kind === "BALANCE" && !row.target.dueDate;
     if (!undatedBalance) totals.costToBeMe += row.need.ask;
   }
@@ -284,7 +309,7 @@ export type TargetInput = Partial<
   Record<"kind" | "cadence" | "amount" | "weekday" | "dueDay" | "dueDate" | "dated" | "dueMonth", string>
 >;
 
-const INPUT_KINDS: readonly TargetKind[] = ["SET_ASIDE", "REFILL", "BALANCE"];
+const INPUT_KINDS: readonly TargetKind[] = ["SET_ASIDE", "REFILL", "BALANCE", "PAY_OFF"];
 const CADENCES: readonly TargetCadence[] = ["WEEKLY", "MONTHLY", "YEARLY"];
 /** CategoryTarget.amount is a Postgres Int. */
 const MAX_AMOUNT = 2_147_483_647;
@@ -309,6 +334,7 @@ function intInRange(input: string | undefined, min: number, max: number): number
 export function parseTargetInput(input: TargetInput): Target {
   const kind = INPUT_KINDS.find((k) => k === input.kind);
   if (!kind) throw new UserError("chooseTargetType");
+  if (kind === "PAY_OFF") return payOffTarget(input);
 
   const amount = numberToMilliunits(Number(input.amount));
   if (!Number.isFinite(amount)) throw new UserError("enterTargetAmount");
@@ -327,6 +353,23 @@ export function parseTargetInput(input: TargetInput): Target {
 }
 
 type ScheduleFields = Partial<Pick<Target, "cadence" | "weekday" | "dueDay" | "dueDate">>;
+
+/** Pay off balance by date (ADR 0043): only a due month; the amount comes
+ * from what the card owes. */
+function payOffTarget(input: TargetInput): Target {
+  const dueMonth = parseBudgetMonth(input.dueMonth ?? "");
+  if (!dueMonth) throw new UserError("payOffNeedsMonth");
+  return { kind: "PAY_OFF", amount: 0, cadence: null, weekday: null, dueDay: null, dueDate: dueMonth };
+}
+
+/** Which targets a category may have: a Payment Category takes YNAB's two
+ * card targets (ADR 0043), Pay specific amount monthly (a monthly Set
+ * aside) and Pay off balance by date; any other category takes every kind
+ * but Pay off. */
+export function assertTargetFitsCategory(target: Target, payment: boolean): void {
+  const cardTarget = target.kind === "PAY_OFF" || (target.kind === "SET_ASIDE" && target.cadence === "MONTHLY");
+  if (payment ? !cardTarget : target.kind === "PAY_OFF") throw new UserError("targetKindNotForCategory");
+}
 
 /** Have a balance of: undated, or dated with a due month. `dated` is
  * "true", or "on" from a checkbox with no value. */
@@ -376,7 +419,9 @@ export function nextDue(target: Target | null, month: Date): string | null {
   if (!target || target.kind === "NONE") return null;
   const year = month.getUTCFullYear();
   const m = month.getUTCMonth();
-  if (target.kind === "BALANCE") return target.dueDate ? target.dueDate.toISOString().slice(0, 10) : null;
+  if (target.kind === "BALANCE" || target.kind === "PAY_OFF") {
+    return target.dueDate ? target.dueDate.toISOString().slice(0, 10) : null;
+  }
   if (target.cadence === "YEARLY" && target.dueDate) {
     const due = nextYearlyDue(target.dueDate, month);
     return isoDay(due.getUTCFullYear(), due.getUTCMonth(), target.dueDate.getUTCDate());

@@ -27,6 +27,11 @@ describe("statementAccount", () => {
     expect(statementAccount("Leumi 612-123456.csv", [])).toEqual({ bankId: "leumi", number: "612-123456" });
   });
 
+  it("reads the bank from its code when the file shows only a bank-branch-account number", () => {
+    expect(statementAccount("transactions.xlsx", [["מספר חשבון: 12-612-123456"]])).toEqual({ bankId: "hapoalim", number: "612-123456" });
+    expect(statementAccount("export.csv", [["Account 10-800-5551234"]])).toEqual({ bankId: "leumi", number: "800-5551234" });
+  });
+
   it("doesn't take a Leumi Card line for Bank Leumi", () => {
     expect(statementAccount("לאומי קארד.csv", []).bankId).toBeNull();
   });

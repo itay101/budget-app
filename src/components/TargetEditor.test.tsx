@@ -30,11 +30,13 @@ function render({
   history,
   snoozed = false,
   failWith,
+  payment,
 }: {
   target: Target | null;
   history: TargetHistoryEntry[];
   snoozed?: boolean;
   failWith?: string;
+  payment?: boolean;
 }) {
   const action = () =>
     jest.fn(async () => {
@@ -50,6 +52,7 @@ function render({
     root.render(
       <TargetEditor
         categoryId="cat-1"
+        payment={payment}
         row={{ target, need, carriedIn: 0, budgeted: 300000, available: 300000 }}
         history={history}
         snoozed={snoozed}
@@ -174,5 +177,16 @@ describe("TargetEditor", () => {
     const { onDone } = render({ target: null, history: [] });
     act(() => button("Cancel").click());
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("offers a Payment Category YNAB's two card targets and saves Pay off by its month (ADR 0043)", async () => {
+    const { actions } = render({ target: null, history: [], payment: true });
+    expect(button("Pay specific amount monthly")).toBeDefined();
+    expect(button("Refill up to")).toBeUndefined();
+    act(() => button("Pay off balance by date").click());
+    expect(container.querySelector('input[type="number"][step]')).toBeNull();
+    type(container.querySelector('input[type="month"]')!, "2027-04");
+    await submit();
+    expect(sent(actions.setTarget as jest.Mock)).toEqual({ categoryId: "cat-1", month: "2026-10", kind: "PAY_OFF", dueMonth: "2027-04" });
   });
 });

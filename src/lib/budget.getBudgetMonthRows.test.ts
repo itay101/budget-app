@@ -43,6 +43,9 @@ const mockCardTransfers = jest.fn();
 const mockDebtInflows = jest.fn();
 // Each card's rows in order, for the in-credit rule (ADR 0045).
 const mockCardRows = jest.fn();
+// Each card's balance at the end of the month (ADR 0042), read only from
+// the current month on and only when the budget has a Payment Category.
+const mockCardBalances = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -54,6 +57,7 @@ beforeEach(() => {
   mockCardTransfers.mockResolvedValue([]);
   mockDebtInflows.mockResolvedValue([]);
   mockCardRows.mockResolvedValue([]);
+  mockCardBalances.mockResolvedValue([]);
   mockUncategorizedCount.mockResolvedValue(0);
   jest.mocked(prisma.$queryRaw).mockImplementation(((sql: TemplateStringsArray, ...values: unknown[]) => {
     const text = sql.join("");
@@ -61,6 +65,7 @@ beforeEach(() => {
     if (text.includes("otherAccount")) return mockCardTransfers(sql, ...values);
     if (text.includes('"debtInflow"')) return mockDebtInflows(sql, ...values);
     if (text.includes('"parentId"')) return mockCardRows(sql, ...values);
+    if (text.includes('"balance"')) return mockCardBalances(sql, ...values);
     return mockActivityByMonth(sql, ...values);
   }) as never);
 });
@@ -636,6 +641,108 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
 
     expect(result.groups[0].categories[0]).toMatchObject({ available: 0, creditOverspending: 0, overspending: 0 });
     expect(result.groups[1].categories[0]).toMatchObject({ activity: 0, available: 0 });
+  });
+});
+
+describe("getBudgetMonthRows card balances (ADR 0042)", () => {
+  const groups = [
+    {
+      id: "cc",
+      name: "Credit Card Payments",
+      systemKind: "CREDIT_CARD_PAYMENTS",
+      categories: [
+        {
+          id: "pay-visa",
+          name: "Visa",
+          hidden: false,
+          paymentForAccountId: "visa",
+          months: [],
+          transactions: [],
+          targets: [],
+          targetSnoozes: [],
+        },
+      ],
+    },
+  ];
+
+  it("shows a card's starting debt as Underfunded in its Payment Category, without touching Ready to Assign", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockCardBalances.mockResolvedValue([{ accountId: "visa", balance: BigInt(-300_000) }]);
+    mockReadyToAssignRows.mockResolvedValue([{ kind: "income", month: "2026-03", amount: BigInt(500_000), accountType: "" }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.groups[0].categories[0]).toMatchObject({
+      available: 0,
+      target: null,
+      need: { ask: 300_000, needed: 300_000, goal: { have: 0, amount: 300_000 } },
+      status: "underfunded",
+    });
+    expect(result.totals).toMatchObject({ needed: 300_000, underfunded: 300_000, costToBeMe: 0 });
+    expect(result.autoAssignCategories[0]).toMatchObject({ id: "pay-visa", needed: 300_000 });
+    expect(result.readyToAssign.total).toBe(500_000);
+  });
+
+  it("reads each card's balance through the end of the viewed month", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+
+    await getBudgetMonthRows("budget-1", month, current);
+
+    expect(mockCardBalances).toHaveBeenCalledTimes(1);
+    expect(mockCardBalances.mock.calls[0]).toEqual(expect.arrayContaining(["budget-1", "2026-04-01"]));
+  });
+
+  it("is funded once Available covers what the card owes", async () => {
+    mockFindMany.mockResolvedValue([
+      { ...groups[0], categories: [{ ...groups[0].categories[0], months: [{ budgeted: 300_000 }] }] },
+    ] as never);
+    mockAssignments.mockResolvedValue([{ categoryId: "pay-visa", month, budgeted: 300_000 }] as never);
+    mockCardBalances.mockResolvedValue([{ accountId: "visa", balance: BigInt(-300_000) }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.groups[0].categories[0]).toMatchObject({ available: 300_000, status: "funded", need: { needed: 0 } });
+    expect(result.totals.needed).toBe(0);
+  });
+
+  it("shows no card balance in a past month, like YNAB", async () => {
+    mockFindMany.mockResolvedValue(groups as never);
+    mockCardBalances.mockResolvedValue([{ accountId: "visa", balance: BigInt(-300_000) }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, new Date(Date.UTC(2026, 4, 1)));
+
+    expect(mockCardBalances).not.toHaveBeenCalled();
+    expect(result.groups[0].categories[0]).toMatchObject({ need: null, status: "none" });
+  });
+
+  it("lets a target on the Payment Category replace the card balance", async () => {
+    mockFindMany.mockResolvedValue([
+      {
+        ...groups[0],
+        categories: [
+          {
+            ...groups[0].categories[0],
+            targets: [
+              {
+                kind: "SET_ASIDE",
+                cadence: "MONTHLY",
+                amount: 50_000,
+                weekday: null,
+                dueDay: null,
+                dueDate: null,
+                startMonth: month,
+              },
+            ],
+          },
+        ],
+      },
+    ] as never);
+    mockCardBalances.mockResolvedValue([{ accountId: "visa", balance: BigInt(-300_000) }]);
+
+    const result = await getBudgetMonthRows("budget-1", month, current);
+
+    expect(result.groups[0].categories[0]).toMatchObject({ need: { needed: 50_000 }, status: "underfunded" });
+    expect(result.totals.needed).toBe(50_000);
   });
 });
 
