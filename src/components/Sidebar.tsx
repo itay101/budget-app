@@ -52,7 +52,7 @@ export async function Sidebar() {
   const accounts = allAccounts.filter((a) => !a.closed);
   const closedAccounts = allAccounts.filter((a) => a.closed);
 
-  const total = accounts.reduce((sum, a) => sum + a.balance, 0);
+
   // A Fresh Start's archive no longer holds its currency (ADR 0030).
   const takenCurrencies = new Set(
     budgets.filter((b) => !b.archived).map((b) => b.currency),
@@ -103,25 +103,9 @@ export async function Sidebar() {
       {/* The account list scrolls on its own (#302), so a long list never
           pushes Connected apps and Settings off the screen. */}
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3">
-        <div className="px-3 text-small font-semibold uppercase tracking-wider text-neutral-600">
-          {t("sidebar.accounts")}
-        </div>
-        <ul className="mt-1.5 space-y-0.5">
-          <li>
-            <Link
-              href="/accounts/all"
-              className="flex min-h-9 items-center justify-between gap-2 rounded-lg ps-9 pe-3 text-body font-medium hover:bg-neutral-100"
-            >
-              <span className="text-neutral-800">{t("sidebar.allAccounts")}</span>
-              {/* dir="ltr" keeps a negative balance's minus before the number in Hebrew. */}
-              <span
-                dir="ltr"
-                className={"shrink-0 " + (total < 0 ? "text-danger" : "text-neutral-800")}
-              >
-                {formatMilliunits(total, budget.currency)}
-              </span>
-            </Link>
-          </li>
+        {/* #413: no ACCOUNTS heading; All Accounts stays as a page, with its icon. */}
+        <ul className="space-y-0.5">
+          <AllAccountsRow label={t("sidebar.allAccounts")} />
           {accounts.length === 0 && (
             <li className="px-3 py-1.5 text-small text-neutral-600">
               {t("sidebar.noAccounts")}
@@ -223,5 +207,23 @@ export async function Sidebar() {
         </details>
       </div>
     </nav>
+  );
+}
+
+/**
+ * The All Accounts page, first in the account list with an icon like the
+ * main navigation's (#413). The groups below carry the totals.
+ */
+function AllAccountsRow({ label }: { label: string }) {
+  return (
+    <li>
+      <Link
+        href="/accounts/all"
+        className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-body font-medium text-neutral-700 hover:bg-neutral-100"
+      >
+        <Icon name="list_alt" className="text-neutral-500" />
+        {label}
+      </Link>
+    </li>
   );
 }

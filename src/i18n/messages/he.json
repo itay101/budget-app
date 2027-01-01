@@ -10,7 +10,6 @@
     "payees": "מוטבים"
   },
   "sidebar": {
-    "accounts": "חשבונות",
     "allAccounts": "כל החשבונות",
     "noAccounts": "אין עדיין חשבונות",
     "collapseGroup": "כיווץ {group}",

@@ -10,7 +10,6 @@
     "payees": "Payees"
   },
   "sidebar": {
-    "accounts": "Accounts",
     "allAccounts": "All Accounts",
     "noAccounts": "No accounts yet",
     "collapseGroup": "Collapse {group}",
