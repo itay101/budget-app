@@ -4,7 +4,7 @@ import type { Locale } from "./locale";
 import type { SpendingGroupId } from "./spendingGroups";
 import type { GroupSpend } from "./statementSpending";
 import { goalTarget, type Goal, type GoalKind } from "./statementGoals";
-import { suggestedTarget } from "./statementTargets";
+import { WANT_GROUPS, monthlyShare, suggestedTarget, trimmedTarget, wantsTrim } from "./statementTargets";
 import type { Target } from "./targets";
 
 /**
@@ -112,7 +112,14 @@ export function closestTemplate(spend: readonly GroupSpend[]): BudgetTemplate {
 
 export type PlanSource = { kind: "spending"; group: SpendingGroupId } | { kind: "goal"; goal: GoalKind };
 
-export type PlanCategory = { key: string; name: string; target: Target; source: PlanSource };
+export type PlanCategory = {
+  key: string;
+  name: string;
+  target: Target;
+  source: PlanSource;
+  /** A want's target before it was trimmed to close a monthly shortfall (#379). */
+  trimmedFrom?: number;
+};
 
 export type PlanGroup = { name: string; categories: PlanCategory[] };
 
@@ -152,7 +159,9 @@ function templateOrder(template: BudgetTemplate): Map<string, number> {
  * closest template where it has one (in its group, in `locale`) and after
  * the spending group where it doesn't (under the everyday group), each
  * with its suggested target; then one category per goal under the goals
- * group. A template category with no spending isn't suggested.
+ * group. A template category with no spending isn't suggested. With a
+ * monthly shortfall, each want's target is trimmed toward closing it, at
+ * most 20% (ADR 0041).
  */
 export function suggestPlan(input: {
   spend: readonly GroupSpend[];
@@ -161,6 +170,8 @@ export function suggestPlan(input: {
   locale: Locale;
   today: Date;
   labels: PlanLabels;
+  /** How much more goes out of the bank account than comes in a month; the wants are trimmed toward it (#379). */
+  shortfall?: number;
 }): SuggestedPlan {
   const template = closestTemplate(input.spend);
   const matches = templateMatches(template);
@@ -172,12 +183,22 @@ export function suggestPlan(input: {
 
   const groups: PlanGroup[] = [];
   const used = new Set<string>();
-  const spendingCategory = (s: GroupSpend, name: string): PlanCategory => ({
-    key: `spending:${s.group}`,
-    name,
-    target: suggestedTarget(s, input.months, input.today),
-    source: { kind: "spending", group: s.group },
-  });
+  const targets = new Map(input.spend.map((s) => [s.group, suggestedTarget(s, input.months, input.today)]));
+  const wantsMonthly = input.spend
+    .filter((s) => WANT_GROUPS.has(s.group))
+    .reduce((sum, s) => sum + monthlyShare(targets.get(s.group)!), 0);
+  const trim = wantsTrim(input.shortfall ?? 0, wantsMonthly);
+  const spendingCategory = (s: GroupSpend, name: string): PlanCategory => {
+    const target = targets.get(s.group)!;
+    const trimmed = WANT_GROUPS.has(s.group) ? trimmedTarget(target, trim) : target;
+    return {
+      key: `spending:${s.group}`,
+      name,
+      target: trimmed,
+      source: { kind: "spending", group: s.group },
+      ...(trimmed.amount < target.amount ? { trimmedFrom: target.amount } : {}),
+    };
+  };
   for (const s of matched) {
     const match = matches.get(s.group as SortedGroup)!;
     const groupName = translateTemplateName(match.groupName, input.locale);
