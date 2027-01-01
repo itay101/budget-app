@@ -19,10 +19,12 @@ const primaryButton =
 /**
  * Getting started on the budget page (#332, prototype variant C): three
  * steps to a working budget, ticked from the Budget's own data. Step 1
- * has a Change sheet; step 2 adds the first account in place; step 3 is
- * done when Ready to Assign reaches zero. Hide puts it away for good.
- * After the account comes an optional step that opens the Statement Tool
- * (#345): it has no tick and isn't counted, so it never holds the list back.
+ * has a Change sheet; step 2 is "Set up from your bank statement" (#370,
+ * ADR 0038): it opens the Statement Tool, which opens the bank account and
+ * its cards and suggests categories and targets, or picks up the analysis
+ * saved on the Budget; adding an account by hand stays a quiet way round.
+ * It's done once the Budget has an account. Step 3 is done when Ready to
+ * Assign reaches zero. Hide puts it away for good.
  */
 export function GettingStartedChecklist({
   budgetId,
@@ -46,7 +48,6 @@ export function GettingStartedChecklist({
   hide: (formData: FormData) => Promise<void>;
 }) {
   const t = useTranslations("gettingStarted");
-  const tTypes = useTranslations("accountTypes");
   const formatError = useFormatError();
   const [open, setOpen] = useState<"setup" | "account" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,56 +157,15 @@ export function GettingStartedChecklist({
           )}
         </Step>
 
-        <Step done={steps.account} title={t("accountTitle")} doneLabel={t("doneLabel")} todoLabel={t("todoLabel")}>
-          {!steps.account && (
-            <>
-              <p className="text-small text-neutral-600">{t("accountHint")}</p>
-              {open === "account" ? (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    run(createAccount, new FormData(event.currentTarget), () => setOpen(null));
-                  }}
-                  className="mt-200 grid gap-200 sm:grid-cols-3"
-                >
-                  <label className="flex flex-col gap-1">
-                    <span className="text-small font-medium text-neutral-700">{t("accountName")}</span>
-                    <input name="name" required className={inputClass} />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-small font-medium text-neutral-700">{t("accountType")}</span>
-                    <select name="type" defaultValue="CHECKING" className={inputClass}>
-                      {ACCOUNT_TYPE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {tTypes(option.value)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-small font-medium text-neutral-700">{t("balance")}</span>
-                    <input name="balance" type="number" step="0.01" inputMode="decimal" dir="ltr" defaultValue="0" className={inputClass} />
-                  </label>
-                  <p className="text-small text-neutral-600 sm:col-span-3">{t("balanceHint")}</p>
-                  <div className="flex gap-200 sm:col-span-3">
-                    <button type="submit" disabled={isPending} className={primaryButton}>
-                      {t("addAccount")}
-                    </button>
-                    <button type="button" onClick={() => setOpen(null)} className={quietButton}>
-                      {t("cancel")}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <button type="button" onClick={() => setOpen("account")} className={`mt-200 ${primaryButton}`}>
-                  {t("addAccount")}
-                </button>
-              )}
-            </>
-          )}
-        </Step>
+        <AccountStep
+          steps={steps}
+          statement={statement}
+          formOpen={open === "account"}
+          isPending={isPending}
+          onOpenForm={(value) => setOpen(value ? "account" : null)}
+          onCreate={(formData) => run(createAccount, formData, () => setOpen(null))}
+        />
 
-        <StatementStepItem statement={statement} />
 
         <AssignStep steps={steps} money={money} />
       </ol>
@@ -264,29 +224,108 @@ function AssignStep({ steps, money }: { steps: GettingStartedSteps; money: "shek
   );
 }
 
+/** The manual account form: the quiet way round the statement upload. */
+function ManualAccountForm({
+  isPending,
+  onCreate,
+  onCancel,
+}: {
+  isPending: boolean;
+  onCreate: (formData: FormData) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations("gettingStarted");
+  const tTypes = useTranslations("accountTypes");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onCreate(new FormData(event.currentTarget));
+      }}
+      className="mt-200 grid gap-200 sm:grid-cols-3"
+    >
+      <label className="flex flex-col gap-1">
+        <span className="text-small font-medium text-neutral-700">{t("accountName")}</span>
+        <input name="name" required className={inputClass} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-small font-medium text-neutral-700">{t("accountType")}</span>
+        <select name="type" defaultValue="CHECKING" className={inputClass}>
+          {ACCOUNT_TYPE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {tTypes(option.value)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-small font-medium text-neutral-700">{t("balance")}</span>
+        <input name="balance" type="number" step="0.01" inputMode="decimal" dir="ltr" defaultValue="0" className={inputClass} />
+      </label>
+      <p className="text-small text-neutral-600 sm:col-span-3">{t("balanceHint")}</p>
+      <div className="flex gap-200 sm:col-span-3">
+        <button type="submit" disabled={isPending} className={primaryButton}>
+          {t("addAccount")}
+        </button>
+        <button type="button" onClick={onCancel} className={quietButton}>
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /**
- * The optional statement step (#345): opens the Statement Tool, or picks up
- * the analysis saved on the Budget. A dashed ring in place of a tick, since
- * it can be skipped and isn't counted.
+ * Step 2, "Set up from your bank statement" (#370, ADR 0038): the upload
+ * is the way in, or picking up a saved analysis; adding an account by hand
+ * stays under it. Once the Budget has an account, a saved analysis can
+ * still be picked up.
  */
-function StatementStepItem({ statement }: { statement: StatementStep }) {
+function AccountStep({
+  steps,
+  statement,
+  formOpen,
+  isPending,
+  onOpenForm,
+  onCreate,
+}: {
+  steps: GettingStartedSteps;
+  statement: StatementStep;
+  formOpen: boolean;
+  isPending: boolean;
+  onOpenForm: (open: boolean) => void;
+  onCreate: (formData: FormData) => void;
+}) {
   const t = useTranslations("gettingStarted");
   const resume = statement === "resume";
   return (
-    <li className="flex gap-200">
-      <span aria-hidden="true" className="size-6 shrink-0 rounded-full border border-dashed border-neutral-400" />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-neutral-800">
-          {t("statementTitle")}{" "}
-          <span className="ms-1 rounded-sm bg-neutral-100 px-1.5 py-0.5 text-small font-normal text-neutral-600">
-            {t("optional")}
-          </span>
+    <Step done={steps.account} title={t("accountTitle")} doneLabel={t("doneLabel")} todoLabel={t("todoLabel")}>
+      {!steps.account && (
+        <>
+          <p className="text-small text-neutral-600">{t(resume ? "statementResumeHint" : "accountHint")}</p>
+          <Link href="/statements" className={`mt-200 inline-block ${primaryButton}`}>
+            {t(resume ? "statementResume" : "statementUpload")}
+          </Link>
+          {formOpen ? (
+            <ManualAccountForm isPending={isPending} onCreate={onCreate} onCancel={() => onOpenForm(false)} />
+          ) : (
+            <p className="mt-200 flex flex-wrap items-center gap-2 text-small text-neutral-600">
+              {t("accountByHand")}
+              <button type="button" onClick={() => onOpenForm(true)} className={quietButton}>
+                {t("addAccount")}
+              </button>
+            </p>
+          )}
+        </>
+      )}
+      {steps.account && resume && (
+        <p className="text-small text-neutral-600">
+          {t("statementContinueHint")}{" "}
+          <Link href="/statements" className="font-medium text-brand-700 hover:underline">
+            {t("statementResume")}
+          </Link>
         </p>
-        <p className="text-small text-neutral-600">{t(resume ? "statementResumeHint" : "statementHint")}</p>
-        <Link href="/statements" className={`mt-200 inline-block ${quietButton}`}>
-          {t(resume ? "statementResume" : "statementOpen")}
-        </Link>
-      </div>
-    </li>
+      )}
+    </Step>
   );
 }
