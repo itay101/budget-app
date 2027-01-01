@@ -7,7 +7,8 @@ import type { StatementRow } from "@/lib/statementCards";
 import { cardsForSpending, type CardDraft } from "@/lib/statementReading";
 import { buildSpending, groupSpend, spendingMonths, type CardForSpending, type PayeeSpend } from "@/lib/statementSpending";
 import { suggestPlan, type ExistingCategory, type PlanLabels, type SuggestedPlan } from "@/lib/statementPlan";
-import { readGoals, type Goal, type GoalDraft } from "@/lib/statementGoals";
+import { defaultGoalMonth, readGoals, type Goal, type GoalDraft } from "@/lib/statementGoals";
+import { bankCashFlow, cashFlowGoal, type CashFlow } from "@/lib/statementCashFlow";
 import type { SpendingGroupId } from "@/lib/spendingGroups";
 import type { SavedAnalysis } from "@/lib/statementAnalysis";
 import { StatementSteps, type StepName } from "./StatementSteps";
@@ -31,6 +32,8 @@ type Analysis = {
   groups: Record<string, SpendingGroupId>;
   sorted: boolean;
   drafts: GoalDraft[];
+  /** The bank account's average month (#379); missing on an analysis saved before it. */
+  cashFlow?: CashFlow;
 };
 
 type Stage =
@@ -53,6 +56,12 @@ const STEP_STRIP: Record<Stage["step"], StepName> = {
   goals: "goals",
   review: "review",
 };
+
+/** The goals the step starts with: the one the bank account's income and spending point to, if any (#379). */
+function startingGoals(cashFlow: CashFlow, months: number, today: Date): GoalDraft[] {
+  const goal = cashFlowGoal(cashFlow, months);
+  return goal ? [{ id: 0, kind: goal.kind, name: "", amount: String(goal.amount), month: defaultGoalMonth(today) }] : [];
+}
 
 /** About a month of the spending, for the Get a month ahead goal. */
 const monthlySpend = (a: Analysis) =>
@@ -105,8 +114,8 @@ function toSaved(stage: Stage): SavedAnalysis | null {
   const step = stage.step === "review" ? "review" : stage.step;
   const analysis = stage.step === "review" ? stage.back : stage;
   if (step !== "spending" && step !== "goals" && step !== "review") return null;
-  const { payees, months, groups, sorted, drafts } = analysis as Analysis;
-  return { version: 1, step, months, payees, groups, sorted, goals: drafts };
+  const { payees, months, groups, sorted, drafts, cashFlow } = analysis as Analysis;
+  return { version: 1, step, months, payees, groups, sorted, goals: drafts, ...(cashFlow ? { cashFlow } : {}) };
 }
 
 /** The goals and the suggested plan's review (#344). */
@@ -125,6 +134,8 @@ function PlanSteps({ stage, budgetId, currency, locale, existingCategories, appl
       <StatementGoalsStep
         currency={currency}
         monthlySpend={monthlySpend(stage)}
+        cashFlow={stage.cashFlow ?? null}
+        months={stage.months}
         initialDrafts={stage.drafts}
         onDraftsChange={(drafts) => onStage({ ...stage, drafts })}
         onContinue={(goals, drafts) => onStage(reviewStage(goals, { ...stage, drafts }, planInput))}
@@ -254,15 +265,19 @@ function useToolStage(savedAnalysis: SavedAnalysis | null, planInput: PlanInput)
   const [offer, setOffer] = useState(savedAnalysis);
   const [resumed, setResumed] = useState(false);
 
-  const toSpending = (bankRows: StatementRow[], cards: CardForSpending[], cardRows: StatementRow[]) =>
+  const toSpending = (bankRows: StatementRow[], cards: CardForSpending[], cardRows: StatementRow[]) => {
+    const months = spendingMonths(bankRows);
+    const cashFlow = bankCashFlow(bankRows);
     setStage({
       step: "spending",
       payees: buildSpending({ bankRows, cards, cardRows }),
-      months: spendingMonths(bankRows),
+      months,
       groups: {},
       sorted: false,
-      drafts: [],
+      drafts: startingGoals(cashFlow, months, new Date()),
+      cashFlow,
     });
+  };
   const startOver = () => {
     setResumed(false);
     setOffer(null);
