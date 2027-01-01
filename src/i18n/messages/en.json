@@ -13,6 +13,8 @@
     "accounts": "Accounts",
     "allAccounts": "All Accounts",
     "noAccounts": "No accounts yet",
+    "collapseGroup": "Collapse {group}",
+    "expandGroup": "Expand {group}",
     "groups": {
       "cash": "Cash",
       "credit": "Credit",

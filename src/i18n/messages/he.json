@@ -13,6 +13,8 @@
     "accounts": "חשבונות",
     "allAccounts": "כל החשבונות",
     "noAccounts": "אין עדיין חשבונות",
+    "collapseGroup": "כיווץ {group}",
+    "expandGroup": "הרחבת {group}",
     "groups": {
       "cash": "מזומן",
       "credit": "אשראי",
