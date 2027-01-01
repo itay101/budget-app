@@ -208,6 +208,8 @@
       "budgetedFor": "Budgeted for {category}"
     },
     "group": {
+      "collapse": "Collapse {group}",
+      "expand": "Expand {group}",
       "deleteConfirm": "Delete the \"{group}\" category group? This can't be undone.",
       "nameLabel": "Category group name",
       "needed": "{amount} needed",

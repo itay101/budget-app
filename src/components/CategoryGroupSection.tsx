@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { AddCategoryPopover } from "@/components/AddCategoryPopover";
 import { GroupAutoAssignPopover } from "@/components/GroupAutoAssignPopover";
 import { Icon } from "@/components/Icon";
+import { CollapseToggle } from "@/components/CollapseToggle";
+import { useCollapsed } from "@/components/useCollapsed";
 import { BudgetCategoryRow } from "@/components/BudgetCategoryRow";
 import { CategoryEditButton } from "@/components/CategoryEditButton";
 import {
@@ -173,6 +175,30 @@ export function CategoryGroupSection({
     );
   }
 
+  const heading = (
+    <GroupHeading
+      groupId={groupId}
+      groupName={groupName}
+      locked={locked}
+      month={month}
+      currency={currency}
+      createCategory={createCategory}
+      editButton={
+        !locked && (
+          <GroupEditButton
+            groupName={groupName}
+            isEmpty={isEmpty}
+            pending={pending}
+            error={renameGroupAction.error}
+            onRename={(name) => renameGroupAction.run({ categoryGroupId: groupId, name })}
+            onDelete={handleDeleteGroup}
+            moves={stepMoves(groupIds, groupId, (before) => moveGroup(groupId, before))}
+          />
+        )
+      }
+    />
+  );
+
   return (
     <div {...drop.handlers} className={drop.className}>
       {error && (
@@ -180,30 +206,13 @@ export function CategoryGroupSection({
           {error}
         </p>
       )}
-      <div className="group/header flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-200 py-2 text-body font-semibold text-neutral-800">
-        <GroupHeading
-          groupId={groupId}
-          groupName={groupName}
-          locked={locked}
-          month={month}
-          currency={currency}
-          createCategory={createCategory}
-          editButton={
-            locked ? null : (
-              <GroupEditButton
-                groupName={groupName}
-                isEmpty={isEmpty}
-                pending={pending}
-                error={renameGroupAction.error}
-                onRename={(name) => renameGroupAction.run({ categoryGroupId: groupId, name })}
-                onDelete={handleDeleteGroup}
-                moves={stepMoves(groupIds, groupId, (before) => moveGroup(groupId, before))}
-              />
-            )
-          }
-        />
-        <GroupNeeded needed={needed} currency={currency} />
-      </div>
+      <CollapsibleGroup
+        groupId={groupId}
+        groupName={groupName}
+        needed={needed}
+        currency={currency}
+        heading={heading}
+      >
 
       {categories.map((category) => (
         <BudgetCategoryRow
@@ -215,30 +224,78 @@ export function CategoryGroupSection({
           transferAvailable={transferAvailable}
           targetActions={targetActions}
           categoryOptions={categoryOptions}
-          onDragOver={(e) => {
-            // A dragged group is the section's to place.
-            if (isGroupDrag(e)) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            setDragOverId(category.id);
-          }}
-          onDragLeave={() =>
-            setDragOverId((id) => (id === category.id ? null : id))
-          }
-          onDrop={(e) => {
-            if (isGroupDrag(e)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            setDragOverId(null);
-            const draggedId = e.dataTransfer.getData(CATEGORY_DRAG_TYPE);
-            if (!draggedId || draggedId === category.id) return;
-            move(draggedId, category.id);
-          }}
+          {...rowDropHandlers(category.id, setDragOverId, move)}
           className={"group/row " + (dragOverId === category.id ? "border-t-2 border-t-brand-700" : "")}
           nameCell={categoryNameCell(category)}
         />
       ))}
+      </CollapsibleGroup>
     </div>
+  );
+}
+
+/** Dragging a category onto a row: highlight it, then move the dragged one above it. */
+function rowDropHandlers(
+  categoryId: string,
+  setDragOverId: React.Dispatch<React.SetStateAction<string | null>>,
+  move: (categoryId: string, beforeCategoryId: string | null) => void,
+) {
+  return {
+    onDragOver: (e: React.DragEvent) => {
+      // A dragged group is the section's to place.
+      if (isGroupDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setDragOverId(categoryId);
+    },
+    onDragLeave: () => setDragOverId((id) => (id === categoryId ? null : id)),
+    onDrop: (e: React.DragEvent) => {
+      if (isGroupDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDragOverId(null);
+      const draggedId = e.dataTransfer.getData(CATEGORY_DRAG_TYPE);
+      if (!draggedId || draggedId === categoryId) return;
+      move(draggedId, categoryId);
+    },
+  };
+}
+
+/**
+ * The group's header row, with the fold chevron (#409), its heading and what
+ * it still needs, over its category rows. Folded, like in YNAB, only the
+ * header shows; the choice is remembered in this browser.
+ */
+function CollapsibleGroup({
+  groupId,
+  groupName,
+  needed,
+  currency,
+  heading,
+  children,
+}: {
+  groupId: string;
+  groupName: string;
+  needed: number;
+  currency: string;
+  heading: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations("budget.group");
+  const [collapsed, onToggle] = useCollapsed("categoryGroups", groupId);
+  return (
+    <>
+      <div className="group/header flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-200 py-2 text-body font-semibold text-neutral-800">
+        <CollapseToggle
+          collapsed={collapsed}
+          onToggle={onToggle}
+          label={t(collapsed ? "expand" : "collapse", { group: groupName })}
+        />
+        {heading}
+        <GroupNeeded needed={needed} currency={currency} />
+      </div>
+      {!collapsed && children}
+    </>
   );
 }
 

@@ -208,6 +208,8 @@
       "budgetedFor": "תקציב עבור {category}"
     },
     "group": {
+      "collapse": "כיווץ {group}",
+      "expand": "הרחבת {group}",
       "deleteConfirm": "למחוק את קבוצת הקטגוריות \"{group}\"? אי אפשר לבטל את הפעולה.",
       "nameLabel": "שם קבוצת הקטגוריות",
       "needed": "חסרים {amount}",
