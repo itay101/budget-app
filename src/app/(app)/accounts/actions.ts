@@ -21,8 +21,10 @@ import {
   ACCOUNT_TYPES,
   accountTypeChangeError,
   isDebtAccountType,
+  isOnBudgetType,
   type AccountType,
 } from "@/lib/accountTypes";
+import { isLoanAccountType, parseLoanDetails } from "@/lib/loans";
 import { applyBalanceDelta, applyBalanceDeltas, findOrCreatePayee } from "./ledger";
 import {
   findTransferLinkCandidates,
@@ -93,11 +95,23 @@ export async function createAccount(
     : "CHECKING";
 
   const balance = numberToMilliunits(Number(balanceInput) || 0);
+  // ADR 0050: a loan carries its rate, monthly payment and escrow, and may
+  // get a paired category for its payments.
+  const loan = isLoanAccountType(type)
+    ? {
+        ...parseLoanDetails(type, {
+          interestRate: String(formData.get("interestRate") ?? ""),
+          minimumPayment: String(formData.get("minimumPayment") ?? ""),
+          escrow: String(formData.get("escrow") ?? ""),
+        }),
+        pairCategory: formData.get("pairCategory") === "true",
+      }
+    : undefined;
   const budget = await getCurrentBudget();
   const user = await getCurrentUser();
 
   const accountId = await prisma.$transaction((tx) =>
-    createAccountRecord(tx, { budgetId: budget.id, actorId: user.id, name, type, balance }),
+    createAccountRecord(tx, { budgetId: budget.id, actorId: user.id, name, type, balance, loan }),
   );
 
   revalidateAccountPaths();
@@ -740,8 +754,11 @@ export async function updateAccount(formData: FormData) {
     data.type = typeInput as AccountType;
   }
 
+  // ADR 0050: the type decides whether an account is on budget, like YNAB,
+  // so on budget only changes with the type. An account that predates this
+  // (say an off-budget card) keeps its status until its type changes.
   if (formData.has("onBudget")) {
-    data.onBudget = formData.get("onBudget") === "true";
+    throw new UserError("onBudgetFollowsType");
   }
 
   if (formData.has("closed")) {
@@ -756,6 +773,10 @@ export async function updateAccount(formData: FormData) {
     where: { id: accountId },
     select: { name: true, type: true, onBudget: true, closed: true },
   });
+
+  if (data.type && data.type !== before.type) {
+    data.onBudget = isOnBudgetType(data.type);
+  }
 
   await assertAccountLocksAllow(accountId, before, data);
   const after = { ...before, ...data };
