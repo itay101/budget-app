@@ -79,7 +79,9 @@ describe("TargetCell", () => {
       transferAvailable: jest.fn(),
     };
     const { onToggle } = render({ target: monthly, budgeted: 250000 }, assign);
-    const chip = container.querySelector<HTMLButtonElement>('button[title="Assign $150.00 to this category"]')!;
+    // The amount in the tooltip is wrapped in direction marks, like every amount on the page.
+    const chip = container.querySelector<HTMLButtonElement>('button[title^="Assign"]')!;
+    expect(chip.title.replace(/[⁦⁩]/g, "")).toBe("Assign $150.00 to this category");
     expect(chip.textContent?.replace(/[⁦⁩]/g, "")).toContain("$150.00 more");
     act(() => chip.click());
 
