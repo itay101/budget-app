@@ -1,17 +1,20 @@
 import type { AccountType } from "@prisma/client";
+import { isLoanAccountType } from "@/lib/loans";
 
 /** The sidebar's account groups, YNAB-style (#403), in the order they show. */
-const ACCOUNT_GROUPS = ["cash", "credit", "tracking"] as const;
+const ACCOUNT_GROUPS = ["cash", "credit", "loans", "tracking"] as const;
 export type AccountGroup = (typeof ACCOUNT_GROUPS)[number];
 
 type Groupable = { type: AccountType; onBudget: boolean; balance: number };
 
 /**
- * Which group an account sits in: off-budget accounts are Tracking, credit
- * cards and lines of credit are Credit, and every other on-budget account
- * (checking, savings, cash, other) is Cash.
+ * Which group an account sits in: loan accounts are Loans (ADR 0050), other
+ * off-budget accounts are Tracking, credit cards and lines of credit are
+ * Credit, and every other on-budget account (checking, savings, cash, or an
+ * on-budget Asset from before ADR 0050) is Cash.
  */
 export function accountGroup(account: Pick<Groupable, "type" | "onBudget">): AccountGroup {
+  if (isLoanAccountType(account.type)) return "loans";
   if (!account.onBudget) return "tracking";
   if (account.type === "CREDIT_CARD" || account.type === "LINE_OF_CREDIT") return "credit";
   return "cash";

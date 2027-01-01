@@ -4,12 +4,51 @@ export const ACCOUNT_TYPE_OPTIONS = [
   { value: "CREDIT_CARD", label: "Credit Card" },
   { value: "CASH", label: "Cash" },
   { value: "LINE_OF_CREDIT", label: "Line of Credit" },
-  { value: "OTHER", label: "Other" },
+  // YNAB's tracking types (ADR 0050). OTHER keeps its stored name and is
+  // YNAB's Asset ("otherAsset" in its API).
+  { value: "OTHER", label: "Asset" },
+  { value: "LIABILITY", label: "Liability" },
+  // Loan accounts (ADR 0050).
+  { value: "MORTGAGE", label: "Mortgage" },
+  { value: "AUTO_LOAN", label: "Auto Loan" },
+  { value: "STUDENT_LOAN", label: "Student Loan" },
+  { value: "PERSONAL_LOAN", label: "Personal Loan" },
+  { value: "MEDICAL_DEBT", label: "Medical Debt" },
+  { value: "OTHER_DEBT", label: "Other Debt" },
 ] as const;
 
 export const ACCOUNT_TYPES = ACCOUNT_TYPE_OPTIONS.map((o) => o.value);
 
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+/**
+ * YNAB's account groups, in its Add Account order (ADR 0050). The group is
+ * what decides whether an account is on budget: Cash and Credit are, Loans
+ * and Tracking aren't.
+ */
+export const ACCOUNT_TYPE_GROUPS = [
+  { group: "cash", types: ["CHECKING", "SAVINGS", "CASH"] },
+  { group: "credit", types: ["CREDIT_CARD", "LINE_OF_CREDIT"] },
+  {
+    group: "loans",
+    types: ["MORTGAGE", "AUTO_LOAN", "STUDENT_LOAN", "PERSONAL_LOAN", "MEDICAL_DEBT", "OTHER_DEBT"],
+  },
+  { group: "tracking", types: ["OTHER", "LIABILITY"] },
+] as const satisfies readonly { group: string; types: readonly AccountType[] }[];
+
+export type AccountTypeGroup = (typeof ACCOUNT_TYPE_GROUPS)[number]["group"];
+
+/** The group a type belongs to (ADR 0050). */
+export function accountTypeGroup(type: string): AccountTypeGroup {
+  const found = ACCOUNT_TYPE_GROUPS.find((g) => (g.types as readonly string[]).includes(type));
+  return found ? found.group : "tracking";
+}
+
+/** Whether an account of this type is on budget: Cash and Credit types are, like YNAB (ADR 0050). */
+export function isOnBudgetType(type: string): boolean {
+  const group = accountTypeGroup(type);
+  return group === "cash" || group === "credit";
+}
 
 /**
  * Whether a growing balance on this account type means more debt, not more
