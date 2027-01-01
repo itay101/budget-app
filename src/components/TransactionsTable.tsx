@@ -16,6 +16,7 @@ import {
   applyPayeeChange,
   draftAmountInput,
   type Draft,
+  type RowDraft,
 } from "@/lib/transactionDraft";
 import { todayISODate } from "@/lib/dateRange";
 import { SCHEDULE_FREQUENCIES } from "@/lib/scheduleOccurrences";
@@ -37,6 +38,7 @@ import { useTransactionFilters } from "@/components/useTransactionFilters";
 import { useReconciliation } from "@/components/ReconciliationContext";
 import { ImportTransactionsModal } from "@/components/ImportTransactionsModal";
 import { ApproveAllBar, ImportReviewStrip } from "@/components/ImportReview";
+import { useRowDraft } from "@/components/useRowDraft";
 import { useServerAction } from "@/components/useServerAction";
 import { PayeeSuggestions } from "@/components/PayeeSuggestions";
 import type { AccountType } from "@/lib/accountTypes";
@@ -152,11 +154,6 @@ function toRowData(t: TransactionInput): TransactionRowData {
   };
 }
 
-/** A split's saved lines as editor drafts, or null when it isn't split (#244). */
-function splitDraftsFrom(t: TransactionRowData): SplitLineDraft[] | null {
-  return t.splitLines.length > 0 ? t.splitLines.map(splitLineDraftFrom) : null;
-}
-
 /** The first two lines when a transaction is split: what it had, and a blank. */
 function startSplit(draft: Draft): SplitLineDraft[] {
   const categoryId = draft.categoryId === SPLIT_CATEGORY_VALUE ? "" : draft.categoryId;
@@ -169,14 +166,18 @@ function splitSaveError(lines: SplitLineDraft[] | null, total: number): UserErro
   return splitLinesError(total, lines.map((line) => ({ amount: splitLineAmount(line) })));
 }
 
-function draftFrom(t: TransactionRowData): Draft {
+/** A saved transaction as its row edits it. */
+function rowDraftFrom(t: TransactionRowData): RowDraft {
+  const isSplit = t.splitLines.length > 0;
   return {
     date: t.date.slice(0, 10),
     payeeName: t.payeeName,
-    categoryId: t.categoryId,
+    // A split has no category of its own; the picker shows "Split (N)" (#244).
+    categoryId: isSplit ? SPLIT_CATEGORY_VALUE : t.categoryId,
     memo: t.memo,
     inflow: t.amount > 0 ? milliunitsToInput(t.amount) : "",
     outflow: t.amount < 0 ? milliunitsToInput(-t.amount) : "",
+    splitLines: isSplit ? t.splitLines.map(splitLineDraftFrom) : null,
   };
 }
 
@@ -942,20 +943,11 @@ function TransactionRow({
   // ignores this entirely and always shows the editor as a table row.
   const [expanded, setExpanded] = useState(false);
 
-  // `committed` tracks the last-saved state (what the summary row shows,
-  // and what Cancel reverts to); `draft` is what's currently in the
-  // inputs. Editing only ever touches `draft` - nothing is sent to the
-  // server until Submit.
-  const [committed, setCommitted] = useState(() => {
-    const saved = draftFrom(transaction);
-    // A split has no category of its own; the picker shows "Split (N)" (#244).
-    return transaction.splitLines.length > 0 ? { ...saved, categoryId: SPLIT_CATEGORY_VALUE } : saved;
-  });
-  const [draft, setDraft] = useState(committed);
-
-  // #244: a split's lines as saved, and as being edited (null = not split).
-  const [committedSplit, setCommittedSplit] = useState(() => splitDraftsFrom(transaction));
-  const [splitLines, setSplitLines] = useState(committedSplit);
+  // Editing only ever touches `draft` - nothing is sent to the server until
+  // Submit. Split lines (#244) are part of it, null when not split.
+  const saved = useMemo(() => rowDraftFrom(transaction), [transaction]);
+  const { committed, draft, isDirty, patch, reset, startSave } = useRowDraft(saved);
+  const { splitLines } = draft;
   const [linesOpen, setLinesOpen] = useState(false);
   // A split Transfer line's counterpart is edited from its split (ADR 0016).
   const locked = transaction.splitCounterpartAccountName !== null;
@@ -974,33 +966,19 @@ function TransactionRow({
     align: "right",
   });
 
-  const isDirty =
-    draft.date !== committed.date ||
-    draft.payeeName !== committed.payeeName ||
-    draft.categoryId !== committed.categoryId ||
-    draft.memo !== committed.memo ||
-    draft.inflow !== committed.inflow ||
-    draft.outflow !== committed.outflow ||
-    JSON.stringify(splitLines) !== JSON.stringify(committedSplit);
-
-  function patch(fields: Partial<Draft>) {
-    setDraft((d) => ({ ...d, ...fields }));
-  }
-
   function handleCategoryChange(value: string) {
     if (value === SPLIT_CATEGORY_VALUE) {
-      setSplitLines((lines) => lines ?? startSplit(draft));
+      patch({ categoryId: value, splitLines: splitLines ?? startSplit(draft) });
       setLinesOpen(true);
     } else {
-      setSplitLines(null);
+      patch({ categoryId: value, splitLines: null });
     }
-    patch({ categoryId: value });
   }
 
   function handlePayeeChange(name: string) {
     const onBudget = transaction.accountOnBudget ?? accountOnBudget;
-    setDraft((d) => {
-      const next = applyPayeeChange(d, name, payeeLastCategory);
+    patch((d) => {
+      const next = { ...d, ...applyPayeeChange(d, name, payeeLastCategory) };
       // On↔on / off↔off Transfers clear any category the payee default filled.
       if (transferCategoryMode(name, onBudget, transferAccounts) === "none") {
         return { ...next, categoryId: "" };
@@ -1010,12 +988,12 @@ function TransactionRow({
   }
 
   function handleCancel() {
-    setDraft(committed);
-    setSplitLines(committedSplit);
+    reset();
     setLinesOpen(false);
   }
 
   async function handleSaveSplit(lines: SplitLineDraft[]) {
+    const onSaved = startSave();
     try {
       await splitAction.run({
         transactionId: transaction.id,
@@ -1025,8 +1003,7 @@ function TransactionRow({
         amount: String(draftAmountInput(draft)),
         lines: splitLinesFormValue(lines),
       });
-      setCommitted(draft);
-      setCommittedSplit(lines);
+      onSaved();
       // #258: a saved split folds its lines away; the toggle reopens them.
       setLinesOpen(false);
       setExpanded(false);
@@ -1058,6 +1035,7 @@ function TransactionRow({
       return;
     }
 
+    const onSaved = startSave();
     try {
       await updateAction.run({
         transactionId: transaction.id,
@@ -1070,8 +1048,7 @@ function TransactionRow({
           ? { confirmUnlinkTransfer: "true" }
           : {}),
       });
-      setCommitted(draft);
-      setCommittedSplit(null);
+      onSaved();
       setExpanded(false);
     } catch {
       // error is surfaced via updateAction.error
@@ -1151,7 +1128,7 @@ function TransactionRow({
   // budget's Uncategorized notice - in the editor and on the phone summary.
   const needsCategory = !categoryDisabled && !splitLines && draft.categoryId === "";
   const committedNeedsCategory =
-    !committedSplit &&
+    !committed.splitLines &&
     !committed.categoryId &&
     !locked &&
     !isStartingBalance &&
@@ -1219,8 +1196,8 @@ function TransactionRow({
                   : "bg-neutral-100 text-neutral-600")
               }
             >
-              {committedSplit
-                ? t("transactions.splitCount", { count: committedSplit.length })
+              {committed.splitLines
+                ? t("transactions.splitCount", { count: committed.splitLines.length })
                 : (categoryName ?? t("budget.uncategorized.name"))}
             </span>
           </div>
@@ -1475,7 +1452,7 @@ function TransactionRow({
       {splitLines && (linesOpen || isDirty) && (
         <SplitLinesEditor
           lines={splitLines}
-          onChange={setSplitLines}
+          onChange={(lines) => patch({ splitLines: lines })}
           total={amountFromDraft(draft)}
           categoryGroups={categoryGroups}
           transferAccounts={lineTransferAccounts}
