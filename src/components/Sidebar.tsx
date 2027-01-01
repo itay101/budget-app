@@ -30,6 +30,7 @@ import { deactivateAccount, signOut } from "@/app/auth/actions";
 import { setLocale } from "@/app/locale/actions";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { Icon } from "@/components/Icon";
+import { SidebarAccountGroup } from "@/components/SidebarAccountGroup";
 import { SidebarAccountRow } from "@/components/SidebarAccountRow";
 import { SidebarNav } from "./SidebarNav";
 
@@ -127,29 +128,27 @@ export async function Sidebar() {
             </li>
           )}
         </ul>
-        {/* #403: open accounts grouped like YNAB (Cash, Credit, Tracking),
-            each group with its total. #297: each account's pencil shows on
-            hover. */}
+        {/* #403, #410: open accounts grouped like YNAB (Cash, Credit,
+            Tracking), each group with its total and a fold chevron. #297:
+            each account's pencil shows on hover. */}
         {groupAccounts(accounts).map(({ group, total: groupTotal, accounts: members }) => (
-          <section key={group} aria-label={t(`sidebar.groups.${group}`)} className="mt-200">
-            <div className="flex items-center justify-between gap-2 px-3 text-small font-semibold text-neutral-700">
-              <span>{t(`sidebar.groups.${group}`)}</span>
-              <span dir="ltr" className={"shrink-0 font-normal " + balanceClass(groupTotal)}>
-                {formatMilliunits(groupTotal, budget.currency)}
-              </span>
-            </div>
-            <ul className="mt-1 space-y-0.5">
-              {members.map((account) => (
-                <SidebarAccountRow
-                  key={account.id}
-                  account={account}
-                  balance={formatMilliunits(account.balance, budget.currency)}
-                  balanceClassName={balanceClass(account.balance)}
-                  updateAccount={updateAccount}
-                />
-              ))}
-            </ul>
-          </section>
+          <SidebarAccountGroup
+            key={group}
+            group={group}
+            label={t(`sidebar.groups.${group}`)}
+            total={formatMilliunits(groupTotal, budget.currency)}
+            totalClassName={balanceClass(groupTotal)}
+          >
+            {members.map((account) => (
+              <SidebarAccountRow
+                key={account.id}
+                account={account}
+                balance={formatMilliunits(account.balance, budget.currency)}
+                balanceClassName={balanceClass(account.balance)}
+                updateAccount={updateAccount}
+              />
+            ))}
+          </SidebarAccountGroup>
         ))}
         <AddAccountPopover
           createAccount={createAccount}
