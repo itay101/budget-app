@@ -64,7 +64,6 @@ import {
   gettingStartedState,
   recordGettingStartedProgress,
   savedGettingStarted,
-  accountStepDone,
   savedStatementAnalysis,
   statementStep,
 } from "@/lib/gettingStarted";
@@ -149,23 +148,21 @@ export default async function BudgetPage({
   // for good, so new income next month doesn't bring it back.
   let gettingStarted = null;
   if (budget.gettingStartedHiddenAt === null && monthKey === formatBudgetMonth(current)) {
-    const openAccounts = await countOpenAccounts(budget.id);
+    const [openAccounts, analysis] = await Promise.all([countOpenAccounts(budget.id), savedStatementAnalysis(budget.id)]);
+    const statement = statementStep(analysis);
     const state = gettingStartedState({
       saved: savedGettingStarted(budget),
       openAccounts,
       readyToAssign: readyToAssign.total,
+      statement,
     });
     await recordGettingStartedProgress(budget.id, state);
     if (!state.allDone) {
-      const [tStart, analysis] = await Promise.all([
-        getTranslations("gettingStarted"),
-        savedStatementAnalysis(budget.id),
-      ]);
-      const statement = statementStep(analysis);
+      const tStart = await getTranslations("gettingStarted");
       const currencyNames = new Intl.DisplayNames([formatLocale], { type: "currency" });
       const languageNames = new Intl.DisplayNames([formatLocale], { type: "language" });
       gettingStarted = {
-        steps: { ...state.steps, account: accountStepDone(state.steps.account, statement) },
+        steps: state.steps,
         statement,
         canChangeCurrency: !hasAccount,
         setup: {

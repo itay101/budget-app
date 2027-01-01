@@ -44,14 +44,17 @@ export function gettingStartedState({
   saved,
   openAccounts,
   readyToAssign,
+  statement = "start",
 }: {
   saved: GettingStartedSaved;
   openAccounts: number;
   /** Ready to Assign, in milliunits. */
   readyToAssign: number;
+  /** Where the statement tool stands: an analysis in progress keeps the account step open (#382). */
+  statement?: StatementStep;
 }): GettingStartedState {
   const accountNow = openAccounts > 0;
-  const account = saved.accountAt !== null || accountNow;
+  const account = accountStepDone(saved.accountAt !== null || accountNow, statement);
   const assignedNow = accountNow && readyToAssign === 0;
   const assigned = saved.assignedAt !== null || assignedNow;
   const steps = { budget: true, account, assigned };
