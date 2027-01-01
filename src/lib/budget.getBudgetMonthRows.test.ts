@@ -637,7 +637,25 @@ describe("getBudgetMonthRows credit cards (ADR 0010)", () => {
 
 describe("getBudgetMonthRows cash advances and card-to-card transfers (ADR 0044)", () => {
   it("counts only payments from cash accounts toward a Payment Category's activity", async () => {
-    mockFindMany.mockResolvedValue([]);
+    mockFindMany.mockResolvedValue([
+      {
+        id: "cc",
+        name: "Credit Card Payments",
+        systemKind: "CREDIT_CARD_PAYMENTS",
+        categories: [
+          {
+            id: "pay-visa",
+            name: "Visa",
+            hidden: false,
+            paymentForAccountId: "visa",
+            months: [],
+            transactions: [],
+            targets: [],
+            targetSnoozes: [],
+          },
+        ],
+      },
+    ] as never);
 
     await getBudgetMonthRows("budget-1", month, current);
 
