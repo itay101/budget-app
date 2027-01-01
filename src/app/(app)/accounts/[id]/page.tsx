@@ -16,6 +16,10 @@ import { ReconcileButton } from "@/components/ReconcileButton";
 import { ReconciliationProvider } from "@/components/ReconciliationContext";
 import { Icon } from "@/components/Icon";
 import { ManagePayeesLink } from "@/components/ManagePayeesLink";
+import { RecordLoanPaymentPopover } from "@/components/RecordLoanPaymentPopover";
+import { prisma } from "@/lib/prisma";
+import { formatRatePercent, isLoanAccountType } from "@/lib/loans";
+import { recordLoanPayment } from "../loanActions";
 import {
   createTransaction,
   updateTransaction,
@@ -95,6 +99,29 @@ export default async function AccountPage({
     loadScheduledView({ budgetId: budget.id, accountId: account.id }),
     getTranslations(),
   ]);
+  // ADR 0051: a loan shows its rate, payment and paired category, and
+  // pays from the budget's accounts.
+  const loan = isLoanAccountType(account.type)
+    ? await Promise.all([
+        prisma.category.findUnique({ where: { loanForAccountId: account.id }, select: { name: true } }),
+        prisma.account.findMany({
+          where: { budgetId: budget.id, onBudget: true, closed: false },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, name: true },
+        }),
+      ]).then(([category, payFrom]) => ({ category, payFrom }))
+    : null;
+  const loanDetails = loan
+    ? [
+        t("loans.details", {
+          rate: formatRatePercent(account.interestRate ?? 0),
+          payment: formatMilliunits(account.minimumPayment ?? 0, budget.currency),
+        }),
+        (account.escrow ?? 0) > 0 &&
+          t("loans.escrowIncluded", { escrow: formatMilliunits(account.escrow ?? 0, budget.currency) }),
+        loan.category ? t("loans.pairedCategory", { category: loan.category.name }) : t("loans.noPairedCategory"),
+      ].filter(Boolean)
+    : [];
   const accountDetails = [
     t(`accountTypes.${account.type}`),
     !account.onBudget && t("accounts.offBudget"),
@@ -123,6 +150,9 @@ export default async function AccountPage({
               <p className="text-body text-neutral-600">
                 {accountDetails.join(" · ")}
               </p>
+              {loanDetails.length > 0 && (
+                <p className="text-small text-neutral-600">{loanDetails.join(" · ")}</p>
+              )}
             </div>
             <div className="flex items-center gap-3">
               <div
@@ -134,6 +164,15 @@ export default async function AccountPage({
               >
                 {formatMilliunits(account.balance, budget.currency)}
               </div>
+              {loan && !account.closed && loan.payFrom.length > 0 && (
+                <RecordLoanPaymentPopover
+                  loanAccountId={account.id}
+                  accounts={loan.payFrom}
+                  minimumPayment={account.minimumPayment ?? 0}
+                  currency={budget.currency}
+                  recordLoanPayment={recordLoanPayment}
+                />
+              )}
               <ManagePayeesLink />
               <ReconcileButton balance={account.balance} />
             </div>
