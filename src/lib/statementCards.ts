@@ -191,6 +191,30 @@ const MAX_CARD_NAME_LENGTH = 100;
 
 export type CardToOpen = { name: string; balance: number };
 
+/** The bank account the statement is from, opened with the cards (#370). */
+export type BankToOpen = { name: string; balance: number };
+
+/**
+ * Reads the bank account the cards step opens with the cards (#370, ADR
+ * 0038): JSON `{ name, balance }`, `balance` today's balance in the
+ * Budget's currency units, typed by the user. It keeps its sign, since a
+ * bank account can be overdrawn. Null when there's no name or no number.
+ * Only the name and balance come: no statement row (ADR 0028).
+ */
+export function parseBankToOpen(json: string): BankToOpen | null {
+  let bank: unknown;
+  try {
+    bank = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const raw = bank as { name?: unknown; balance?: unknown } | null;
+  const name = typeof raw?.name === "string" ? raw.name.trim() : "";
+  const balance = Number(raw?.balance);
+  if (!name || name.length > MAX_CARD_NAME_LENGTH || !Number.isFinite(balance)) return null;
+  return { name, balance: numberToMilliunits(balance) };
+}
+
 /**
  * Reads the cards step's submit: a JSON list of `{ name, owed }`, `owed`
  * in the Budget's currency units. A card's balance is a debt, so it's the

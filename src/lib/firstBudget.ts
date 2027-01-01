@@ -8,11 +8,27 @@ import { localeFromAcceptLanguage, type Locale } from "@/lib/locale";
 /**
  * A User's first Budget (#331, onboarding map #313): instead of a silent
  * "My Budget" in dollars, a User with no accessible Budget answers one
- * small question, language and currency, and gets a ready-made Budget on
- * FIRST_BUDGET_TEMPLATE_ID in that language, with the Getting started
- * checklist (#332) showing.
+ * small question, language and currency, then picks how to start (#368,
+ * ADR 0038): the wizard gives a ready-made Budget on FIRST_BUDGET_TEMPLATE_ID
+ * in that language, with the Getting started checklist (#332) showing; a
+ * blank start gives an empty Budget with no categories and no checklist.
  */
 export const FIRST_BUDGET_TEMPLATE_ID = "minimalist";
+
+/** The template a blank first Budget is made on: no categories. */
+export const BLANK_TEMPLATE_ID = "blank";
+
+/**
+ * How the first Budget starts (#368, ADR 0038): "wizard" sets it up from a
+ * bank statement, with the Getting started checklist showing; "blank" is
+ * an empty Budget with no categories and the checklist hidden.
+ */
+export type StartChoice = "wizard" | "blank";
+
+/** The start choice from /start's form; anything but "blank" is the wizard, the preselected choice. */
+export function parseStartChoice(value: unknown): StartChoice {
+  return value === "blank" ? "blank" : "wizard";
+}
 
 /** The name a first Budget gets, in its language. */
 export const FIRST_BUDGET_NAMES: Record<Locale, string> = {
@@ -53,7 +69,7 @@ export function firstBudgetDefaults({
 export async function createFirstBudget(
   userId: string,
   { locale, currency }: FirstBudgetDefaults,
-  { startingOver = false }: { startingOver?: boolean } = {},
+  { startingOver = false, start = "wizard" }: { startingOver?: boolean; start?: StartChoice } = {},
 ): Promise<Budget> {
   if (!isCurrencyCode(currency)) throw new Error(`Unknown currency: ${currency}`);
   const where = startingOver
@@ -68,11 +84,14 @@ export async function createFirstBudget(
         name: FIRST_BUDGET_NAMES[locale],
         currency,
         ownerId: userId,
-        templateId: FIRST_BUDGET_TEMPLATE_ID,
+        templateId: start === "blank" ? BLANK_TEMPLATE_ID : FIRST_BUDGET_TEMPLATE_ID,
         locale,
       });
-      // A first Budget is the one that shows the Getting started checklist
-      // (#332); every other Budget starts with it hidden.
+      // A blank start is "something clean" (ADR 0038): no checklist, which
+      // every Budget starts hidden.
+      if (start === "blank") return created;
+      // A wizard first Budget is the one that shows the Getting started
+      // checklist (#332).
       return tx.budget.update({ where: { id: created.id }, data: { gettingStartedHiddenAt: null } });
     });
   } catch (err) {
