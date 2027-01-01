@@ -122,6 +122,12 @@ describe("targetProgress", () => {
     });
   });
 
+  it("counts a custom target's assignment against this month's ask (ADR 0049)", () => {
+    // $300 every 6 months, first due Mar 2027: Oct..Mar = $50 a month.
+    const t = target({ kind: "SET_ASIDE", cadence: "CUSTOM", amount: $(300), dueDate: utc(2027, 3, 15), repeatMonths: 6 });
+    expect(progressFor(t, { budgeted: $(25) })).toEqual({ have: $(25), of: $(50), fraction: 0.5 });
+  });
+
   it("caps the fill at a full bar when overfunded", () => {
     const t = target({ kind: "SET_ASIDE", cadence: "MONTHLY", amount: $(400) });
     expect(progressFor(t, { budgeted: $(500) })).toMatchObject({ have: $(500), fraction: 1 });

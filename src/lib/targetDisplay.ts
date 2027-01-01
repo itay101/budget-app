@@ -153,13 +153,8 @@ export interface TargetProgress {
  * This month's progress, for the bar and its "$250 of $400" caption:
  * - monthly or weekly Set aside: assigned of the month's amount
  * - monthly or weekly Refill, and an undated balance: carry-in plus
-<<<<<<< HEAD
- *   assigned of the amount
- * - yearly, custom and dated balance: assigned of this month's ask, or the whole
-=======
  *   assigned of the amount (a Refill in a future month: assigned only)
- * - yearly and dated balance: assigned of this month's ask, or the whole
->>>>>>> claude/refill-asks-full-amount-in-future-months
+ * - yearly, custom and dated balance: assigned of this month's ask, or the whole
  *   target's progress once this month asks for nothing
  * - a Payment Category with no target: Available of what the card owes
  */
