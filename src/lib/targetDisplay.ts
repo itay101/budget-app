@@ -129,9 +129,12 @@ export interface TargetProgress {
  *   assigned of the amount
  * - yearly and dated balance: assigned of this month's ask, or the whole
  *   target's progress once this month asks for nothing
+ * - a Payment Category with no target: Available of what the card owes
  */
 export function targetProgress(row: TargetRowNumbers, month: Date): TargetProgress | null {
   const { target, need } = row;
+  // A Payment Category with no target: its Available of what the card owes (ADR 0042).
+  if (!target && need?.goal) return progressOf(need.goal.have, need.goal.amount);
   if (!target || !need || target.kind === "NONE") return null;
   const funded = row.carriedIn + row.budgeted;
 
@@ -144,6 +147,10 @@ export function targetProgress(row: TargetRowNumbers, month: Date): TargetProgre
   } else {
     [have, of] = [target.kind === "REFILL" ? funded : row.budgeted, recurringAmount(target, month)];
   }
+  return progressOf(have, of);
+}
+
+function progressOf(have: number, of: number): TargetProgress {
   return { have, of, fraction: of > 0 ? Math.min(1, Math.max(0, have / of)) : 1 };
 }
 

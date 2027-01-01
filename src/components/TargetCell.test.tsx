@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TargetCell } from "@/components/TargetCell";
 import { needFor, targetStatus, type Target } from "@/lib/targets";
+import { cardBalanceNeed } from "@/lib/cardPayments";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -86,6 +87,30 @@ describe("TargetCell", () => {
   it("shows an overspent category without a target too", () => {
     render({ target: null, activity: -20000 });
     expect(text()).toContain("+$20.00");
+    expect(text()).not.toContain("Add target");
+  });
+
+  it("shows a Payment Category with no target against what its card owes (ADR 0042)", () => {
+    const need = cardBalanceNeed({ owed: 300000, available: 100000, assigned: 0 });
+    const row = { target: null, need, carriedIn: 0, budgeted: 0, available: 100000 };
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    act(() => {
+      root = createRoot(container);
+      root.render(
+        <TargetCell
+          row={row}
+          status={targetStatus(null, need, { carriedIn: 0, assigned: 0, available: 100000 })}
+          month="2026-10"
+          currency="USD"
+          open={false}
+          onToggle={jest.fn()}
+        />,
+      );
+    });
+    expect(text()).toContain("$100.00 of $300.00");
+    expect(text()).toContain("What the card owes");
+    expect(text()).toContain("$200.00 more");
     expect(text()).not.toContain("Add target");
   });
 });
