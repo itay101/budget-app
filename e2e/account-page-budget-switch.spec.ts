@@ -7,7 +7,8 @@ import { E2E_TEST_USER_ID } from "../src/lib/e2eTestAuth";
  * #204: the current budget lives in a cookie, not the URL, so switching
  * budgets while on an account page re-renders that same /accounts/<id>
  * against the newly selected budget. An account from the budget you just
- * left should land you on the new budget's accounts list, not a 404.
+ * left should land you on the new budget's accounts list, not a 404. That
+ * list is All Accounts since it replaced the Accounts page (ADR 0055).
  */
 const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
 
@@ -35,7 +36,7 @@ test.describe("account page after switching budgets", () => {
       await page.getByRole("button", { name: new RegExp(activeBudget.name) }).click();
       await page.getByRole("button", { name: otherBudget.name, exact: true }).click();
 
-      await expect(page).toHaveURL(/\/accounts$/);
+      await expect(page).toHaveURL(/\/accounts\/all$/);
       await expect(page.getByText("This page could not be found.")).toHaveCount(0);
     } finally {
       await prisma.account.delete({ where: { id: account.id } });
