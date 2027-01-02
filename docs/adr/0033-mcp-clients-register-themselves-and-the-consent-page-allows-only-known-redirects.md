@@ -27,6 +27,11 @@ then sign in with PKCE. With registration off, Grok can't connect at all.
     don't publish this URL; it is the callback that other MCP servers saw
     Grok register with. If Grok sends another one, the consent page refuses
     it and the list needs that URL.
+  - Grok Bot (the agent in the Grok app): `https://www.cursor.com/agents/mcp/oauth/callback`.
+    Grok Bot runs on Cursor's agent service, so it registers itself as
+    "Cursor" with Cursor's callback (and a localhost callback, which stays
+    off the list). Added Jan 2, 2027, after its first sign-in was refused;
+    the consent page names it "Cursor".
 - A trailing slash doesn't matter when comparing; the scheme (https), host
   and path must match exactly.
 
