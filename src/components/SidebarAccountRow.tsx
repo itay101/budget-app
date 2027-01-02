@@ -9,8 +9,17 @@ import { Icon } from "@/components/Icon";
 import { usePopover } from "@/components/usePopover";
 import { useServerAction } from "@/components/useServerAction";
 import { localeDirection, type Locale } from "@/lib/locale";
+import { ACCOUNT_TYPE_GROUPS, isOnBudgetType } from "@/lib/accountTypes";
 
-type SidebarAccount = { id: string; name: string; closed: boolean };
+type SidebarAccount = {
+  id: string;
+  name: string;
+  closed: boolean;
+  type: string;
+  onBudget: boolean;
+  /** Has transactions, so its type can't change (ADR 0050, like YNAB). */
+  typeLocked?: boolean;
+};
 
 /**
  * One account in the sidebar (#297): the link to its register, plus a
@@ -21,9 +30,11 @@ type SidebarAccount = { id: string; name: string; closed: boolean };
  * there's no hover, it's always shown. It stays in the tab order while
  * hidden (opacity, not display), so a keyboard can reach it.
  *
- * The popover renames the account and closes or reopens it, through the
- * same updateAccount action as the Accounts page, which keeps the rest
- * (type, on-budget) and links there for them.
+ * The popover renames the account, changes its type while it has no
+ * transactions yet, and closes or reopens it, through updateAccount. It
+ * replaced the old Accounts page's table (ADR 0055), so it's the one place
+ * to edit an account. The type decides on budget (ADR 0050), so the panel
+ * only says which it is.
  *
  * A closed account can also be deleted with all its transactions (#335 /
  * ADR 0027), behind typing its name, since that can't be undone. Closing
@@ -47,6 +58,7 @@ export function SidebarAccountRow({
   const rtl = localeDirection(useLocale() as Locale) === "rtl";
   const { run, pending, error } = useServerAction(updateAccount);
   const [name, setName] = useState(account.name);
+  const [type, setType] = useState(account.type);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { open, setOpen, position, triggerRef, panelRef } = usePopover({
     width: 256, // matches the panel's w-64
@@ -55,12 +67,14 @@ export function SidebarAccountRow({
     align: rtl ? "right" : "left",
     onDismiss: () => {
       setName(account.name);
+      setType(account.type);
       setConfirmingDelete(false);
     },
   });
 
   function toggle() {
     setName(account.name);
+    setType(account.type);
     setConfirmingDelete(false);
     setOpen((o) => !o);
   }
@@ -76,13 +90,20 @@ export function SidebarAccountRow({
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fields: Record<string, string> = {};
     const trimmed = name.trim();
-    if (trimmed === account.name) {
+    if (trimmed !== account.name) fields.name = trimmed;
+    if (type !== account.type) fields.type = type;
+    if (Object.keys(fields).length === 0) {
       setOpen(false);
       return;
     }
-    void save({ name: trimmed });
+    void save(fields);
   }
+
+  // An untouched type keeps the account's own status: an account from
+  // before ADR 0050 may not match its type's yet.
+  const onBudget = type === account.type ? account.onBudget : isOnBudgetType(type);
 
   const editLabel = t("sidebar.editAccount", { name: account.name });
 
@@ -149,6 +170,40 @@ export function SidebarAccountRow({
                   className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700"
                 />
               </div>
+              <div>
+                <label
+                  className="block text-small text-neutral-600"
+                  htmlFor={`edit-account-type-${account.id}`}
+                >
+                  {t("accounts.type")}
+                </label>
+                <select
+                  id={`edit-account-type-${account.id}`}
+                  name="type"
+                  value={type}
+                  disabled={account.typeLocked}
+                  aria-describedby={`edit-account-type-note-${account.id}`}
+                  onChange={(e) => setType(e.target.value)}
+                  className="mt-1 w-full rounded-sm border border-neutral-200 px-2 py-1 text-body focus:border-brand-700 focus:outline-hidden focus:ring-1 focus:ring-brand-700 disabled:bg-neutral-100 disabled:text-neutral-600"
+                >
+                  {ACCOUNT_TYPE_GROUPS.map(({ group, types }) => (
+                    <optgroup key={group} label={t(`sidebar.groups.${group}`)}>
+                      {types.map((value) => (
+                        <option key={value} value={value}>
+                          {t(`accountTypes.${value}`)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <p
+                  id={`edit-account-type-note-${account.id}`}
+                  className="mt-1 text-small text-neutral-600"
+                >
+                  {onBudget ? t("accounts.onBudgetNote") : t("accounts.offBudgetNote")}
+                  {account.typeLocked ? ` ${t("accounts.typeLocked")}` : ""}
+                </p>
+              </div>
               {error && <p className="text-small text-danger">{error}</p>}
               <div className="flex justify-end gap-2 pt-1">
                 <button
@@ -167,14 +222,7 @@ export function SidebarAccountRow({
                 </button>
               </div>
             </form>
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-200 pt-2">
-              <Link
-                href="/accounts"
-                onClick={() => setOpen(false)}
-                className="text-small text-brand-700 hover:underline"
-              >
-                {t("sidebar.moreAccountSettings")}
-              </Link>
+            <div className="mt-3 flex items-center justify-end gap-2 border-t border-neutral-200 pt-2">
               <button
                 type="button"
                 disabled={pending}
@@ -238,7 +286,7 @@ function DeleteClosedAccount({
       return; // shown via `error`
     }
     onDeleted();
-    if (pathname?.startsWith(`/accounts/${account.id}`)) router.push("/accounts");
+    if (pathname?.startsWith(`/accounts/${account.id}`)) router.push("/accounts/all");
   }
 
   if (!confirming) {

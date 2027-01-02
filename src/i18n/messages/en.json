@@ -35,7 +35,6 @@
     "deletingThisAccount": "Deleting…",
     "deleteThisAccountWarning": "This permanently deletes <strong>{name}</strong> and all its transactions, including the other side of any transfer. Ready to Assign stops counting them. Type its name to confirm.",
     "deleteThisAccountConfirmLabel": "Type \"{name}\" to confirm deleting the account",
-    "moreAccountSettings": "Type and budget settings",
     "deleteAccount": "Delete account",
     "deletingAccount": "Deleting…",
     "deleteAccountWarning": "This permanently deletes your sign-in credentials — you won't be able to sign in again. Type <strong>{email}</strong> to confirm.",
@@ -415,7 +414,9 @@
     "noAccounts": "No accounts yet.",
     "locked": "(locked)",
     "onBudgetLocked": "On budget can't be changed once an account has transactions. Close this account and open a new one.",
-    "typeLocked": "Account type can't be changed once the account has transactions. Close this account and open a new one."
+    "typeLocked": "Account type can't be changed once the account has transactions. Close this account and open a new one.",
+    "onBudgetNote": "On budget: its money counts in Ready to Assign.",
+    "offBudgetNote": "Off budget: it counts in net worth, not in your budget."
   },
   "reconcile": {
     "button": "Reconcile",
