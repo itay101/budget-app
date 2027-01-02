@@ -12,6 +12,10 @@ export const ALLOWED_REDIRECT_URIS: readonly string[] = [
   "https://claude.ai/api/mcp/auth_callback",
   // Grok's custom connectors on grok.com, which register themselves.
   "https://grok.com/connectors-oauth-exchange-code/",
+  // Grok Bot (the Grok app's agent), which runs on Cursor's agent service:
+  // it registers itself as "Cursor" with Cursor's callback (seen Jan 2,
+  // 2027). Its localhost callback stays off the list.
+  "https://www.cursor.com/agents/mcp/oauth/callback",
 ];
 
 /** An https URL's origin and path without a trailing slash, the form both
