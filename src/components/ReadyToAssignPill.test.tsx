@@ -9,6 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { ReadyToAssignPill } from "@/components/ReadyToAssignPill";
 import type { NextMonthWarning, ReadyToAssignBreakdown } from "@/lib/readyToAssign";
 import type { MonthSummary } from "@/lib/monthSummary";
+import { UserError } from "@/lib/userError";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -247,6 +248,18 @@ describe("ReadyToAssignPill's Assign money form", () => {
       "20",
       "2026-11",
     ]);
+  });
+
+  it("stays open with the reason when the assignment is refused", async () => {
+    const form = assignForm(15_000);
+    const refusal = new UserError("transactionCantBeLinked");
+    transferAvailable.mockRejectedValueOnce(refusal);
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(form.isConnected).toBe(true);
+    expect(form.querySelector('[role="alert"]')!.textContent).toBe(refusal.message);
   });
 });
 

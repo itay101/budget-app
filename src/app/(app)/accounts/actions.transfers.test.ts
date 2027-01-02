@@ -253,6 +253,128 @@ describe("updateTransaction mirrors Transfer fields", () => {
   });
 });
 
+describe("updateTransaction turns an ordinary row into a Transfer", () => {
+  const date = new Date("2026-11-15");
+  const changesOf = (entityId: string) =>
+    jest
+      .mocked(prisma.auditEntry.create)
+      .mock.calls.map(([{ data }]) => data)
+      .filter((entry) => entry.entityId === entityId)
+      .map(({ action, changes }) => ({ action, changes }));
+
+  beforeEach(() => {
+    accountFindFirst.mockResolvedValue({ id: "savings-1", name: "Savings", onBudget: true, closed: false } as never);
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValueOnce({
+      accountId: "checking-1",
+      amount: -25_000,
+      date,
+      payeeId: "payee-9",
+      categoryId: "cat-1",
+      memo: "move",
+      transferTransactionId: null,
+      account: { budgetId: "budget-1", onBudget: true },
+    } as never);
+    transactionCreate.mockResolvedValue({ id: "txn-2" } as never);
+    transactionUpdate.mockResolvedValue({} as never);
+  });
+
+  const convert = (fields: Record<string, string> = {}) =>
+    updateTransaction(
+      form({ transactionId: "txn-1", payeeName: "Transfer: Savings", categoryId: "", amount: "-30", ...fields }),
+    );
+
+  it("keeps the row, touching only the Transfer's fields, and creates its twin", async () => {
+    await convert();
+
+    expect(prisma.transaction.delete).not.toHaveBeenCalled();
+    // Exactly these fields: Cleared, flag, approval and import details stay.
+    expect(transactionUpdate).toHaveBeenCalledTimes(1);
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-1" },
+      data: {
+        payeeId: null,
+        categoryId: null,
+        date,
+        amount: -30_000,
+        memo: "move",
+        transferTransactionId: "txn-2",
+      },
+    });
+    expect(transactionCreate).toHaveBeenCalledTimes(1);
+    expect(transactionCreate).toHaveBeenCalledWith({
+      data: {
+        accountId: "savings-1",
+        payeeId: null,
+        categoryId: null,
+        date,
+        amount: 30_000,
+        memo: "move",
+        transferTransactionId: "txn-1",
+      },
+    });
+  });
+
+  it("moves this account by the difference and the other by the twin", async () => {
+    await convert();
+    expect(applyBalanceDelta).not.toHaveBeenCalled();
+    expect(jest.mocked(applyBalanceDeltas).mock.calls.map(([, deltas]) => [...deltas])).toEqual([
+      [
+        ["checking-1", -5_000],
+        ["savings-1", 30_000],
+      ],
+    ]);
+  });
+
+  it("records the row as updated, not deleted", async () => {
+    await convert();
+    expect(changesOf("txn-1")).toEqual([
+      {
+        action: "updated",
+        changes: {
+          payeeId: ["payee-9", null],
+          categoryId: ["cat-1", null],
+          amount: [-25_000, -30_000],
+          transferTransactionId: [null, "txn-2"],
+        },
+      },
+    ]);
+    expect(changesOf("txn-2")).toEqual([expect.objectContaining({ action: "created" })]);
+  });
+
+  it("links an existing row instead, leaving the other balance alone", async () => {
+    jest.mocked(prisma.transaction.findFirst).mockResolvedValueOnce({
+      id: "txn-7",
+      date: new Date("2026-11-16"),
+      memo: null,
+      categoryId: null,
+      payeeId: "payee-3",
+    } as never);
+
+    await convert({ linkTransactionId: "txn-7" });
+
+    expect(transactionCreate).not.toHaveBeenCalled();
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-7" },
+      data: { date, memo: "move", categoryId: null, payeeId: null, transferTransactionId: "txn-1" },
+    });
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-1" },
+      data: expect.objectContaining({ transferTransactionId: "txn-7" }),
+    });
+    expect([...jest.mocked(applyBalanceDeltas).mock.calls[0][1]]).toEqual([
+      ["checking-1", -5_000],
+      ["savings-1", 0],
+    ]);
+  });
+
+  it("refuses a link that no longer fits, writing nothing", async () => {
+    jest.mocked(prisma.transaction.findFirst).mockResolvedValueOnce(null);
+    await expect(convert({ linkTransactionId: "txn-7" })).rejects.toThrow();
+    expect(transactionUpdate).not.toHaveBeenCalled();
+    expect(transactionCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe("deleteTransaction deletes both Transfer rows", () => {
   it("deletes the twin and adjusts both balances", async () => {
     jest.mocked(prisma.transaction.findUniqueOrThrow)

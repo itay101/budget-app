@@ -109,6 +109,26 @@ describe("auditedUpdate", () => {
     });
   });
 
+  it("records only the fields the update wrote, not the ones it left out", async () => {
+    const tx = mockTx();
+    await auditedUpdate({
+      tx: tx as never,
+      budgetId: "budget-1",
+      entityType: "TRANSACTION",
+      entityId: "txn-1",
+      actorId: "user-1",
+      before: { memo: "old", amount: -5_000, payeeId: "payee-1", categoryId: "cat-1" },
+      after: { memo: "new", amount: undefined, categoryId: null },
+      apply: async () => ({ id: "txn-1" }),
+    });
+
+    expect(tx.auditEntry.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        changes: { memo: ["old", "new"], categoryId: ["cat-1", null] },
+      }),
+    });
+  });
+
   it("skips the write when apply's own diff is a no-op", async () => {
     const tx = mockTx();
     await auditedUpdate({
