@@ -57,7 +57,8 @@ test.describe("category targets on the budget page (#171)", () => {
     await quickFilter(page, "All").click();
     await row.locator('input[type="number"]').fill("120");
     await row.getByTitle("Save").click();
-    await expect(row.getByText("Funded", { exact: true })).toBeVisible();
+    // A funded target shows no chip (#415); the editor button still names the status.
+    await expect(row.getByRole("button", { name: "Edit target: Funded" })).toBeVisible();
 
     // Snooze it for this month.
     await row.getByRole("button", { name: /^Edit target/ }).click();

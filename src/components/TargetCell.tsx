@@ -9,9 +9,15 @@ import { TargetProgressBar } from "@/components/TargetProgressBar";
 import { TARGET_STATUS_STYLE } from "@/components/targetStatusStyle";
 import { useTargetText } from "@/components/useTargetText";
 
+/** A funded or overfunded target needs nothing from the user, and its green
+ * Available amount already says so, so its chip stays hidden (#415, like
+ * YNAB, which only speaks up when a target needs money). */
+const QUIET_STATUSES: ReadonlySet<TargetStatus> = new Set(["funded", "overfunded"]);
+
 function TargetStatusChip({ status, children }: { status: TargetStatus; children?: React.ReactNode }) {
   const t = useTranslations("budget.target");
   const style = TARGET_STATUS_STYLE[status];
+  if (QUIET_STATUSES.has(status)) return null;
   return (
     <span
       className={`inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-small font-medium ${style.chip}`}
@@ -56,7 +62,7 @@ const ADD_TARGET_CLASS =
  * A budget row's Target cell (#171, variant C of #148): a labelled bar
  * ("$250 of $400" and when it's due, or "+$150 · 125%" when overspent)
  * beside a status chip in a fixed-width slot, so every row's bar has the
- * same width. A category without a target shows "Add target". Clicking
+ * same width. Funded and overfunded targets leave the slot empty (#415). A category without a target shows "Add target". Clicking
  * either toggles the row's editor, except an underfunded target's "more"
  * chip: that opens Move money into the category with what it still needs
  * filled in, Ready to Assign first (#399, like YNAB).

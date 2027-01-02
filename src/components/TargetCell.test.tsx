@@ -111,11 +111,19 @@ describe("TargetCell", () => {
     expect(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("63");
   });
 
-  it("labels a funded and a snoozed target", () => {
+  it("hides the chip on a funded or overfunded target but keeps its status in the button's name (#415)", () => {
     render({ target: monthly, budgeted: 400000 });
-    expect(text()).toContain("Funded");
+    expect(text()).not.toContain("Funded");
+    expect(container.querySelector('button[aria-label="Edit target: Funded"]')).not.toBeNull();
+    expect(text()).toContain("$400.00 of $400.00");
     act(() => root.unmount());
     container.remove();
+    render({ target: monthly, budgeted: 500000 });
+    expect(text()).not.toContain("Overfunded");
+    expect(container.querySelector('button[aria-label="Edit target: Overfunded"]')).not.toBeNull();
+  });
+
+  it("labels a snoozed target", () => {
     render({ target: monthly, snoozed: true });
     expect(text()).toContain("Snoozed");
   });
