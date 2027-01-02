@@ -89,3 +89,44 @@ describe("AddAccountPopover", () => {
     );
   });
 });
+
+describe("AddAccountPopover: YNAB's account types (ADR 0050)", () => {
+  function open() {
+    render(jest.fn());
+    const trigger = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add account"))!;
+    act(() => trigger.click());
+    return document.body.querySelector("form")!;
+  }
+
+  function pick(form: HTMLFormElement, type: string) {
+    const select = form.querySelector<HTMLSelectElement>('select[name="type"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!;
+      setter.call(select, type);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  it("groups the types under Cash, Credit, Loans and Tracking", () => {
+    const form = open();
+    const groups = [...form.querySelectorAll("optgroup")].map((g) => g.label);
+    expect(groups).toEqual(["Cash", "Credit", "Loans", "Tracking"]);
+    const tracking = [...form.querySelectorAll('optgroup[label="Tracking"] option')].map((o) => o.textContent);
+    expect(tracking).toEqual(["Asset", "Liability"]);
+  });
+
+  it("asks a loan for its rate, payment and paired category, and only a mortgage for escrow", () => {
+    const form = open();
+    expect(form.querySelector('input[name="interestRate"]')).toBeNull();
+
+    pick(form, "AUTO_LOAN");
+    expect(form.textContent).toContain("Amount owed");
+    expect(form.querySelector('input[name="interestRate"]')).not.toBeNull();
+    expect(form.querySelector('input[name="minimumPayment"]')).not.toBeNull();
+    expect(form.querySelector<HTMLInputElement>('input[name="pairCategory"]')!.checked).toBe(true);
+    expect(form.querySelector('input[name="escrow"]')).toBeNull();
+
+    pick(form, "MORTGAGE");
+    expect(form.querySelector('input[name="escrow"]')).not.toBeNull();
+  });
+});

@@ -413,8 +413,22 @@ describe("deleteTransaction deletes both Transfer rows", () => {
   });
 });
 
-describe("updateAccount locks onBudget after transactions exist", () => {
-  it("refuses flipping onBudget when the account has any transaction", async () => {
+describe("updateAccount: the type decides on budget (ADR 0050)", () => {
+  it("refuses an on budget change on its own", async () => {
+    accountFindUnique.mockResolvedValue({
+      name: "Checking",
+      type: "CHECKING",
+      onBudget: true,
+      closed: false,
+    } as never);
+
+    await expect(
+      updateAccount(form({ accountId: "checking-1", onBudget: "false" })),
+    ).rejects.toThrow(/On budget follows the account type/);
+    expect(prisma.account.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a type change that moves the account off budget once it has any transaction", async () => {
     accountFindUnique.mockResolvedValue({
       name: "Checking",
       type: "CHECKING",
@@ -424,9 +438,7 @@ describe("updateAccount locks onBudget after transactions exist", () => {
     jest.mocked(prisma.transaction.count).mockResolvedValue(1);
 
     await expect(
-      updateAccount(
-        form({ accountId: "checking-1", onBudget: "false" }),
-      ),
+      updateAccount(form({ accountId: "checking-1", type: "OTHER" })),
     ).rejects.toThrow(/On budget can't be changed/);
   });
 });
@@ -434,13 +446,13 @@ describe("updateAccount locks onBudget after transactions exist", () => {
 describe("updateAccount and Scheduled Transactions (#243 / ADR 0015)", () => {
   const checking = { name: "Checking", type: "CHECKING", onBudget: true, closed: false };
 
-  it("refuses flipping onBudget while the account has schedules", async () => {
+  it("refuses a type change that moves on budget while the account has schedules", async () => {
     accountFindUnique.mockResolvedValue(checking as never);
     jest.mocked(prisma.transaction.count).mockResolvedValue(0);
     jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
 
     await expect(
-      updateAccount(form({ accountId: "checking-1", onBudget: "false" })),
+      updateAccount(form({ accountId: "checking-1", type: "OTHER" })),
     ).rejects.toThrow(/scheduled transactions/);
     expect(prisma.scheduledTransaction.count).toHaveBeenCalledWith({
       where: { OR: [{ accountId: "checking-1" }, { transferAccountId: "checking-1" }] },

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { formatMilliunits } from "@/lib/money";
-import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
+import { ACCOUNT_TYPE_GROUPS, isOnBudgetType } from "@/lib/accountTypes";
 import { useServerAction } from "@/components/useServerAction";
 
 type AccountRowData = {
@@ -95,36 +95,37 @@ function AccountTypeSelect({
         onChange={(event) => onChange(event.target.value)}
         className={inputClass}
       >
-        {ACCOUNT_TYPE_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {t(`accountTypes.${option.value}`)}
-          </option>
+        {ACCOUNT_TYPE_GROUPS.map(({ group, types }) => (
+          <optgroup key={group} label={t(`sidebar.groups.${group}`)}>
+            {types.map((value) => (
+              <option key={value} value={value}>
+                {t(`accountTypes.${value}`)}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
     </div>
   );
 }
 
-function OnBudgetCheckbox({
-  checked,
-  locked,
-  onChange,
-}: {
-  checked: boolean;
-  locked: boolean;
-  onChange: (value: string) => void;
-}) {
+/**
+ * Shows whether the account is on budget. The type decides it, like YNAB
+ * (ADR 0050), so the box never takes a click: it follows the type select.
+ */
+function OnBudgetCheckbox({ checked, locked }: { checked: boolean; locked: boolean }) {
   const t = useTranslations("accounts");
+  const tErrors = useTranslations("errors");
   return (
     <div className="flex items-center gap-2 md:justify-center">
       <input
         type="checkbox"
         aria-label={t("onBudget")}
-        defaultChecked={checked}
-        disabled={locked}
-        title={locked ? t("onBudgetLocked") : undefined}
+        checked={checked}
+        readOnly
+        disabled
+        title={locked ? t("onBudgetLocked") : tErrors("onBudgetFollowsType")}
         aria-describedby={locked ? "on-budget-lock-note" : undefined}
-        onChange={(event) => onChange(String(event.target.checked))}
         className="h-4 w-4 rounded-sm border-neutral-200 text-brand-700 focus:ring-1 focus:ring-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
       />
       <span className="text-small text-neutral-600 md:hidden">
@@ -185,11 +186,8 @@ function AccountRow({
         }}
       />
       <OnBudgetCheckbox
-        checked={account.onBudget}
+        checked={type === account.type ? account.onBudget : isOnBudgetType(type)}
         locked={locked}
-        onChange={(value) => {
-          if (!locked) commit("onBudget", value);
-        }}
       />
 
       <div className="flex items-center gap-2 md:justify-center">
