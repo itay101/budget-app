@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { auditedCreate } from "@/lib/audit";
+import { currentBudgetMonth } from "@/lib/budgetMonth";
 
 /** Where a loan's new paired category goes, unless a group by that name is renamed (ADR 0050). */
 export const LOAN_PAYMENTS_GROUP = "Loan Payments";
@@ -32,13 +33,46 @@ async function loanPaymentsGroup(tx: Tx, budgetId: string, actorId: string) {
 }
 
 /**
+ * Gives a loan's paired category its debt payment target (ADR 0052): the
+ * loan's monthly payment, as a monthly Set aside due on the month's last
+ * day, from this month on.
+ */
+async function createDebtPaymentTarget(
+  tx: Tx,
+  { budgetId, actorId, categoryId, amount }: { budgetId: string; actorId: string; categoryId: string; amount: number },
+) {
+  const data = {
+    categoryId,
+    startMonth: currentBudgetMonth(),
+    kind: "SET_ASIDE" as const,
+    cadence: "MONTHLY" as const,
+    amount,
+    dueDay: 31,
+  };
+  await auditedCreate({
+    tx,
+    budgetId,
+    entityType: "CATEGORY_TARGET",
+    actorId,
+    apply: () => tx.categoryTarget.create({ data }),
+    entityId: (row) => row.id,
+    fields: () => data,
+  });
+}
+
+/**
  * Creates a category named after the loan and pairs it with the loan
  * account (ADR 0050): the money for the loan's payments is assigned here,
- * and a payment to the loan comes out of it.
+ * and a payment to the loan comes out of it. With a monthly payment, it
+ * gets that payment as its target (ADR 0052).
  */
 export async function createLoanCategory(
   tx: Tx,
-  { budgetId, actorId, account }: { budgetId: string; actorId: string; account: { id: string; name: string } },
+  {
+    budgetId,
+    actorId,
+    account,
+  }: { budgetId: string; actorId: string; account: { id: string; name: string; minimumPayment: number } },
 ) {
   const group = await loanPaymentsGroup(tx, budgetId, actorId);
   const last = await tx.category.findFirst({
@@ -47,7 +81,7 @@ export async function createLoanCategory(
     select: { sortOrder: true },
   });
   const sortOrder = (last?.sortOrder ?? -1) + 1;
-  return auditedCreate({
+  const category = await auditedCreate({
     tx,
     budgetId,
     entityType: "CATEGORY",
@@ -64,4 +98,8 @@ export async function createLoanCategory(
       loanForAccountId: account.id,
     }),
   });
+  if (account.minimumPayment > 0) {
+    await createDebtPaymentTarget(tx, { budgetId, actorId, categoryId: category.id, amount: account.minimumPayment });
+  }
+  return category;
 }

@@ -105,7 +105,11 @@ export async function createAccountRecord(
   }
 
   if (loan?.pairCategory) {
-    await createLoanCategory(tx, { budgetId, actorId, account: { id: account.id, name } });
+    await createLoanCategory(tx, {
+      budgetId,
+      actorId,
+      account: { id: account.id, name, minimumPayment: loan.minimumPayment },
+    });
   }
 
   return account.id;

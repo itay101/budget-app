@@ -336,7 +336,8 @@
       "kindLabel": "Target type",
       "kinds": {
         "PAY_OFF": "Pay off balance by date",
-        "PAY_MONTHLY": "Pay specific amount monthly"
+        "PAY_MONTHLY": "Pay specific amount monthly",
+        "DEBT_PAYMENT": "Monthly debt payment"
       },
       "amount": "Amount",
       "weekly": "Weekly",
