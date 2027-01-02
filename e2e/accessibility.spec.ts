@@ -75,7 +75,6 @@ for (const locale of ["en", "he"] as const) {
       await page.keyboard.press("Escape");
 
       for (const path of [
-        "/accounts",
         "/accounts/all",
         "/payees",
         "/reflect",
@@ -88,10 +87,10 @@ for (const locale of ["en", "he"] as const) {
         await check(page, path);
       }
 
-      // One account's register: reached through the accounts list.
-      await page.goto("/accounts");
+      // One account's register: reached through the sidebar's account list.
+      await page.goto("/accounts/all");
       await page.waitForLoadState("networkidle");
-      const firstAccount = page.locator('main a[href^="/accounts/"]:not([href="/accounts/all"])').first();
+      const firstAccount = page.locator('nav a[href^="/accounts/"]:not([href="/accounts/all"])').first();
       await page.goto((await firstAccount.getAttribute("href"))!);
       await check(page, "An account's register");
     });

@@ -9,12 +9,6 @@
 
 import type { UserErrorInfo } from "@/lib/userErrorInfo";
 
-/** Shown when On budget is locked after an account has transactions (ADR
- * 0007). The app shows errors.onBudgetLocked; e2e/transfers.spec.ts reads
- * this English copy. */
-export const ON_BUDGET_LOCKED_MESSAGE =
-  "On budget can't be changed once an account has transactions. Close this account and open a new one.";
-
 /** UI / payee-picker label prefix. The account name follows after ": ". */
 export const TRANSFER_PAYEE_PREFIX = "Transfer: ";
 
