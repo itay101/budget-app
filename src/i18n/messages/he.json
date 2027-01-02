@@ -17,6 +17,7 @@
     "groups": {
       "cash": "מזומן",
       "credit": "אשראי",
+      "loans": "הלוואות",
       "tracking": "מעקב"
     },
     "closed": "סגורים",
@@ -41,7 +42,13 @@
     "deleteAccountConfirmLabel": "יש להקליד {email} כדי לאשר את מחיקת המשתמש",
     "connectedApps": "אפליקציות מחוברות",
     "manage": "ניהול",
-    "settings": "הגדרות"
+    "settings": "הגדרות",
+    "amountOwed": "יתרת החוב",
+    "interestRate": "ריבית שנתית (%)",
+    "minimumPayment": "תשלום חודשי",
+    "escrow": "עמלות וביטוח בכל תשלום",
+    "pairNewCategory": "ליצור קטגוריה לתשלומי ההלוואה",
+    "loanPaymentsGroup": "תשלומי הלוואות"
   },
   "accountTypes": {
     "CHECKING": "עו״ש",
@@ -49,7 +56,14 @@
     "CREDIT_CARD": "כרטיס אשראי",
     "CASH": "מזומן",
     "LINE_OF_CREDIT": "מסגרת אשראי",
-    "OTHER": "אחר"
+    "OTHER": "נכס",
+    "LIABILITY": "התחייבות",
+    "MORTGAGE": "משכנתא",
+    "AUTO_LOAN": "הלוואת רכב",
+    "STUDENT_LOAN": "הלוואת סטודנטים",
+    "PERSONAL_LOAN": "הלוואה אישית",
+    "MEDICAL_DEBT": "חוב רפואי",
+    "OTHER_DEBT": "חוב אחר"
   },
   "language": {
     "label": "שפה"
@@ -322,7 +336,8 @@
       "kindLabel": "סוג היעד",
       "kinds": {
         "PAY_OFF": "פירעון היתרה עד תאריך",
-        "PAY_MONTHLY": "סכום קבוע לתשלום בכל חודש"
+        "PAY_MONTHLY": "סכום קבוע לתשלום בכל חודש",
+        "DEBT_PAYMENT": "תשלום חודשי על החוב"
       },
       "amount": "סכום",
       "weekly": "כל שבוע",
@@ -873,6 +888,14 @@
     "onBudgetLocked": "אי אפשר לשנות את ההגדרה ”בתקציב“ אחרי שיש בחשבון עסקאות. אפשר לסגור את החשבון ולפתוח חשבון חדש.",
     "onBudgetScheduled": "אי אפשר לשנות את ההגדרה ”בתקציב“ כל עוד יש בחשבון עסקאות מתוזמנות. צריך למחוק אותן קודם.",
     "accountTypeLocked": "אי אפשר לשנות את סוג החשבון אחרי שיש בו עסקאות. אפשר לסגור את החשבון ולפתוח חשבון חדש.",
+    "loanInterestRate": "הזינו את הריבית השנתית באחוזים, בין 0 ל־100",
+    "loanMinimumPayment": "התשלום החודשי לא יכול להיות שלילי",
+    "loanEscrow": "העמלות והביטוח לא יכולים להיות שליליים",
+    "loanEscrowOverPayment": "העמלות והביטוח לא יכולים להיות גבוהים מהתשלום החודשי",
+    "loanAccountOffBudget": "חשבון הלוואה נשאר מחוץ לתקציב",
+    "loanTypeLocked": "חשבון הלוואה יכול לעבור רק לסוג הלוואה אחר",
+    "loanCategoryUnavailable": "אי אפשר לשייך את הקטגוריה הזו להלוואה",
+    "notALoanAccount": "החשבון הזה אינו הלוואה",
     "splitLineEdit": "אפשר לערוך את זה מהפיצול שזה שייך אליו.",
     "splitCounterpart": "זה חלק מפיצול ב{account}. אפשר לערוך או למחוק את זה שם.",
     "deleteAccountNotClosed": "יש לסגור את החשבון לפני שמוחקים אותו.",
@@ -926,7 +949,8 @@
     "cantManageYourself": "אי אפשר לעשות את זה לחשבון שלך מכאן.",
     "userRemoved": "החשבון של {email} כבר הוסר.",
     "userOwnsSharedBudget": "ל-{email} יש תקציב שאחרים משתפים בו. צריך להעביר אותו או להסיר ממנו את השותפים לפני שאפשר להסיר את החשבון.",
-    "budgetNotBlank": "בתקציב הזה כבר יש קטגוריות. אפשר להוסיף להן בעמוד התקציב."
+    "budgetNotBlank": "בתקציב הזה כבר יש קטגוריות. אפשר להוסיף להן בעמוד התקציב.",
+    "onBudgetFollowsType": "הסטטוס בתקציב נקבע לפי סוג החשבון, כמו ב־YNAB: עו״ש, חיסכון, מזומן, כרטיס אשראי ומסגרת אשראי בתקציב; הלוואות, נכס והתחייבות מחוץ לתקציב."
   },
   "reflect": {
     "tabs": {
@@ -1523,5 +1547,28 @@
     "statementLaterHint": "אפשר לקבל קטגוריות ויעדים גם מדף הבנק.",
     "statementLater": "הצעה מדף הבנק שלי",
     "statementResume": "להמשיך את הניתוח"
+  },
+  "loans": {
+    "recordPayment": "רישום תשלום",
+    "payFrom": "לשלם מ־",
+    "amount": "סכום",
+    "date": "תאריך",
+    "details": "ריבית {rate}% · {payment} בחודש",
+    "escrowIncluded": "כולל {escrow} עמלות וביטוח",
+    "pairedCategory": "התשלומים יוצאים מ־{category}",
+    "noPairedCategory": "עדיין אין קטגוריה לתשלומים",
+    "simulator": {
+      "title": "סימולטור פירעון",
+      "payment": "תשלום חודשי",
+      "extra": "תשלום נוסף חד־פעמי",
+      "payOffBy": "לפרוע עד",
+      "enterPayment": "הזינו תשלום חודשי כדי לראות מתי ההלוואה נפרעת.",
+      "paidOff": "נפרעת בעוד {months, plural, one {חודש אחד} other {# חודשים}}, עד {month}",
+      "totalInterest": "ריבית עד אז: {interest}",
+      "neverPaidOff": "התשלום הזה לא מכסה את הריבית החודשית, כך שההלוואה לעולם לא נפרעת.",
+      "extraSaves": "התשלום הנוסף חוסך {interest} בריבית ו־{months, plural, one {חודש אחד} other {# חודשים}}",
+      "paymentForDate": "שלמו {payment} בחודש כדי לפרוע עד {month}",
+      "pickLaterMonth": "בחרו את החודש הזה או חודש מאוחר יותר."
+    }
   }
 }

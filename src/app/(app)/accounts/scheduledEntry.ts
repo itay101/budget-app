@@ -4,6 +4,7 @@ import { auditedCreate, diffFields, recordAuditEntries, recordAuditEntry } from 
 import { dueOccurrences, todayUTC } from "@/lib/scheduleOccurrences";
 import { applyBalanceDelta } from "./ledger";
 import { createTransferPair } from "./transfers";
+import { enterDueLoanCharges } from "./loanCharges";
 
 type Tx = Prisma.TransactionClient;
 
@@ -189,6 +190,13 @@ export async function enterDueScheduledTransactions(
     } catch (error) {
       console.error(`Could not enter scheduled transaction ${schedule.id}`, error);
     }
+  }
+  // ADR 0051: a loan's monthly interest and escrow are due the same way,
+  // before anything reads a balance.
+  try {
+    await enterDueLoanCharges(budgetId, today);
+  } catch (error) {
+    console.error(`Could not add loan interest for budget ${budgetId}`, error);
   }
   return entered;
 }

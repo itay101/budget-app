@@ -53,3 +53,22 @@ it("follows a controlled value", () => {
   act(() => root.render(<MoneyInput currency="USD" value="-40" onChange={() => {}} />));
   expect(overlay()).toBe("-$40.00");
 });
+
+it("follows a default that changes after it was saved elsewhere", () => {
+  act(() => root.render(<MoneyInput currency="USD" name="amount" defaultValue={40} />));
+  act(() => root.render(<MoneyInput currency="USD" name="amount" defaultValue={55} />));
+  expect(container.querySelector("input")!.value).toBe("55");
+  expect(overlay()).toBe("$55.00");
+});
+
+it("keeps a typed amount when the default changes", () => {
+  act(() => root.render(<MoneyInput currency="USD" name="amount" defaultValue={40} />));
+  const input = container.querySelector("input")!;
+  act(() => {
+    input.value = "70";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  act(() => root.render(<MoneyInput currency="USD" name="amount" defaultValue={55} />));
+  expect(input.value).toBe("70");
+  expect(overlay()).toBe("$70.00");
+});

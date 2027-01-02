@@ -1,0 +1,8 @@
+-- YNAB's Liability tracking type and its loan account types (ADR 0050).
+ALTER TYPE "AccountType" ADD VALUE 'LIABILITY';
+ALTER TYPE "AccountType" ADD VALUE 'MORTGAGE';
+ALTER TYPE "AccountType" ADD VALUE 'AUTO_LOAN';
+ALTER TYPE "AccountType" ADD VALUE 'STUDENT_LOAN';
+ALTER TYPE "AccountType" ADD VALUE 'PERSONAL_LOAN';
+ALTER TYPE "AccountType" ADD VALUE 'MEDICAL_DEBT';
+ALTER TYPE "AccountType" ADD VALUE 'OTHER_DEBT';

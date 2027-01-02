@@ -108,6 +108,189 @@ function categoryIdsForPair(
   return { fromCategoryId: null, toCategoryId: null };
 }
 
+type LinkableTwin = {
+  id: string;
+  date: Date;
+  memo: string | null;
+  categoryId: string | null;
+  payeeId: string | null;
+};
+
+/** The row the user chose to link as a Transfer's twin, checked again on
+ * the server: unlinked, in the other account, with the opposite amount. */
+async function findLinkableTwin(
+  tx: Tx,
+  {
+    linkTransactionId,
+    otherAccountId,
+    amount,
+  }: { linkTransactionId: string; otherAccountId: string; amount: number },
+): Promise<LinkableTwin> {
+  const candidate = await tx.transaction.findFirst({
+    where: {
+      id: linkTransactionId,
+      accountId: otherAccountId,
+      amount: -amount,
+      transferTransactionId: null,
+      parentTransactionId: null,
+      splitLines: { none: {} },
+    },
+    select: { id: true, date: true, memo: true, categoryId: true, payeeId: true },
+  });
+  if (!candidate) {
+    throw new UserError("transactionCantBeLinked");
+  }
+  return candidate;
+}
+
+/** Points an existing row at `rowId` as its Transfer twin, overwriting its
+ * date and memo with the shared ones. Its amount, and so its account's
+ * balance, stays. */
+async function linkTwin(
+  tx: Tx,
+  {
+    budgetId,
+    actorId,
+    candidate,
+    date,
+    memo,
+    categoryId,
+    rowId,
+  }: {
+    budgetId: string;
+    actorId: string;
+    candidate: LinkableTwin;
+    date: Date;
+    memo: string | null;
+    categoryId: string | null;
+    rowId: string;
+  },
+): Promise<void> {
+  const after = { date, memo, categoryId, payeeId: null, transferTransactionId: rowId };
+  await auditedUpdate({
+    tx,
+    budgetId,
+    entityType: "TRANSACTION",
+    entityId: candidate.id,
+    actorId,
+    before: {
+      date: candidate.date,
+      memo: candidate.memo,
+      categoryId: candidate.categoryId,
+      payeeId: candidate.payeeId,
+      transferTransactionId: null,
+    },
+    after,
+    apply: () => tx.transaction.update({ where: { id: candidate.id }, data: after }),
+  });
+}
+
+/**
+ * Turns an ordinary row into one side of a Transfer, creating its twin or
+ * linking an existing row (`linkTransactionId`). The row itself is kept,
+ * so its id, Cleared status, flag, approval and import details survive.
+ * Returns the accounts touched.
+ */
+export async function convertRowToTransfer(
+  tx: Tx,
+  {
+    budgetId,
+    actorId,
+    row,
+    other,
+    date,
+    amount,
+    memo,
+    categoryId,
+    linkTransactionId,
+  }: {
+    budgetId: string;
+    actorId: string;
+    /** The row as saved, before this edit. */
+    row: {
+      id: string;
+      accountId: string;
+      onBudget: boolean;
+      date: Date;
+      payeeId: string | null;
+      categoryId: string | null;
+      memo: string | null;
+      amount: number;
+    };
+    other: TransferTargetAccount;
+    date: Date;
+    amount: number;
+    memo: string | null;
+    categoryId: string | null;
+    linkTransactionId: string | null;
+  },
+): Promise<string[]> {
+  const { fromCategoryId, toCategoryId } = categoryIdsForPair(row.onBudget, other.onBudget, categoryId);
+
+  let twinId: string;
+  if (linkTransactionId) {
+    const candidate = await findLinkableTwin(tx, { linkTransactionId, otherAccountId: other.id, amount });
+    await linkTwin(tx, { budgetId, actorId, candidate, date, memo, categoryId: toCategoryId, rowId: row.id });
+    twinId = candidate.id;
+  } else {
+    const data = {
+      accountId: other.id,
+      payeeId: null,
+      categoryId: toCategoryId,
+      date,
+      amount: -amount,
+      memo,
+      transferTransactionId: row.id,
+    };
+    const twin = await auditedCreate({
+      tx,
+      budgetId,
+      entityType: "TRANSACTION",
+      actorId,
+      apply: () => tx.transaction.create({ data }),
+      entityId: (t) => t.id,
+      fields: () => data,
+    });
+    twinId = twin.id;
+  }
+
+  const after = {
+    payeeId: null,
+    categoryId: fromCategoryId,
+    date,
+    amount,
+    memo,
+    transferTransactionId: twinId,
+  };
+  await auditedUpdate({
+    tx,
+    budgetId,
+    entityType: "TRANSACTION",
+    entityId: row.id,
+    actorId,
+    before: {
+      payeeId: row.payeeId,
+      categoryId: row.categoryId,
+      date: row.date,
+      amount: row.amount,
+      memo: row.memo,
+      transferTransactionId: null,
+    },
+    after,
+    apply: () => tx.transaction.update({ where: { id: row.id }, data: after }),
+  });
+
+  await applyBalanceDeltas(
+    tx,
+    new Map([
+      [row.accountId, amount - row.amount],
+      // A linked row's amount is already in its account's balance.
+      [other.id, linkTransactionId ? 0 : -amount],
+    ]),
+  );
+  return [row.accountId, other.id];
+}
+
 /**
  * Creates both Transfer rows (or links an existing twin), updates both
  * account balances, and writes one TRANSACTION audit entry per row.
@@ -164,27 +347,7 @@ export async function createTransferPair(
   }
 
   if (linkTransactionId) {
-    const candidate = await tx.transaction.findFirst({
-      where: {
-        id: linkTransactionId,
-        accountId: other.id,
-        amount: -amount,
-        transferTransactionId: null,
-        parentTransactionId: null,
-        splitLines: { none: {} },
-      },
-      select: {
-        id: true,
-        date: true,
-        amount: true,
-        memo: true,
-        categoryId: true,
-        payeeId: true,
-      },
-    });
-    if (!candidate) {
-      throw new UserError("transactionCantBeLinked");
-    }
+    const candidate = await findLinkableTwin(tx, { linkTransactionId, otherAccountId: other.id, amount });
 
     const from = await auditedCreate({
       tx,
@@ -215,38 +378,7 @@ export async function createTransferPair(
       }),
     });
 
-    await auditedUpdate({
-      tx,
-      budgetId,
-      entityType: "TRANSACTION",
-      entityId: candidate.id,
-      actorId,
-      before: {
-        date: candidate.date,
-        memo: candidate.memo,
-        categoryId: candidate.categoryId,
-        payeeId: candidate.payeeId,
-        transferTransactionId: null,
-      },
-      after: {
-        date,
-        memo,
-        categoryId: toCategoryId,
-        payeeId: null,
-        transferTransactionId: from.id,
-      },
-      apply: () =>
-        tx.transaction.update({
-          where: { id: candidate.id },
-          data: {
-            date,
-            memo,
-            categoryId: toCategoryId,
-            payeeId: null,
-            transferTransactionId: from.id,
-          },
-        }),
-    });
+    await linkTwin(tx, { budgetId, actorId, candidate, date, memo, categoryId: toCategoryId, rowId: from.id });
 
     // Linking reuses the other account's existing amount, so only this
     // account's balance moves.

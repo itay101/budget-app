@@ -21,6 +21,23 @@ describe("accountGroup (#403)", () => {
   });
 });
 
+describe("accountGroup: loans (ADR 0050)", () => {
+  it("puts loan accounts in Loans, not Tracking", () => {
+    expect(accountGroup({ type: "MORTGAGE", onBudget: false })).toBe("loans");
+    expect(accountGroup({ type: "OTHER_DEBT", onBudget: false })).toBe("loans");
+    expect(accountGroup({ type: "LIABILITY", onBudget: false })).toBe("tracking");
+  });
+
+  it("orders Loans between Credit and Tracking", () => {
+    const groups = groupAccounts([
+      account("broker", "OTHER", 50_000, false),
+      account("home", "MORTGAGE", -900_000, false),
+      account("card", "CREDIT_CARD", -3_000),
+    ]);
+    expect(groups.map((g) => g.group)).toEqual(["credit", "loans", "tracking"]);
+  });
+});
+
 describe("groupAccounts (#403)", () => {
   it("orders Cash, Credit, Tracking with totals, keeping each group's account order", () => {
     const groups = groupAccounts([

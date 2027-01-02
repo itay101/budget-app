@@ -28,9 +28,8 @@ function normalize(value: unknown): unknown {
  * `{ field: [old, new] }` diff `AuditEntry.changes` stores, keyed by every
  * field present on either side. Serves all three shapes call sites need —
  * `diffFields({}, after)` for a create (every field reads `[null, value]`),
- * `diffFields(before, after)` for an update (only fields present in
- * `after` that actually changed — pass just the fields being touched, not
- * every column), and `diffFields(before, {})` for a delete (every field
+ * `diffFields(before, after)` for an update (the two sides must carry the
+ * same fields; auditedUpdate sees to that), and `diffFields(before, {})` for a delete (every field
  * reads `[value, null]`).
  */
 export function diffFields(
@@ -140,9 +139,16 @@ export async function auditedCreate<T>(
   return result;
 }
 
+/** The fields an update writes: `undefined` means "leave it", as in Prisma. */
+function writtenFields(after: Record<string, unknown>): string[] {
+  return Object.keys(after).filter((key) => after[key] !== undefined);
+}
+
 /**
  * Applies an update, records the supplied before/after diff through `tx`, and
- * returns the result of `apply`. If `apply` rejects, its error propagates and
+ * returns the result of `apply`. `after` may hold only some of `before`'s
+ * fields: one it leaves out (or has as `undefined`) wasn't written, so it
+ * isn't recorded as cleared. If `apply` rejects, its error propagates and
  * no audit entry is attempted; an empty diff also produces no entry.
  */
 export async function auditedUpdate<T>(
@@ -154,13 +160,17 @@ export async function auditedUpdate<T>(
   },
 ): Promise<T> {
   const result = await p.apply();
+  const written = writtenFields(p.after);
   await recordAuditEntry(p.tx, {
     budgetId: p.budgetId,
     entityType: p.entityType,
     entityId: p.entityId,
     action: p.action ?? "updated",
     actorId: p.actorId,
-    changes: diffFields(p.before, p.after),
+    changes: diffFields(
+      Object.fromEntries(written.map((key) => [key, p.before[key]])),
+      Object.fromEntries(written.map((key) => [key, p.after[key]])),
+    ),
   });
   return result;
 }

@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 
 // The audit and ledger helpers run for real against this client, standing
 // in for both `prisma` and the transaction's `tx`.
+// ADR 0051's loan charges have tests of their own.
+jest.mock("./loanCharges", () => ({ enterDueLoanCharges: jest.fn() }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     scheduledTransaction: {

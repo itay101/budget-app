@@ -86,7 +86,18 @@ enum AccountType {
   CREDIT_CARD
   CASH
   LINE_OF_CREDIT
+  // YNAB's Asset tracking type; the stored name predates ADR 0050.
   OTHER
+  // YNAB's account types (ADR 0050): Liability is tracking, and the loan
+  // types are off budget, with a rate, a monthly minimum and an optional
+  // paired category for payments.
+  LIABILITY
+  MORTGAGE
+  AUTO_LOAN
+  STUDENT_LOAN
+  PERSONAL_LOAN
+  MEDICAL_DEBT
+  OTHER_DEBT
 }
 
 model Account {
@@ -107,6 +118,17 @@ model Account {
   // The Payment Category for an on-budget card or line of credit (ADR 0010).
   // Absent for every other account. Deleting the account removes it.
   paymentCategory           Category?              @relation("PaymentCategory")
+  // A loan account's details (ADR 0050). interestRate is the yearly rate in
+  // thousandths of a percent (4.25% is 4250); minimumPayment and escrow are
+  // milliunits a month (escrow and fees only on a mortgage).
+  interestRate              Int?
+  minimumPayment            Int?
+  escrow                    Int?
+  // The first day of the last month whose interest (and escrow) was added
+  // to a loan (ADR 0051); the next charge is the month after.
+  interestChargedThrough    DateTime?
+  // The category a loan's payments come from, when one is paired (ADR 0050).
+  loanCategory              Category?              @relation("LoanCategory")
   createdAt                 DateTime               @default(now())
   updatedAt                 DateTime               @updatedAt
 
@@ -166,6 +188,11 @@ model Category {
   // an account has at most one.
   paymentForAccountId   String?                @unique
   paymentForAccount     Account?               @relation("PaymentCategory", fields: [paymentForAccountId], references: [id], onDelete: Cascade)
+  // Set only on a loan account's paired category (ADR 0050): payments to
+  // that loan come from here. Unique, so a loan has at most one; deleting
+  // the loan account leaves the category, unpaired.
+  loanForAccountId      String?                @unique
+  loanForAccount        Account?               @relation("LoanCategory", fields: [loanForAccountId], references: [id], onDelete: SetNull)
   months                CategoryMonth[]
   transactions          Transaction[]
   // #243: Delete Category re-points these explicitly (ADR 0012/0015).

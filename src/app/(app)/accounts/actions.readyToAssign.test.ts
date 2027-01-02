@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { requireAccountAccess, requireBudgetAccess } from "@/lib/authorization";
 import { assertCategoryUsable, readyToAssignCategoryId } from "@/lib/systemCategories";
 import { ensurePaymentCategory } from "@/lib/paymentCategories";
+import { createLoanCategory } from "@/lib/loanCategories";
 
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ getCurrentUser: jest.fn() }));
@@ -25,6 +26,7 @@ jest.mock("@/lib/paymentCategories", () => ({
     (type === "CREDIT_CARD" || type === "LINE_OF_CREDIT") && balance < 0 ? null : readyToAssignId,
   syncPaymentCategory: jest.fn(),
 }));
+jest.mock("@/lib/loanCategories", () => ({ createLoanCategory: jest.fn() }));
 jest.mock("./ledger", () => ({
   applyBalanceDelta: jest.fn(),
   applyBalanceDeltas: jest.fn(),
@@ -99,6 +101,62 @@ describe("createAccount's Starting Balance (ADR 0008)", () => {
       data: expect.objectContaining({ categoryId: "category-rta", amount: 25_000 }),
     });
     expect(ensurePaymentCategory).toHaveBeenCalled();
+  });
+});
+
+describe("createAccount: the type decides on budget (ADR 0050)", () => {
+  it.each(["OTHER", "LIABILITY"])("makes a %s account a tracking account with an uncategorized Starting Balance", async (type) => {
+    await createAccount(form({ name: "Broker", type, balance: "100" }));
+
+    expect(prisma.account.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ type, onBudget: false, balance: 100_000 }),
+    });
+    expect(transactionCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ categoryId: null, amount: 100_000 }),
+    });
+    expect(ensurePaymentCategory).not.toHaveBeenCalled();
+  });
+
+  it("opens a loan off budget, owing a negative balance, with its details and a paired category", async () => {
+    await createAccount(
+      form({
+        name: "Home",
+        type: "MORTGAGE",
+        balance: "250000",
+        interestRate: "4.25",
+        minimumPayment: "1500",
+        escrow: "300",
+        pairCategory: "true",
+      }),
+    );
+
+    expect(prisma.account.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "MORTGAGE",
+        onBudget: false,
+        balance: -250_000_000,
+        interestRate: 4250,
+        minimumPayment: 1_500_000,
+        escrow: 300_000,
+      }),
+    });
+    expect(transactionCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ categoryId: null, amount: -250_000_000 }),
+    });
+    expect(ensurePaymentCategory).not.toHaveBeenCalled();
+    expect(createLoanCategory).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ account: { id: "account-1", name: "Home", minimumPayment: 1_500_000 } }),
+    );
+  });
+
+  it("creates no paired category when the box is unticked, and refuses a loan with no rate", async () => {
+    await createAccount(form({ name: "Car", type: "AUTO_LOAN", balance: "-20000", interestRate: "6" }));
+    expect(createLoanCategory).not.toHaveBeenCalled();
+
+    await expect(createAccount(form({ name: "Car", type: "AUTO_LOAN", balance: "20000" }))).rejects.toThrow(
+      /interest rate/,
+    );
   });
 });
 
