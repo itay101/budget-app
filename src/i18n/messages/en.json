@@ -5,7 +5,6 @@
   },
   "nav": {
     "budget": "Budget",
-    "accounts": "Accounts",
     "reflect": "Reflect",
     "payees": "Payees"
   },
@@ -403,17 +402,10 @@
     }
   },
   "accounts": {
-    "onBudgetTotal": "On-budget total: <ltr>{amount}</ltr>",
     "allAccountsSubtitle": "Every transaction across all {count, plural, one {# account} other {# accounts}}",
     "offBudget": "off budget",
     "closed": "closed",
     "type": "Type",
-    "onBudget": "On budget",
-    "closedColumn": "Closed",
-    "balance": "Balance",
-    "noAccounts": "No accounts yet.",
-    "locked": "(locked)",
-    "onBudgetLocked": "On budget can't be changed once an account has transactions. Close this account and open a new one.",
     "typeLocked": "Account type can't be changed once the account has transactions. Close this account and open a new one.",
     "onBudgetNote": "On budget: its money counts in Ready to Assign.",
     "offBudgetNote": "Off budget: it counts in net worth, not in your budget."

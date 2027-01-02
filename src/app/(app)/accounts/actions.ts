@@ -68,7 +68,6 @@ function revalidateAccountPaths(
     revalidatePath(`/accounts/${id}`);
   }
   revalidatePath("/accounts/all");
-  revalidatePath("/accounts");
   if (budget) revalidatePath("/budget");
 }
 

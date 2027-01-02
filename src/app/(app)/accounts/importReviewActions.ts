@@ -17,7 +17,6 @@ import { approveTransactionsAs } from "./transactionWrites";
 function revalidateReviewPaths(accountIds: string[], { budget = false } = {}): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
   revalidatePath("/accounts/all");
-  revalidatePath("/accounts");
   if (budget) revalidatePath("/budget");
 }
 

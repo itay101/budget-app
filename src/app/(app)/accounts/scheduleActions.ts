@@ -56,7 +56,6 @@ function revalidateSchedulePaths(
   }
   revalidatePath("/accounts/all");
   if (budget) {
-    revalidatePath("/accounts");
     revalidatePath("/budget");
   }
 }

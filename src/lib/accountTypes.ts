@@ -65,6 +65,12 @@ export function isDebtAccountType(type: string): boolean {
 }
 
 /** An account's type locks once it has transactions, like the on-budget flag (ADR 0007, ADR 0010). */
+/** Shown in the Edit account popover once an account has transactions
+ * (ADR 0050). The app shows accounts.typeLocked; e2e/transfers.spec.ts
+ * reads this English copy. */
+export const ACCOUNT_TYPE_LOCKED_MESSAGE =
+  "Account type can't be changed once the account has transactions. Close this account and open a new one.";
+
 export function accountTypeChangeError(
   hasTransactions: boolean,
   next: string,

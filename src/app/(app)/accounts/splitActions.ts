@@ -15,7 +15,6 @@ import { assertValidSplit, saveSplitTransactionAs, type SplitInput } from "./spl
 function revalidateSplitPaths(accountIds: string[]): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
   revalidatePath("/accounts/all");
-  revalidatePath("/accounts");
   revalidatePath("/budget");
 }
 

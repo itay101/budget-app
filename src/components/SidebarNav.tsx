@@ -7,7 +7,6 @@ import { Icon } from "@/components/Icon";
 
 const links = [
   { href: "/budget", label: "budget", icon: "account_balance_wallet" },
-  { href: "/accounts", label: "accounts", icon: "account_balance" },
   { href: "/reflect", label: "reflect", icon: "bar_chart" },
   { href: "/payees", label: "payees", icon: "group" },
 ] as const;
