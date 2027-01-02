@@ -25,6 +25,7 @@ import {
   type AccountType,
 } from "@/lib/accountTypes";
 import { isLoanAccountType, parseLoanDetails } from "@/lib/loans";
+import { unpairLoanCategory } from "@/lib/loanCategories";
 import { applyBalanceDelta, applyBalanceDeltas, findOrCreatePayee } from "./ledger";
 import {
   findTransferLinkCandidates,
@@ -796,6 +797,8 @@ export async function updateAccount(formData: FormData) {
     // #243 / ADR 0015: a closed account gets nothing entered into it.
     if (after.closed && !before.closed) {
       await deleteSchedulesTouchingAccount(tx, { budgetId, actorId: user.id, accountId });
+      // ADR 0054: a closed loan's category stays, unpaired.
+      await unpairLoanCategory(tx, { budgetId, actorId: user.id, accountId });
     }
   });
 

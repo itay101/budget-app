@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { createLoanCategory, LOAN_PAYMENTS_GROUP } from "./loanCategories";
+import { createLoanCategory, LOAN_PAYMENTS_GROUP, unpairLoanCategory } from "./loanCategories";
 import { currentBudgetMonth } from "./budgetMonth";
 
 // The audited* helpers run for real against this client, standing in for
@@ -7,7 +7,7 @@ import { currentBudgetMonth } from "./budgetMonth";
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     categoryGroup: { findFirst: jest.fn(), create: jest.fn() },
-    category: { findFirst: jest.fn(), create: jest.fn() },
+    category: { findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     categoryTarget: { create: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
   },
@@ -62,5 +62,24 @@ describe("createLoanCategory (ADR 0050, ADR 0052)", () => {
 
     expect(prisma.categoryGroup.create).not.toHaveBeenCalled();
     expect(prisma.categoryTarget.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("unpairLoanCategory (ADR 0054)", () => {
+  it("clears the pairing and records it in the audit trail", async () => {
+    jest.mocked(prisma.category.findUnique).mockResolvedValue({ id: "cat-home" } as never);
+
+    await unpairLoanCategory(prisma, { budgetId: "budget-1", actorId: "user-1", accountId: "home" });
+
+    expect(prisma.category.update).toHaveBeenCalledWith({ where: { id: "cat-home" }, data: { loanForAccountId: null } });
+    expect(prisma.auditEntry.create).toHaveBeenCalled();
+  });
+
+  it("does nothing for a loan with no paired category", async () => {
+    jest.mocked(prisma.category.findUnique).mockResolvedValue(null);
+
+    await unpairLoanCategory(prisma, { budgetId: "budget-1", actorId: "user-1", accountId: "car" });
+
+    expect(prisma.category.update).not.toHaveBeenCalled();
   });
 });

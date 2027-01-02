@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { auditedCreate } from "@/lib/audit";
+import { auditedCreate, auditedUpdate } from "@/lib/audit";
 import { currentBudgetMonth } from "@/lib/budgetMonth";
 
 /** Where a loan's new paired category goes, unless a group by that name is renamed (ADR 0050). */
@@ -102,4 +102,27 @@ export async function createLoanCategory(
     await createDebtPaymentTarget(tx, { budgetId, actorId, categoryId: category.id, amount: account.minimumPayment });
   }
   return category;
+}
+
+/**
+ * Unpairs a loan's category when the loan closes, like YNAB (ADR 0054):
+ * the category stays, with its money, target and history, as an ordinary
+ * category. Reopening the loan doesn't pair it again.
+ */
+export async function unpairLoanCategory(
+  tx: Tx,
+  { budgetId, actorId, accountId }: { budgetId: string; actorId: string; accountId: string },
+) {
+  const category = await tx.category.findUnique({ where: { loanForAccountId: accountId }, select: { id: true } });
+  if (!category) return;
+  await auditedUpdate({
+    tx,
+    budgetId,
+    entityType: "CATEGORY",
+    entityId: category.id,
+    actorId,
+    before: { loanForAccountId: accountId },
+    after: { loanForAccountId: null },
+    apply: () => tx.category.update({ where: { id: category.id }, data: { loanForAccountId: null } }),
+  });
 }
