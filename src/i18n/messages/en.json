@@ -1546,5 +1546,15 @@
     "statementLaterHint": "Categories and targets can come from your bank statement too.",
     "statementLater": "Suggest from my statement",
     "statementResume": "Pick up the analysis"
+  },
+  "loans": {
+    "recordPayment": "Record payment",
+    "payFrom": "Pay from",
+    "amount": "Amount",
+    "date": "Date",
+    "details": "{rate}% interest · {payment} a month",
+    "escrowIncluded": "includes {escrow} escrow and fees",
+    "pairedCategory": "Payments come from {category}",
+    "noPairedCategory": "No payments category yet"
   }
 }

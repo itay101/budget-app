@@ -1546,5 +1546,15 @@
     "statementLaterHint": "אפשר לקבל קטגוריות ויעדים גם מדף הבנק.",
     "statementLater": "הצעה מדף הבנק שלי",
     "statementResume": "להמשיך את הניתוח"
+  },
+  "loans": {
+    "recordPayment": "רישום תשלום",
+    "payFrom": "לשלם מ־",
+    "amount": "סכום",
+    "date": "תאריך",
+    "details": "ריבית {rate}% · {payment} בחודש",
+    "escrowIncluded": "כולל {escrow} עמלות וביטוח",
+    "pairedCategory": "התשלומים יוצאים מ־{category}",
+    "noPairedCategory": "עדיין אין קטגוריה לתשלומים"
   }
 }

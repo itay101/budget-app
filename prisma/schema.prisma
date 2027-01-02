@@ -124,6 +124,9 @@ model Account {
   interestRate              Int?
   minimumPayment            Int?
   escrow                    Int?
+  // The first day of the last month whose interest (and escrow) was added
+  // to a loan (ADR 0051); the next charge is the month after.
+  interestChargedThrough    DateTime?
   // The category a loan's payments come from, when one is paired (ADR 0050).
   loanCategory              Category?              @relation("LoanCategory")
   createdAt                 DateTime               @default(now())
