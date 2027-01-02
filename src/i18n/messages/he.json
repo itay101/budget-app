@@ -1556,6 +1556,19 @@
     "details": "ריבית {rate}% · {payment} בחודש",
     "escrowIncluded": "כולל {escrow} עמלות וביטוח",
     "pairedCategory": "התשלומים יוצאים מ־{category}",
-    "noPairedCategory": "עדיין אין קטגוריה לתשלומים"
+    "noPairedCategory": "עדיין אין קטגוריה לתשלומים",
+    "simulator": {
+      "title": "סימולטור פירעון",
+      "payment": "תשלום חודשי",
+      "extra": "תשלום נוסף חד־פעמי",
+      "payOffBy": "לפרוע עד",
+      "enterPayment": "הזינו תשלום חודשי כדי לראות מתי ההלוואה נפרעת.",
+      "paidOff": "נפרעת בעוד {months, plural, one {חודש אחד} other {# חודשים}}, עד {month}",
+      "totalInterest": "ריבית עד אז: {interest}",
+      "neverPaidOff": "התשלום הזה לא מכסה את הריבית החודשית, כך שההלוואה לעולם לא נפרעת.",
+      "extraSaves": "התשלום הנוסף חוסך {interest} בריבית ו־{months, plural, one {חודש אחד} other {# חודשים}}",
+      "paymentForDate": "שלמו {payment} בחודש כדי לפרוע עד {month}",
+      "pickLaterMonth": "בחרו את החודש הזה או חודש מאוחר יותר."
+    }
   }
 }

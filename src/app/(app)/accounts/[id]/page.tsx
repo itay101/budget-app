@@ -17,6 +17,7 @@ import { ReconciliationProvider } from "@/components/ReconciliationContext";
 import { Icon } from "@/components/Icon";
 import { ManagePayeesLink } from "@/components/ManagePayeesLink";
 import { RecordLoanPaymentPopover } from "@/components/RecordLoanPaymentPopover";
+import { LoanPayoffSimulator } from "@/components/LoanPayoffSimulator";
 import { prisma } from "@/lib/prisma";
 import { formatRatePercent, isLoanAccountType } from "@/lib/loans";
 import { recordLoanPayment } from "../loanActions";
@@ -178,6 +179,16 @@ export default async function AccountPage({
             </div>
           </div>
         </div>
+
+        {loan && !account.closed && account.balance < 0 && (
+          <LoanPayoffSimulator
+            owed={-account.balance}
+            interestRate={account.interestRate ?? 0}
+            minimumPayment={account.minimumPayment ?? 0}
+            escrow={account.escrow ?? 0}
+            currency={budget.currency}
+          />
+        )}
 
         <ScheduledTransactionsSection
           rows={scheduledRows}
