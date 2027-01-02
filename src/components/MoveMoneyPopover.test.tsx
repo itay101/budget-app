@@ -9,6 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MoveMoneyPopover } from "@/components/MoveMoneyPopover";
 import { ReadyToAssignProvider } from "@/components/ReadyToAssignContext";
 import { READY_TO_ASSIGN } from "@/lib/readyToAssign";
+import { UserError } from "@/lib/userError";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -82,6 +83,25 @@ describe("MoveMoneyPopover", () => {
   it("moves money out of the category by default", async () => {
     expect(dialog().querySelector("label[for='other-rent']")!.textContent).toBe("To");
     expect(await submit("5", READY_TO_ASSIGN)).toEqual({ from: "rent", to: READY_TO_ASSIGN, amount: "5" });
+  });
+
+  it("closes once the money has moved", async () => {
+    await submit("5", READY_TO_ASSIGN);
+    expect(dialog()).toBeNull();
+  });
+
+  it("stays open with the reason when the move is refused, and reopens without it", async () => {
+    const refusal = new UserError("transactionCantBeLinked");
+    transferAvailable.mockRejectedValueOnce(refusal);
+    await submit("5", READY_TO_ASSIGN);
+
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toBe(refusal.message);
+    expect((dialog().querySelector('input[name="amount"]') as HTMLInputElement).value).toBe("5");
+
+    const trigger = container.querySelector("button")!;
+    act(() => trigger.click());
+    act(() => trigger.click());
+    expect(dialog().querySelector('[role="alert"]')).toBeNull();
   });
 
   it("pulls money into the category once switched to Into", async () => {

@@ -3,7 +3,11 @@ import {
   applyPayeeChange,
   draftAmountInput,
   Draft,
+  rebaseRowDraft,
+  sameRowDraft,
+  type RowDraft,
 } from "./transactionDraft";
+import { blankSplitLine, SPLIT_CATEGORY_VALUE } from "./splitLines";
 
 function draft(overrides: Partial<Draft> = {}): Draft {
   return {
@@ -79,5 +83,46 @@ describe("applyPayeeChange", () => {
       Costco: "cat-1",
     });
     expect(result).toEqual(draft({ payeeName: "New Payee", categoryId: "" }));
+  });
+});
+
+describe("rebaseRowDraft", () => {
+  function row(overrides: Partial<RowDraft> = {}): RowDraft {
+    return { ...draft({ payeeName: "Grocer", categoryId: "food", outflow: "10" }), splitLines: null, ...overrides };
+  }
+  const line = (categoryId: string, outflow: string) => ({ ...blankSplitLine(), categoryId, outflow });
+  const split = (...lines: ReturnType<typeof line>[]) => ({ categoryId: SPLIT_CATEGORY_VALUE, splitLines: lines });
+
+  it("takes every fresh value when nothing was edited", () => {
+    const fresh = row({ memo: "from elsewhere", outflow: "", inflow: "3", categoryId: "fun" });
+    expect(rebaseRowDraft(row(), row(), fresh)).toEqual(fresh);
+  });
+
+  it("keeps edited fields and refreshes the rest", () => {
+    const fresh = row({ payeeName: "Market", categoryId: "fun", outflow: "12" });
+    expect(rebaseRowDraft(row({ memo: "mine" }), row(), fresh)).toEqual({ ...fresh, memo: "mine" });
+  });
+
+  it("treats inflow and outflow as one amount", () => {
+    const edited = row({ inflow: "7", outflow: "" });
+    expect(rebaseRowDraft(edited, row(), row({ outflow: "12" }))).toMatchObject({ inflow: "7", outflow: "" });
+  });
+
+  it("keeps edited split lines with their category and total", () => {
+    const base = row(split(line("food", "4"), line("fun", "6")));
+    const edited = { ...base, ...split(line("food", "5"), line("fun", "5")) };
+    const fresh = row({ memo: "new", categoryId: "fun", outflow: "12" });
+    expect(rebaseRowDraft(edited, base, fresh)).toEqual({ ...edited, memo: "new" });
+  });
+
+  it("drops the lines when the split was collapsed elsewhere", () => {
+    const base = row(split(line("food", "4"), line("fun", "6")));
+    expect(rebaseRowDraft({ ...base, memo: "mine" }, base, row())).toEqual(row({ memo: "mine" }));
+  });
+
+  it("compares rows by value, split lines included", () => {
+    const one = row(split(line("food", "4"), line("fun", "6")));
+    expect(sameRowDraft(one, row(split(line("food", "4"), line("fun", "6"))))).toBe(true);
+    expect(sameRowDraft(one, row(split(line("food", "5"), line("fun", "5"))))).toBe(false);
   });
 });

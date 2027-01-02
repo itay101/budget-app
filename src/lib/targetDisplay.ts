@@ -56,15 +56,6 @@ function dayAndMonth(date: Date, intlLocale: string): string {
   return date.toLocaleString(intlLocale, { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-/** A yearly target's next due date in or after `month`, its day clamped
- * to that month's last day (29 Feb in a non-leap year is the 28th). */
-function nextYearlyDueDate(dueDate: Date, month: Date): Date {
-  const year =
-    dueDate.getUTCMonth() < month.getUTCMonth() ? month.getUTCFullYear() + 1 : month.getUTCFullYear();
-  const dueMonth = new Date(Date.UTC(year, dueDate.getUTCMonth(), 1));
-  return new Date(Date.UTC(year, dueDate.getUTCMonth(), Math.min(dueDate.getUTCDate(), daysInMonth(dueMonth))));
-}
-
 /** The target in words, for the editor's history and its "earlier months
  * keep" note: "Set aside $400 each month, by the 15th". */
 export function describeTarget(target: Target | null, fmt: Fmt, { t, intlLocale }: TargetText): string {
@@ -121,7 +112,6 @@ export function dueLabel(target: Target, month: Date, { t, intlLocale }: TargetT
     case "WEEKLY":
       return t("due.weekly", { weekday: weekdayNames(intlLocale)[target.weekday ?? 0] });
     case "YEARLY":
-      return target.dueDate ? t("due.yearly", { date: shortDate(nextYearlyDueDate(target.dueDate, month), intlLocale) }) : "";
     case "CUSTOM": {
       const due = nextDue(target, month);
       return due ? t("due.yearly", { date: shortDate(new Date(`${due}T00:00:00Z`), intlLocale) }) : "";
