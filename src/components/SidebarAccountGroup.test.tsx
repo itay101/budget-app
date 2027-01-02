@@ -44,3 +44,19 @@ it("shows the title and total, and folds the accounts from its chevron", () => {
   expect(section.textContent).toContain("$1,500.00");
   expect(button.getAttribute("aria-label")).toBe("Expand Cash");
 });
+
+it("folds the Closed group, which shows no total (#422)", () => {
+  act(() =>
+    root.render(
+      <SidebarAccountGroup group="closed" label="Closed">
+        <li>Old savings</li>
+      </SidebarAccountGroup>,
+    ),
+  );
+  const section = container.querySelector('section[aria-label="Closed"]')!;
+  expect(section.querySelector('[dir="ltr"]')).toBeNull();
+  const button = section.querySelector("button")!;
+  expect(button.getAttribute("aria-label")).toBe("Collapse Closed");
+  act(() => button.click());
+  expect(section.textContent).not.toContain("Old savings");
+});

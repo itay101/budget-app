@@ -139,24 +139,20 @@ export async function Sidebar() {
           currency={budget.currency}
         />
 
+        {/* #422: Closed folds like the other groups, with no total. */}
         {closedAccounts.length > 0 && (
-          <>
-            <div className="mt-300 px-3 text-small font-semibold uppercase tracking-wider text-neutral-600">
-              {t("sidebar.closed")}
-            </div>
-            <ul className="mt-1.5 space-y-0.5">
-              {closedAccounts.map((account) => (
-                <SidebarAccountRow
-                  key={account.id}
-                  account={account}
-                  balance={formatMilliunits(account.balance, budget.currency)}
-                  balanceClassName="text-neutral-500"
-                  updateAccount={updateAccount}
-                  deleteAccount={deleteAccount}
-                />
-              ))}
-            </ul>
-          </>
+          <SidebarAccountGroup group="closed" label={t("sidebar.closed")}>
+            {closedAccounts.map((account) => (
+              <SidebarAccountRow
+                key={account.id}
+                account={account}
+                balance={formatMilliunits(account.balance, budget.currency)}
+                balanceClassName="text-neutral-500"
+                updateAccount={updateAccount}
+                deleteAccount={deleteAccount}
+              />
+            ))}
+          </SidebarAccountGroup>
         )}
       </div>
 
