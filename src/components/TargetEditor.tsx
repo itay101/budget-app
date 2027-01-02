@@ -61,6 +61,7 @@ const labelClass = "mb-0.5 block text-small text-neutral-600";
 export function TargetEditor({
   categoryId,
   payment,
+  loanPayment,
   row,
   history,
   snoozed,
@@ -72,6 +73,8 @@ export function TargetEditor({
   categoryId: string;
   /** A Payment Category, which gets YNAB's card targets (ADR 0043). */
   payment?: boolean;
+  /** A loan's paired category, whose target is its debt payment (ADR 0052). */
+  loanPayment?: boolean;
   row: TargetRowNumbers;
   history: TargetHistoryEntry[];
   snoozed: boolean;
@@ -81,7 +84,7 @@ export function TargetEditor({
   actions: TargetActions;
   onDone: () => void;
 }) {
-  const [draft, setDraft] = useState(() => draftFrom(row.target, payment));
+  const [draft, setDraft] = useState(() => draftFrom(row.target, payment || loanPayment));
   const { save, remove, snooze, pending, error } = useTargetActions(actions, snoozed);
 
   const month = parseBudgetMonth(monthKey) ?? new Date();
@@ -108,7 +111,7 @@ export function TargetEditor({
         className="space-y-2 text-body"
         aria-label={t("formLabel")}
       >
-        <KindPicker payment={payment} draft={draft} onChange={setDraft} />
+        <KindPicker payment={payment} loanPayment={loanPayment} draft={draft} onChange={setDraft} />
         <ScheduleFields draft={draft} currency={currency} onChange={setDraft} intlLocale={text.intlLocale} />
         <EffectiveFromNote history={history} month={month} fmt={fmt} text={text} />
         {error && <p className="rounded-sm bg-danger/10 px-2 py-1 text-small text-danger">{error}</p>}
@@ -206,8 +209,24 @@ const segmentClass = (selected: boolean) =>
 
 /** The top of the editor: YNAB's Weekly / Monthly / Yearly / Custom tabs
  * (ADR 0049), or a Payment Category's two card targets (ADR 0043). */
-function KindPicker({ payment, draft, onChange }: DraftProps & { payment?: boolean }) {
+function KindPicker({
+  payment,
+  loanPayment,
+  draft,
+  onChange,
+}: DraftProps & { payment?: boolean; loanPayment?: boolean }) {
   const t = useTranslations("budget.targetEditor");
+  // A loan's paired category takes one target: YNAB's monthly debt
+  // payment (ADR 0052), stored as a monthly Set aside.
+  if (loanPayment) {
+    return (
+      <div role="group" aria-label={t("kindLabel")} className="flex gap-1 rounded-sm bg-neutral-200 p-0.5">
+        <button type="button" aria-pressed className={segmentClass(true)}>
+          {t("kinds.DEBT_PAYMENT")}
+        </button>
+      </div>
+    );
+  }
   if (payment) {
     return (
       <div role="group" aria-label={t("kindLabel")} className="flex gap-1 rounded-sm bg-neutral-200 p-0.5">

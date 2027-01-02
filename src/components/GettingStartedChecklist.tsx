@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/Icon";
 import { useFormatError } from "@/components/useServerAction";
-import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
+import { ACCOUNT_TYPE_OPTIONS, isOnBudgetType } from "@/lib/accountTypes";
 import type { GettingStartedSteps, StatementStep } from "@/lib/gettingStarted";
 
 type Option = { value: string; label: string };
@@ -262,7 +262,8 @@ function ManualAccountForm({
       <label className="flex flex-col gap-1">
         <span className="text-small font-medium text-neutral-700">{t("accountType")}</span>
         <select name="type" defaultValue="CHECKING" className={inputClass}>
-          {ACCOUNT_TYPE_OPTIONS.map((option) => (
+          {/* A budget starts from money it can plan with: Cash and Credit types (ADR 0050). */}
+          {ACCOUNT_TYPE_OPTIONS.filter((option) => isOnBudgetType(option.value)).map((option) => (
             <option key={option.value} value={option.value}>
               {tTypes(option.value)}
             </option>

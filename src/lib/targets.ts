@@ -502,11 +502,19 @@ function isoDay(year: number, month: number, day: number): string {
   return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
 }
 
+/** `day` of a month, or the month's last day when it's shorter: a due date
+ * of 29 February is the 28th in a non-leap year. */
+function clampedIsoDay(year: number, month: number, day: number): string {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return isoDay(year, month, Math.min(day, lastDay));
+}
+
 /**
  * When a target is next due on or after the start of `month`, as
  * `YYYY-MM-DD`, or null when it has no due date: no target, a monthly one
- * without a due day, or an undated balance. Only orders Auto-Assign when
- * Ready to Assign runs short (#147): soonest due first, undated last.
+ * without a due day, or an undated balance. Orders Auto-Assign when Ready
+ * to Assign runs short (#147), soonest due first and undated last, and
+ * dates a yearly or custom target's due label.
  */
 export function nextDue(target: Target | null, month: Date): string | null {
   if (!target || target.kind === "NONE") return null;
@@ -517,22 +525,18 @@ export function nextDue(target: Target | null, month: Date): string | null {
   }
   if (isCustom(target)) {
     const due = customPeriod(target, month).due;
-    const dueYear = Math.floor(due / 12);
-    const dueMonth = due % 12;
-    const lastDay = new Date(Date.UTC(dueYear, dueMonth + 1, 0)).getUTCDate();
-    return isoDay(dueYear, dueMonth, Math.min(target.dueDate.getUTCDate(), lastDay));
+    return clampedIsoDay(Math.floor(due / 12), due % 12, target.dueDate.getUTCDate());
   }
   if (target.cadence === "YEARLY" && target.dueDate) {
     const due = nextYearlyDue(target.dueDate, month);
-    return isoDay(due.getUTCFullYear(), due.getUTCMonth(), target.dueDate.getUTCDate());
+    return clampedIsoDay(due.getUTCFullYear(), due.getUTCMonth(), target.dueDate.getUTCDate());
   }
   if (target.cadence === "WEEKLY" && target.weekday !== null) {
     const firstWeekday = new Date(Date.UTC(year, m, 1)).getUTCDay();
     return isoDay(year, m, 1 + ((target.weekday - firstWeekday + 7) % 7));
   }
   if (target.cadence === "MONTHLY" && target.dueDay !== null) {
-    const lastDay = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
-    return isoDay(year, m, Math.min(target.dueDay, lastDay));
+    return clampedIsoDay(year, m, target.dueDay);
   }
   return null;
 }

@@ -24,9 +24,22 @@ export function MoneyInput({ currency = "USD", className = "", style, onFocus, o
   const [focused, setFocused] = useState(false);
   const [typed, setTyped] = useState(() => String(props.value ?? props.defaultValue ?? ""));
   // A controlled value wins; otherwise the field's own value, read on mount
-  // (a form may restore it) and whenever it's typed in or left.
+  // (a form may restore it), whenever it's typed in or left, and when its
+  // default changes.
   const raw = props.value !== undefined && props.value !== null ? String(props.value) : typed;
-  useEffect(() => setTyped(ref.current?.value ?? ""), []);
+  const { defaultValue } = props;
+  const lastDefault = useRef(defaultValue);
+  useEffect(() => {
+    const input = ref.current;
+    if (!input) return;
+    // The saved amount changed elsewhere (Move Money, Auto-Assign): follow
+    // it, unless something else was typed in and not saved yet.
+    const before = String(lastDefault.current ?? "");
+    const after = String(defaultValue ?? "");
+    lastDefault.current = defaultValue;
+    if (before !== after && input.value === before) input.value = after;
+    setTyped(input.value);
+  }, [defaultValue]);
   const shown = focused ? "" : formatInputAmount(raw, currency);
 
   return (

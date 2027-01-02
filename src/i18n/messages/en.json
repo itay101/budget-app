@@ -17,6 +17,7 @@
     "groups": {
       "cash": "Cash",
       "credit": "Credit",
+      "loans": "Loans",
       "tracking": "Tracking"
     },
     "closed": "Closed",
@@ -41,7 +42,13 @@
     "deleteAccountConfirmLabel": "Type \"{email}\" to confirm account deletion",
     "connectedApps": "Connected apps",
     "manage": "Manage",
-    "settings": "Settings"
+    "settings": "Settings",
+    "amountOwed": "Amount owed",
+    "interestRate": "Interest rate (%)",
+    "minimumPayment": "Monthly payment",
+    "escrow": "Escrow and fees in each payment",
+    "pairNewCategory": "Create a category for this loan's payments",
+    "loanPaymentsGroup": "Loan Payments"
   },
   "accountTypes": {
     "CHECKING": "Checking",
@@ -49,7 +56,14 @@
     "CREDIT_CARD": "Credit Card",
     "CASH": "Cash",
     "LINE_OF_CREDIT": "Line of Credit",
-    "OTHER": "Other"
+    "OTHER": "Asset",
+    "LIABILITY": "Liability",
+    "MORTGAGE": "Mortgage",
+    "AUTO_LOAN": "Auto Loan",
+    "STUDENT_LOAN": "Student Loan",
+    "PERSONAL_LOAN": "Personal Loan",
+    "MEDICAL_DEBT": "Medical Debt",
+    "OTHER_DEBT": "Other Debt"
   },
   "language": {
     "label": "Language"
@@ -322,7 +336,8 @@
       "kindLabel": "Target type",
       "kinds": {
         "PAY_OFF": "Pay off balance by date",
-        "PAY_MONTHLY": "Pay specific amount monthly"
+        "PAY_MONTHLY": "Pay specific amount monthly",
+        "DEBT_PAYMENT": "Monthly debt payment"
       },
       "amount": "Amount",
       "weekly": "Weekly",
@@ -873,6 +888,14 @@
     "onBudgetLocked": "On budget can't be changed once an account has transactions. Close this account and open a new one.",
     "onBudgetScheduled": "On budget can't be changed while this account has scheduled transactions. Delete them first.",
     "accountTypeLocked": "Account type can't be changed once the account has transactions. Close this account and open a new one.",
+    "loanInterestRate": "Enter the loan's interest rate as a percent, from 0 to 100",
+    "loanMinimumPayment": "The monthly payment can't be negative",
+    "loanEscrow": "Escrow and fees can't be negative",
+    "loanEscrowOverPayment": "Escrow and fees can't be more than the monthly payment",
+    "loanAccountOffBudget": "A loan account stays off budget",
+    "loanTypeLocked": "A loan account can only change to another loan type",
+    "loanCategoryUnavailable": "That category can't be paired with a loan",
+    "notALoanAccount": "This account isn't a loan",
     "splitLineEdit": "Edit this from the split it belongs to.",
     "splitCounterpart": "This is part of a split in {account}. Edit or delete it there.",
     "deleteAccountNotClosed": "Close the account before deleting it.",
@@ -926,7 +949,8 @@
     "cantManageYourself": "You can't do that to your own account from here.",
     "userRemoved": "{email} was already removed.",
     "userOwnsSharedBudget": "{email} owns a budget that other people share. They need to hand it over or remove its collaborators before the account can be removed.",
-    "budgetNotBlank": "This budget already has categories. Add to them on the budget page."
+    "budgetNotBlank": "This budget already has categories. Add to them on the budget page.",
+    "onBudgetFollowsType": "On budget follows the account type, like YNAB: Checking, Savings, Cash, Credit Card and Line of Credit are on budget; loans, Asset and Liability aren't."
   },
   "reflect": {
     "tabs": {
@@ -1523,5 +1547,28 @@
     "statementLaterHint": "Categories and targets can come from your bank statement too.",
     "statementLater": "Suggest from my statement",
     "statementResume": "Pick up the analysis"
+  },
+  "loans": {
+    "recordPayment": "Record payment",
+    "payFrom": "Pay from",
+    "amount": "Amount",
+    "date": "Date",
+    "details": "{rate}% interest · {payment} a month",
+    "escrowIncluded": "includes {escrow} escrow and fees",
+    "pairedCategory": "Payments come from {category}",
+    "noPairedCategory": "No payments category yet",
+    "simulator": {
+      "title": "Payoff simulator",
+      "payment": "Monthly payment",
+      "extra": "One-time extra payment",
+      "payOffBy": "Pay off by",
+      "enterPayment": "Enter a monthly payment to see when the loan is paid off.",
+      "paidOff": "Paid off in {months, plural, one {# month} other {# months}}, by {month}",
+      "totalInterest": "Interest until then: {interest}",
+      "neverPaidOff": "This payment doesn't cover the monthly interest, so the loan is never paid off.",
+      "extraSaves": "The extra payment saves {interest} in interest and {months, plural, one {# month} other {# months}}",
+      "paymentForDate": "Pay {payment} a month to pay it off by {month}",
+      "pickLaterMonth": "Pick this month or a later one."
+    }
   }
 }

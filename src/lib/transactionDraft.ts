@@ -4,6 +4,7 @@
 // happen once instead of in both row implementations (#94).
 
 import { numberToMilliunits } from "@/lib/money";
+import type { SplitLineDraft } from "@/lib/splitLines";
 
 export type Draft = {
   date: string;
@@ -60,5 +61,46 @@ export function applyPayeeChange(
       !draft.categoryId && defaultCategoryId
         ? defaultCategoryId
         : draft.categoryId,
+  };
+}
+
+/** A saved row's draft: its fields, and its lines when it's split (#244). */
+export type RowDraft = Draft & { splitLines: SplitLineDraft[] | null };
+
+const sameLines = (a: RowDraft, b: RowDraft) => JSON.stringify(a.splitLines) === JSON.stringify(b.splitLines);
+
+export function sameRowDraft(a: RowDraft, b: RowDraft): boolean {
+  return (
+    a.date === b.date &&
+    a.payeeName === b.payeeName &&
+    a.categoryId === b.categoryId &&
+    a.memo === b.memo &&
+    a.inflow === b.inflow &&
+    a.outflow === b.outflow &&
+    sameLines(a, b)
+  );
+}
+
+/**
+ * Moves an edit onto newer saved values: what the user changed since `base`
+ * stays, everything else becomes `fresh`'s. Without this a row that was open
+ * while its transaction changed elsewhere would save the old values back.
+ *
+ * Inflow and outflow are one amount. Split lines go with the category they
+ * stand in for, and edited lines keep the total they were fitted to.
+ */
+export function rebaseRowDraft(draft: RowDraft, base: RowDraft, fresh: RowDraft): RowDraft {
+  const linesEdited = !sameLines(draft, base);
+  const categorySource = linesEdited || draft.categoryId !== base.categoryId ? draft : fresh;
+  const amountEdited = draft.inflow !== base.inflow || draft.outflow !== base.outflow;
+  const amountSource = amountEdited || (linesEdited && draft.splitLines) ? draft : fresh;
+  return {
+    date: draft.date !== base.date ? draft.date : fresh.date,
+    payeeName: draft.payeeName !== base.payeeName ? draft.payeeName : fresh.payeeName,
+    memo: draft.memo !== base.memo ? draft.memo : fresh.memo,
+    categoryId: categorySource.categoryId,
+    splitLines: categorySource.splitLines,
+    inflow: amountSource.inflow,
+    outflow: amountSource.outflow,
   };
 }

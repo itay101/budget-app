@@ -383,6 +383,9 @@ export type BudgetCategoryRow = CategoryRow &
     /** A Payment Category (ADR 0010). Its name follows the account, and
      * its activity is derived rather than summed from transactions. */
     payment: boolean;
+    /** A loan's paired category (ADR 0050): its target is the loan's
+     * monthly debt payment (ADR 0052). */
+    loanPayment: boolean;
     /** Cash overspending to cover this month: how far the cash left this
      * month is below 0. Credit overspending is not included. The plan's
      * total is `totals.overspending`. */
@@ -1021,6 +1024,7 @@ export async function getBudgetMonthRows(
       ...row,
       hidden: category.hidden,
       payment: category.paymentForAccountId != null,
+      loanPayment: category.loanForAccountId != null,
       ...targetStateFor(
         row,
         category.targets,

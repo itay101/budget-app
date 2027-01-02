@@ -1,15 +1,12 @@
 import type { Prisma } from "@prisma/client";
-import {
-  auditedDelete,
-  auditedUpdate,
-} from "@/lib/audit";
+import { auditedUpdate } from "@/lib/audit";
 import { assertCategoryUsable } from "@/lib/systemCategories";
 import { SPLIT_CATEGORY_VALUE } from "@/lib/splitLines";
 import { parseTransferPayeeName } from "@/lib/transfers";
 import { applyBalanceDelta, findOrCreatePayee } from "./ledger";
 import { deleteSplitLines, moveSplitLinesDate } from "./splitTransactions";
 import {
-  createTransferPair,
+  convertRowToTransfer,
   resolveTransferTarget,
   unlinkTransferKeepingRow,
   updateTransferPair,
@@ -309,24 +306,6 @@ async function convertOrdinaryToTransfer(
     throw new UserError("transferAccountNotFound");
   }
 
-  await auditedDelete({
-    tx,
-    budgetId,
-    entityType: "TRANSACTION",
-    entityId: transactionId,
-    actorId,
-    before: {
-      accountId: transaction.accountId,
-      date: transaction.date,
-      payeeId: transaction.payeeId,
-      categoryId: transaction.categoryId,
-      memo: transaction.memo,
-      amount: transaction.amount,
-    },
-    apply: () => tx.transaction.delete({ where: { id: transactionId } }),
-  });
-  await applyBalanceDelta(tx, transaction.accountId, -transaction.amount);
-
   const amount = data.amount ?? transaction.amount;
   const date = data.date ?? transaction.date;
   const memo = data.memo !== undefined ? data.memo : transaction.memo;
@@ -340,11 +319,19 @@ async function convertOrdinaryToTransfer(
         : transferTarget.id,
     });
   }
-  await createTransferPair(tx, {
+  return convertRowToTransfer(tx, {
     budgetId,
     actorId,
-    fromAccountId: transaction.accountId,
-    fromOnBudget: transaction.account.onBudget,
+    row: {
+      id: transactionId,
+      accountId: transaction.accountId,
+      onBudget: transaction.account.onBudget,
+      date: transaction.date,
+      payeeId: transaction.payeeId,
+      categoryId: transaction.categoryId,
+      memo: transaction.memo,
+      amount: transaction.amount,
+    },
     other: transferTarget,
     date,
     amount,
@@ -352,7 +339,6 @@ async function convertOrdinaryToTransfer(
     categoryId,
     linkTransactionId,
   });
-  return [transaction.accountId, transferTarget.id];
 }
 
 async function editOrdinaryTransaction(

@@ -45,7 +45,7 @@ jest.mock("@/lib/prisma", () => ({
       findMany: jest.fn(),
       count: jest.fn(),
     },
-    category: { findUnique: jest.fn() },
+    category: { findUnique: jest.fn(), update: jest.fn() },
     scheduledTransaction: { count: jest.fn(), findMany: jest.fn(), deleteMany: jest.fn() },
     auditEntry: { create: jest.fn(), createMany: jest.fn() },
     $transaction: jest.fn(),
@@ -253,6 +253,128 @@ describe("updateTransaction mirrors Transfer fields", () => {
   });
 });
 
+describe("updateTransaction turns an ordinary row into a Transfer", () => {
+  const date = new Date("2026-11-15");
+  const changesOf = (entityId: string) =>
+    jest
+      .mocked(prisma.auditEntry.create)
+      .mock.calls.map(([{ data }]) => data)
+      .filter((entry) => entry.entityId === entityId)
+      .map(({ action, changes }) => ({ action, changes }));
+
+  beforeEach(() => {
+    accountFindFirst.mockResolvedValue({ id: "savings-1", name: "Savings", onBudget: true, closed: false } as never);
+    jest.mocked(prisma.transaction.findUniqueOrThrow).mockResolvedValueOnce({
+      accountId: "checking-1",
+      amount: -25_000,
+      date,
+      payeeId: "payee-9",
+      categoryId: "cat-1",
+      memo: "move",
+      transferTransactionId: null,
+      account: { budgetId: "budget-1", onBudget: true },
+    } as never);
+    transactionCreate.mockResolvedValue({ id: "txn-2" } as never);
+    transactionUpdate.mockResolvedValue({} as never);
+  });
+
+  const convert = (fields: Record<string, string> = {}) =>
+    updateTransaction(
+      form({ transactionId: "txn-1", payeeName: "Transfer: Savings", categoryId: "", amount: "-30", ...fields }),
+    );
+
+  it("keeps the row, touching only the Transfer's fields, and creates its twin", async () => {
+    await convert();
+
+    expect(prisma.transaction.delete).not.toHaveBeenCalled();
+    // Exactly these fields: Cleared, flag, approval and import details stay.
+    expect(transactionUpdate).toHaveBeenCalledTimes(1);
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-1" },
+      data: {
+        payeeId: null,
+        categoryId: null,
+        date,
+        amount: -30_000,
+        memo: "move",
+        transferTransactionId: "txn-2",
+      },
+    });
+    expect(transactionCreate).toHaveBeenCalledTimes(1);
+    expect(transactionCreate).toHaveBeenCalledWith({
+      data: {
+        accountId: "savings-1",
+        payeeId: null,
+        categoryId: null,
+        date,
+        amount: 30_000,
+        memo: "move",
+        transferTransactionId: "txn-1",
+      },
+    });
+  });
+
+  it("moves this account by the difference and the other by the twin", async () => {
+    await convert();
+    expect(applyBalanceDelta).not.toHaveBeenCalled();
+    expect(jest.mocked(applyBalanceDeltas).mock.calls.map(([, deltas]) => [...deltas])).toEqual([
+      [
+        ["checking-1", -5_000],
+        ["savings-1", 30_000],
+      ],
+    ]);
+  });
+
+  it("records the row as updated, not deleted", async () => {
+    await convert();
+    expect(changesOf("txn-1")).toEqual([
+      {
+        action: "updated",
+        changes: {
+          payeeId: ["payee-9", null],
+          categoryId: ["cat-1", null],
+          amount: [-25_000, -30_000],
+          transferTransactionId: [null, "txn-2"],
+        },
+      },
+    ]);
+    expect(changesOf("txn-2")).toEqual([expect.objectContaining({ action: "created" })]);
+  });
+
+  it("links an existing row instead, leaving the other balance alone", async () => {
+    jest.mocked(prisma.transaction.findFirst).mockResolvedValueOnce({
+      id: "txn-7",
+      date: new Date("2026-11-16"),
+      memo: null,
+      categoryId: null,
+      payeeId: "payee-3",
+    } as never);
+
+    await convert({ linkTransactionId: "txn-7" });
+
+    expect(transactionCreate).not.toHaveBeenCalled();
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-7" },
+      data: { date, memo: "move", categoryId: null, payeeId: null, transferTransactionId: "txn-1" },
+    });
+    expect(transactionUpdate).toHaveBeenCalledWith({
+      where: { id: "txn-1" },
+      data: expect.objectContaining({ transferTransactionId: "txn-7" }),
+    });
+    expect([...jest.mocked(applyBalanceDeltas).mock.calls[0][1]]).toEqual([
+      ["checking-1", -5_000],
+      ["savings-1", 0],
+    ]);
+  });
+
+  it("refuses a link that no longer fits, writing nothing", async () => {
+    jest.mocked(prisma.transaction.findFirst).mockResolvedValueOnce(null);
+    await expect(convert({ linkTransactionId: "txn-7" })).rejects.toThrow();
+    expect(transactionUpdate).not.toHaveBeenCalled();
+    expect(transactionCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe("deleteTransaction deletes both Transfer rows", () => {
   it("deletes the twin and adjusts both balances", async () => {
     jest.mocked(prisma.transaction.findUniqueOrThrow)
@@ -291,8 +413,22 @@ describe("deleteTransaction deletes both Transfer rows", () => {
   });
 });
 
-describe("updateAccount locks onBudget after transactions exist", () => {
-  it("refuses flipping onBudget when the account has any transaction", async () => {
+describe("updateAccount: the type decides on budget (ADR 0050)", () => {
+  it("refuses an on budget change on its own", async () => {
+    accountFindUnique.mockResolvedValue({
+      name: "Checking",
+      type: "CHECKING",
+      onBudget: true,
+      closed: false,
+    } as never);
+
+    await expect(
+      updateAccount(form({ accountId: "checking-1", onBudget: "false" })),
+    ).rejects.toThrow(/On budget follows the account type/);
+    expect(prisma.account.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a type change that moves the account off budget once it has any transaction", async () => {
     accountFindUnique.mockResolvedValue({
       name: "Checking",
       type: "CHECKING",
@@ -302,9 +438,7 @@ describe("updateAccount locks onBudget after transactions exist", () => {
     jest.mocked(prisma.transaction.count).mockResolvedValue(1);
 
     await expect(
-      updateAccount(
-        form({ accountId: "checking-1", onBudget: "false" }),
-      ),
+      updateAccount(form({ accountId: "checking-1", type: "OTHER" })),
     ).rejects.toThrow(/On budget can't be changed/);
   });
 });
@@ -312,13 +446,13 @@ describe("updateAccount locks onBudget after transactions exist", () => {
 describe("updateAccount and Scheduled Transactions (#243 / ADR 0015)", () => {
   const checking = { name: "Checking", type: "CHECKING", onBudget: true, closed: false };
 
-  it("refuses flipping onBudget while the account has schedules", async () => {
+  it("refuses a type change that moves on budget while the account has schedules", async () => {
     accountFindUnique.mockResolvedValue(checking as never);
     jest.mocked(prisma.transaction.count).mockResolvedValue(0);
     jest.mocked(prisma.scheduledTransaction.count).mockResolvedValue(1);
 
     await expect(
-      updateAccount(form({ accountId: "checking-1", onBudget: "false" })),
+      updateAccount(form({ accountId: "checking-1", type: "OTHER" })),
     ).rejects.toThrow(/scheduled transactions/);
     expect(prisma.scheduledTransaction.count).toHaveBeenCalledWith({
       where: { OR: [{ accountId: "checking-1" }, { transferAccountId: "checking-1" }] },
@@ -336,6 +470,25 @@ describe("updateAccount and Scheduled Transactions (#243 / ADR 0015)", () => {
 
     expect(prisma.scheduledTransaction.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["own"] } },
+    });
+  });
+});
+
+describe("updateAccount: closing a loan (ADR 0054)", () => {
+  it("unpairs the loan's category as the loan closes, and leaves the category in place", async () => {
+    accountFindUnique.mockResolvedValue({ name: "Home", type: "MORTGAGE", onBudget: false, closed: false } as never);
+    jest.mocked(prisma.scheduledTransaction.findMany).mockResolvedValue([] as never);
+    jest.mocked(prisma.category.findUnique).mockResolvedValue({ id: "cat-home" } as never);
+
+    await updateAccount(form({ accountId: "home", closed: "true" }));
+
+    expect(prisma.category.findUnique).toHaveBeenCalledWith({
+      where: { loanForAccountId: "home" },
+      select: { id: true },
+    });
+    expect(prisma.category.update).toHaveBeenCalledWith({
+      where: { id: "cat-home" },
+      data: { loanForAccountId: null },
     });
   });
 });

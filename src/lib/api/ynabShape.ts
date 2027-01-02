@@ -31,6 +31,13 @@ const ACCOUNT_TYPES: Record<AccountType, string> = {
   CASH: "cash",
   LINE_OF_CREDIT: "lineOfCredit",
   OTHER: "otherAsset",
+  LIABILITY: "otherLiability",
+  MORTGAGE: "mortgage",
+  AUTO_LOAN: "autoLoan",
+  STUDENT_LOAN: "studentLoan",
+  PERSONAL_LOAN: "personalLoan",
+  MEDICAL_DEBT: "medicalDebt",
+  OTHER_DEBT: "otherDebt",
 };
 
 const CLEARED: Record<ClearedStatus, string> = {
