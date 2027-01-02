@@ -5,7 +5,6 @@
   },
   "nav": {
     "budget": "תקציב",
-    "accounts": "חשבונות",
     "reflect": "דוחות",
     "payees": "מוטבים"
   },
@@ -35,7 +34,6 @@
     "deletingThisAccount": "מוחק…",
     "deleteThisAccountWarning": "הפעולה מוחקת לצמיתות את <strong>{name}</strong> ואת כל העסקאות שבו, כולל הצד השני של כל העברה, והן לא ייספרו עוד ב”מוכן להקצאה“. כדי לאשר, יש להקליד את שם החשבון.",
     "deleteThisAccountConfirmLabel": "יש להקליד ”{name}“ כדי לאשר את מחיקת החשבון",
-    "moreAccountSettings": "הגדרות סוג ותקציב",
     "deleteAccount": "מחיקת המשתמש שלי",
     "deletingAccount": "מוחק…",
     "deleteAccountWarning": "הפעולה מוחקת לצמיתות את פרטי ההתחברות שלך, ולא תהיה לך אפשרות להתחבר שוב. כדי לאשר, יש להקליד <strong>{email}</strong>.",
@@ -404,18 +402,13 @@
     }
   },
   "accounts": {
-    "onBudgetTotal": "סה״כ בתקציב: <ltr>{amount}</ltr>",
     "allAccountsSubtitle": "{count, plural, one {כל העסקאות בחשבון אחד} other {כל העסקאות בכל # החשבונות}}",
     "offBudget": "מחוץ לתקציב",
     "closed": "סגור",
     "type": "סוג",
-    "onBudget": "בתקציב",
-    "closedColumn": "סגור",
-    "balance": "יתרה",
-    "noAccounts": "אין עדיין חשבונות.",
-    "locked": "(נעול)",
-    "onBudgetLocked": "אי אפשר לשנות את ההגדרה ”בתקציב“ אחרי שיש בחשבון עסקאות. אפשר לסגור את החשבון ולפתוח חשבון חדש.",
-    "typeLocked": "אי אפשר לשנות את סוג החשבון אחרי שיש בו עסקאות. אפשר לסגור את החשבון ולפתוח חשבון חדש."
+    "typeLocked": "אי אפשר לשנות את סוג החשבון אחרי שיש בו עסקאות. אפשר לסגור את החשבון ולפתוח חשבון חדש.",
+    "onBudgetNote": "בתקציב: הכסף בו נספר ב”מוכן להקצאה“.",
+    "offBudgetNote": "מחוץ לתקציב: נספר בשווי הנקי, לא בתקציב."
   },
   "reconcile": {
     "button": "התאמה",

@@ -51,7 +51,7 @@ function render(
     root = createRoot(container);
     root.render(
       <SidebarAccountRow
-        account={account}
+        account={{ type: "CHECKING", onBudget: true, typeLocked: true, ...account }}
         balance="₪35,655.47"
         balanceClassName="text-neutral-600"
         updateAccount={jest.fn(async () => {})}
@@ -124,7 +124,7 @@ describe("SidebarAccountRow's Delete (#335)", () => {
     type(confirmInput(), "Poalim");
     await act(async () => button("Delete account")!.click());
 
-    expect(push).toHaveBeenCalledWith("/accounts");
+    expect(push).toHaveBeenCalledWith("/accounts/all");
   });
 
   it("keeps the popover open with the error when the delete is refused", async () => {

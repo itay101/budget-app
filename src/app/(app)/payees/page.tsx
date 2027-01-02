@@ -32,7 +32,7 @@ export default async function PayeesPage() {
           href="/accounts/all"
           className="flex w-fit items-center gap-0.5 text-small font-medium text-brand-700 hover:underline"
         >
-          <Icon name="arrow_back" /> {t("nav.accounts")}
+          <Icon name="arrow_back" /> {t("sidebar.allAccounts")}
         </Link>
         <h1 className="mt-1 text-h2 text-neutral-800 sm:text-h1">{t("payees.title")}</h1>
         <p className="text-body text-neutral-600">{t("payees.subtitle")}</p>

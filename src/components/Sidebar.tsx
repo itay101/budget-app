@@ -45,10 +45,17 @@ export async function Sidebar() {
   // Scheduled Transactions too before showing balances. The page's own
   // call and this one can't both enter an occurrence (compare-and-set).
   await enterDueScheduledTransactions(budget.id);
-  const allAccounts = await prisma.account.findMany({
-    where: { budgetId: budget.id },
-    orderBy: { createdAt: "asc" },
-  });
+  const allAccounts = (
+    await prisma.account.findMany({
+      where: { budgetId: budget.id },
+      orderBy: { createdAt: "asc" },
+      include: { _count: { select: { transactions: true } } },
+    })
+  ).map(({ _count, ...account }) => ({
+    ...account,
+    // Matches updateAccount's lock: any transaction fixes the type (ADR 0050).
+    typeLocked: _count.transactions > 0,
+  }));
   const accounts = allAccounts.filter((a) => !a.closed);
   const closedAccounts = allAccounts.filter((a) => a.closed);
 

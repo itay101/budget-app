@@ -24,7 +24,6 @@ import {
 function revalidateFlagPaths(accountIds: string[] = []): void {
   for (const id of new Set(accountIds)) revalidatePath(`/accounts/${id}`);
   revalidatePath("/accounts/all");
-  revalidatePath("/accounts");
 }
 
 /** Reads the `flag` field: a color, or "" (or anything else) for no flag. */

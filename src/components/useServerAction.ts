@@ -40,7 +40,7 @@ export function inlineErrorText(
 /**
  * Wraps the "build a FormData from a handful of fields, call a Server
  * Action inside startTransition" pattern reimplemented at ~26 call sites
- * across TransactionsTable/BudgetSwitcherPopover/AccountsTable/
+ * across TransactionsTable/BudgetSwitcherPopover/SidebarAccountRow/
  * CategoryGroupSection/HiddenCategoriesSection/ReconcileButton (#95).
  *
  * `run` sets exactly the given `fields` on a fresh FormData via

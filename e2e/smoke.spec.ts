@@ -37,19 +37,18 @@ test("budget page lists the seeded category group and category", async ({
   await expect(page.getByText("-$84.99")).toBeVisible();
 });
 
-test("accounts page lists the seeded accounts and on-budget total", async ({
+test("the Accounts address opens All Accounts, and each account has an edit pencil", async ({
   page,
 }) => {
+  // All Accounts replaced the Accounts page (ADR 0055).
   await page.goto("/accounts");
-  const main = page.locator("main");
+  await expect(page).toHaveURL(/\/accounts\/all$/);
   await expect(
-    main.getByRole("heading", { name: "Accounts", level: 1 }),
+    page.locator("main").getByRole("heading", { name: "All Accounts", level: 1 }),
   ).toBeVisible();
-  // Credit Card is off-budget, so only Checking's $1,500.00 counts.
-  await expect(main.getByText("On-budget total: $1,500.00")).toBeVisible();
-  // Scoped to <main> - the sidebar lists every account name too.
-  await expect(valueField(main, "Checking")).toBeVisible();
-  await expect(valueField(main, "Credit Card")).toBeVisible();
+  // Each account is edited from its pencil in the sidebar now.
+  await expect(page.getByRole("button", { name: "Edit Checking" })).toBeAttached();
+  await expect(page.getByRole("button", { name: "Edit Credit Card" })).toBeAttached();
 });
 
 test("sidebar navigates to an account's transaction list", async ({

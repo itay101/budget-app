@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_DATABASE_URL } from "../playwright.config";
-import { ON_BUDGET_LOCKED_MESSAGE } from "../src/lib/transfers";
+import { ACCOUNT_TYPE_LOCKED_MESSAGE } from "../src/lib/accountTypes";
 
 /**
  * Account-to-account transfers (ADR 0007, #223). The savings account is
@@ -17,15 +17,20 @@ test.describe("account transfers", () => {
     await prisma.$disconnect();
   });
 
-  test("locks on-budget once an account has a transaction, and says why", async ({
+  test("locks an account's type once it has a transaction, and says why", async ({
     page,
   }) => {
-    await page.goto("/accounts");
+    // The type decides on budget (ADR 0050), and the Edit account popover
+    // is where it's shown since All Accounts replaced the Accounts page
+    // (ADR 0055).
+    await page.goto("/accounts/all");
     await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Edit Checking" }).click();
 
-    await expect(page.getByText(ON_BUDGET_LOCKED_MESSAGE)).toBeVisible();
-    const locked = page.getByRole("checkbox", { name: "On budget" });
-    await expect(locked.first()).toBeDisabled();
+    const panel = page.getByRole("dialog", { name: "Edit account" });
+    await expect(panel.getByLabel("Type")).toBeDisabled();
+    await expect(panel.getByText(ACCOUNT_TYPE_LOCKED_MESSAGE)).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
   test("creating a transfer adds both sides, and deleting one removes both", async ({

@@ -3,7 +3,8 @@
  *
  * Covers #297: each sidebar account has a pencil that opens an "Edit
  * account" popover, which renames, closes or reopens the account through
- * updateAccount. Rendered like AddAccountPopover.test.tsx (react-dom
+ * updateAccount. Since All Accounts replaced the Accounts page (ADR 0055)
+ * it also changes the type, until the account has transactions. Rendered like AddAccountPopover.test.tsx (react-dom
  * client root + act, no @testing-library/react).
  */
 import { act } from "react";
@@ -30,8 +31,17 @@ afterEach(() => {
   container.remove();
 });
 
+type Account = {
+  id: string;
+  name: string;
+  closed: boolean;
+  type?: string;
+  onBudget?: boolean;
+  typeLocked?: boolean;
+};
+
 function render(
-  account: { id: string; name: string; closed: boolean },
+  { type = "CHECKING", onBudget = true, ...rest }: Account,
   updateAccount: (formData: FormData) => Promise<void>,
 ) {
   container = document.createElement("ul");
@@ -40,7 +50,7 @@ function render(
     root = createRoot(container);
     root.render(
       <SidebarAccountRow
-        account={account}
+        account={{ type, onBudget, ...rest }}
         balance="$1,315.01"
         balanceClassName="text-neutral-600"
         updateAccount={updateAccount}
@@ -55,6 +65,10 @@ function pencil() {
 
 function panel() {
   return document.body.querySelector<HTMLElement>('[role="dialog"]');
+}
+
+function typeSelect() {
+  return panel()!.querySelector<HTMLSelectElement>('select[name="type"]')!;
 }
 
 function sent(updateAccount: jest.Mock) {
@@ -132,5 +146,58 @@ describe("SidebarAccountRow", () => {
 
     expect(panel()).not.toBeNull();
     expect(panel()!.textContent).toContain("Nope");
+  });
+  it("changes the type of an account with no transactions, and says it leaves the budget", async () => {
+    const updateAccount = jest.fn(async () => {});
+    render({ id: "acc-1", name: "Brokerage", closed: false }, updateAccount);
+
+    act(() => pencil().click());
+    expect(typeSelect().disabled).toBe(false);
+    expect(panel()!.textContent).toContain("On budget: its money counts in Ready to Assign.");
+
+    act(() => {
+      typeSelect().value = "OTHER";
+      typeSelect().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(panel()!.textContent).toContain("Off budget: it counts in net worth, not in your budget.");
+
+    await act(async () => {
+      panel()!.querySelector("form")!.requestSubmit();
+    });
+
+    expect(sent(updateAccount)).toEqual({ accountId: "acc-1", type: "OTHER" });
+    expect(panel()).toBeNull();
+  });
+
+  it("locks the type once the account has transactions, and says why", () => {
+    render(
+      { id: "acc-1", name: "Checking", closed: false, typeLocked: true },
+      jest.fn(),
+    );
+
+    act(() => pencil().click());
+    expect(typeSelect().disabled).toBe(true);
+    expect(typeSelect().value).toBe("CHECKING");
+    expect(panel()!.textContent).toContain(
+      "Account type can't be changed once the account has transactions.",
+    );
+  });
+
+  it("shows an off-budget account as off budget", () => {
+    render(
+      { id: "acc-3", name: "Mortgage", closed: false, type: "MORTGAGE", onBudget: false, typeLocked: true },
+      jest.fn(),
+    );
+
+    act(() => pencil().click());
+    expect(typeSelect().value).toBe("MORTGAGE");
+    expect(panel()!.textContent).toContain("Off budget: it counts in net worth, not in your budget.");
+  });
+
+  it("has no link to the old Accounts page", () => {
+    render({ id: "acc-1", name: "Checking", closed: false }, jest.fn());
+
+    act(() => pencil().click());
+    expect(panel()!.querySelector('a[href="/accounts"]')).toBeNull();
   });
 });

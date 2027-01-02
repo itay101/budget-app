@@ -111,7 +111,6 @@ export async function openStatementCards(
   });
 
   revalidatePath("/accounts/all");
-  revalidatePath("/accounts");
   revalidatePath("/budget");
   revalidatePath("/statements");
   return { ...result, skipped };

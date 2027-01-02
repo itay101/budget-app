@@ -73,7 +73,7 @@ export default async function AccountPage({
   // the current budget's accounts list instead of a 404.
   const lookup = await lookupAccountForPage(id, budget.id, user.id);
   if (lookup.kind === "otherBudget") {
-    redirect("/accounts");
+    redirect("/accounts/all");
   }
   if (lookup.kind === "notFound") {
     notFound();
@@ -138,10 +138,10 @@ export default async function AccountPage({
       <div className="space-y-300">
         <div>
           <Link
-            href="/accounts"
+            href="/accounts/all"
             className="flex w-fit items-center gap-0.5 text-small font-medium text-brand-700 hover:underline"
           >
-            <Icon name="arrow_back" /> {t("nav.accounts")}
+            <Icon name="arrow_back" /> {t("sidebar.allAccounts")}
           </Link>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <div>
